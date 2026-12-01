@@ -1,1 +1,27 @@
 # personal-agent-platform
+
+**Personal Agent Platform（PAP）— 个人智能代理平台**
+
+构建一个可自托管、长期运行、能够感知个人数字环境并在授权范围内跨设备完成真实工作的 Agent 平台。SuperBot 提供运行时参考，岛仔提供个人能力参考，Computer Use 扩展受控办公自动化能力。产品不限定灵动岛或任何固定 GUI 形态。
+
+## 当前状态
+
+2026-12-01：v0.1 初始设计基线，尚未实现运行时、Worker 或正式发布软件。
+
+- Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
+- 单用户、本地优先、模块化单体，逐步扩展至远程 Worker。
+- 首期仅允许明确授权的有界只读能力；安全隔离从第一阶段开始。
+- 独立于 Ramag Platform、Diskloom 和 ForgeLab。
+- 正式产品名称、代码许可证、商业化及分发策略待确定。
+
+## 文档
+
+- [产品与系统架构设计 v0.1](docs/DESIGN.md)
+- [主线开发计划与验收](docs/DEVELOPMENT_PLAN.md)
+- [开发代理工作约束](AGENTS.md)
+
+## 参考项目
+
+[SuperBot](https://github.com/davidondrej/superbot) · [岛仔](https://github.com/Renly1994/xiaotang-daozai) · [Arcane](https://github.com/getarcaneapp/arcane) · [Svix](https://github.com/svix/svix-webhooks) · [Unkernel](https://github.com/pithings/unkernel) · [GPUI Kit](https://github.com/longbridge/gpui-kit)
+
+当前仓库只包含设计文档，不包含第三方复制代码、凭据、运行中的服务或远程控制程序。
