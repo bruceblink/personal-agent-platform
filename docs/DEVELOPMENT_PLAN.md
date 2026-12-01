@@ -2,7 +2,7 @@
 
 版本：v0.1  
 日期：2026-12-01  
-状态：设计基线；实现与验收均未完成。  
+状态：Phase 0 首个本地切片已实现；完整 Phase 0 验收与真实工具链验证仍未完成。  
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -17,10 +17,10 @@
 - [ ] 定义 Agent、Task、Run、Action、Capability、安全域和合法状态转换。
 - [ ] 制定威胁模型、默认拒绝策略、Harness 隔离及资源预算。
 - [ ] 验证 Codex App Server/CLI 官方协议、权限、流式事件和取消语义。
-- [ ] 初始化最小 Rust workspace、工具链、Cargo.lock 与基础 CI；不创建大量空 crate。
-- [ ] ADR：部署、Harness、存储、权限、执行隔离及测试边界。
+- [x] 初始化最小 Rust workspace、工具链声明与两个聚焦 crate；Cargo.lock、CI 和完整工具链验收待环境可用后补齐。
+- [x] ADR：部署、Harness、存储、权限、执行隔离及测试边界。
 
-验收：最小工程编译，Mock Harness 在隔离临时目录确定性执行，拒绝未授权调用。记录真实日志。未具备安全隔离条件时不运行真实 Harness。
+验收：最小工程编译，Mock Harness 在隔离临时目录确定性执行，拒绝未授权调用。当前代码与测试已写入，但本执行环境未提供 `cargo`/`rustc`，fmt、check、clippy、test 均未运行，不得视为通过。详见 [PHASE-0-ACCEPTANCE.md](PHASE-0-ACCEPTANCE.md)。
 
 ## 3. Phase 1 — Agent Runtime MVP
 
