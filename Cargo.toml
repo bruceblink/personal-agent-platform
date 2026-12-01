@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/pap-domain", "crates/pap-runtime"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+authors = ["bruceblink"]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "deny"
+

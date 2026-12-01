@@ -6,9 +6,10 @@
 
 ## 当前状态
 
-2026-12-01：v0.1 初始设计基线，尚未实现运行时、Worker 或正式发布软件。
+2026-12-01：Phase 0 首个本地验证切片已实现，尚未启用真实 Harness、Worker 或正式发布软件。
 
 - Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
+- 当前 workspace 包含 `pap-domain`（领域状态与安全边界）和 `pap-runtime`（无副作用 Mock Harness）。
 - 单用户、本地优先、模块化单体，逐步扩展至远程 Worker。
 - 首期仅允许明确授权的有界只读能力；安全隔离从第一阶段开始。
 - 独立于 Ramag Platform、Diskloom 和 ForgeLab。
@@ -25,7 +26,7 @@
 
 [SuperBot](https://github.com/davidondrej/superbot) · [岛仔](https://github.com/Renly1994/xiaotang-daozai) · [Arcane](https://github.com/getarcaneapp/arcane) · [Svix](https://github.com/svix/svix-webhooks) · [Unkernel](https://github.com/pithings/unkernel) · [GPUI Kit](https://github.com/longbridge/gpui-kit)
 
-当前仓库只包含设计文档，不包含第三方复制代码、凭据、运行中的服务或远程控制程序。
+当前仓库不包含第三方复制代码、凭据、运行中的服务或远程控制程序。Phase 0 验收记录见 [docs/PHASE-0-ACCEPTANCE.md](docs/PHASE-0-ACCEPTANCE.md)。
 
 ## 许可证
 
