@@ -10,7 +10,14 @@
 
 ## 工具链与命令
 
-执行环境与命令结果由本轮 Codex 运行后填写。任何未运行项必须标记为未运行，不得推断通过。
+执行环境：Linux x86_64，Rust 1.100.1，Cargo 1.100.1，stable 工具链，rustfmt 与 clippy 已安装。
+
+- `cargo fmt --all -- --check`：通过。
+- `cargo check --workspace --all-targets`：通过。
+- `cargo clippy --workspace --all-targets -- -D warnings`：通过。
+- `cargo test --workspace`：通过。`pap-domain` 1 项单元测试、`pap-runtime` 5 项单元测试、文档测试均通过。
+
+测试只覆盖合成输入和无外部副作用 Mock Harness，不代表真实 Harness 或生产环境验收。
 
 ## 未覆盖风险
 
