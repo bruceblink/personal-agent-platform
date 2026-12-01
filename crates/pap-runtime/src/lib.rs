@@ -41,6 +41,9 @@ impl MockHarness {
         if request.output.len() > self.budget.max_output_bytes {
             return RunOutcome::OutputLimitExceeded;
         }
+        if cancel.is_cancelled() {
+            return RunOutcome::Cancelled;
+        }
         let start = Instant::now();
         while start.elapsed() < Duration::from_millis(request.work_ms) {
             if cancel.is_cancelled() {
@@ -51,7 +54,9 @@ impl MockHarness {
             }
             std::thread::sleep(Duration::from_millis(1));
         }
-        if start.elapsed() > Duration::from_millis(self.budget.max_duration_ms) {
+        if cancel.is_cancelled() {
+            RunOutcome::Cancelled
+        } else if start.elapsed() > Duration::from_millis(self.budget.max_duration_ms) {
             RunOutcome::TimedOut
         } else {
             RunOutcome::Succeeded {
@@ -102,6 +107,16 @@ mod tests {
             }
         );
     }
+    #[test]
+    fn cancellation_is_observed_before_zero_work() {
+        let cancel = Cancellation::default();
+        cancel.cancel();
+        assert_eq!(
+            harness().run(request(0), &cancel),
+            RunOutcome::Cancelled
+        );
+    }
+
     #[test]
     fn unauthorized_request_has_no_side_effect() {
         let r = MockRequest {
