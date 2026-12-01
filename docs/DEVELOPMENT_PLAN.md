@@ -20,7 +20,7 @@
 - [x] 初始化最小 Rust workspace、工具链声明与两个聚焦 crate；Cargo.lock、CI 和完整工具链验收待环境可用后补齐。
 - [x] ADR：部署、Harness、存储、权限、执行隔离及测试边界。
 
-验收：最小工程编译，Mock Harness 在隔离临时目录确定性执行，拒绝未授权调用。当前代码与测试已写入，但本执行环境未提供 `cargo`/`rustc`，fmt、check、clippy、test 均未运行，不得视为通过。详见 [PHASE-0-ACCEPTANCE.md](PHASE-0-ACCEPTANCE.md)。
+验收：最小工程编译，Mock Harness 在隔离临时目录确定性执行，拒绝未授权调用。Rust 1.100.1 / Cargo 1.100.1 环境中 fmt、check、clippy 和 test 均已实际通过；真实 Harness、进程隔离和外部副作用仍未验证。详见 [PHASE-0-ACCEPTANCE.md](PHASE-0-ACCEPTANCE.md)。
 
 ## 3. Phase 1 — Agent Runtime MVP
 
