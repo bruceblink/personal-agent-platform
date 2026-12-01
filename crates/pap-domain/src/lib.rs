@@ -49,8 +49,11 @@ impl TaskState {
         matches!(
             (self, next),
             (Self::Created, Self::Admitted)
+                | (Self::Created, Self::Cancelled)
                 | (Self::Admitted, Self::Queued)
+                | (Self::Admitted, Self::Cancelled)
                 | (Self::Queued, Self::Running)
+                | (Self::Queued, Self::Cancelled)
                 | (
                     Self::Running,
                     Self::Succeeded
@@ -67,10 +70,22 @@ impl TaskState {
 pub struct Task {
     pub id: Id,
     pub security_domain: SecurityDomain,
-    pub state: TaskState,
+    state: TaskState,
 }
 
 impl Task {
+    pub fn new(id: Id, security_domain: SecurityDomain) -> Self {
+        Self {
+            id,
+            security_domain,
+            state: TaskState::Created,
+        }
+    }
+
+    pub fn state(&self) -> TaskState {
+        self.state
+    }
+
     pub fn transition(&mut self, next: TaskState) -> Result<(), DomainError> {
         if self.state.can_transition_to(next) {
             self.state = next;
@@ -132,11 +147,7 @@ mod tests {
     use super::*;
     #[test]
     fn task_state_machine_rejects_terminal_revival() {
-        let mut task = Task {
-            id: Id::new("t1").unwrap(),
-            security_domain: SecurityDomain::Personal,
-            state: TaskState::Created,
-        };
+        let mut task = Task::new(Id::new("t1").unwrap(), SecurityDomain::Personal);
         for state in [
             TaskState::Admitted,
             TaskState::Queued,
@@ -145,6 +156,8 @@ mod tests {
         ] {
             task.transition(state).unwrap();
         }
+        assert_eq!(task.state(), TaskState::Succeeded);
         assert!(task.transition(TaskState::Running).is_err());
+        assert!(task.transition(TaskState::Cancelled).is_err());
     }
 }
