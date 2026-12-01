@@ -12,7 +12,8 @@
 - 单用户、本地优先、模块化单体，逐步扩展至远程 Worker。
 - 首期仅允许明确授权的有界只读能力；安全隔离从第一阶段开始。
 - 独立于 Ramag Platform、Diskloom 和 ForgeLab。
-- 正式产品名称、代码许可证、商业化及分发策略待确定。
+- 项目许可证：GNU General Public License v3.0 only（`GPL-3.0-only`）。
+- 正式产品名称、商业化及分发策略待确定。
 
 ## 文档
 
@@ -25,3 +26,7 @@
 [SuperBot](https://github.com/davidondrej/superbot) · [岛仔](https://github.com/Renly1994/xiaotang-daozai) · [Arcane](https://github.com/getarcaneapp/arcane) · [Svix](https://github.com/svix/svix-webhooks) · [Unkernel](https://github.com/pithings/unkernel) · [GPUI Kit](https://github.com/longbridge/gpui-kit)
 
 当前仓库只包含设计文档，不包含第三方复制代码、凭据、运行中的服务或远程控制程序。
+
+## 许可证
+
+本项目自有代码和文档采用 [GNU General Public License version 3](LICENSE)（SPDX：`GPL-3.0-only`）。第三方材料保留其原有版权声明和许可证。仓库仍为私有；许可证选择不代表立即公开仓库。

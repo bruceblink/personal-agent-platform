@@ -460,7 +460,7 @@ personal-agent-platform/
 
 GPUI Kit 原生客户端是 Agent 工作台，不限定灵动岛。页面候选：总览、Agent、任务、Routine、Worker、审批、能力与授权、记忆、产物、审计、Computer Use 观察和人工接管。通过稳定 API 连接 Manager；重启后读取权威状态，不自行推断成功。Web、移动端、菜单栏与轻量悬浮窗口按需求扩展。
 
-商业化候选：开源自托管 Manager、基础 Worker 与能力；可选付费原生客户端、托管服务或高级工作流。先验证可靠性、用户信任、节省时间、人工介入率与运行成本，再确定收费模式。
+商业化候选：GPLv3 自托管 Manager、基础 Worker 与能力；可选付费分发、托管服务、支持服务或高级工作流。先验证可靠性、用户信任、节省时间、人工介入率与运行成本，再确定收费模式。GPLv3 允许收费分发，但分发受 GPL 约束的组合软件时须遵守对应源码、许可等义务；专有模块、双许可及商店分发的兼容性需单独审查，不默认授权。
 
 Mac App Store 是可选分发渠道，不继承 Diskloom 的商店优先约束。商店客户端和高权限独立 Worker 的审核、安全与分发可行性需独立验证，不以外部 Worker 绕过商店或系统政策。
 
@@ -476,11 +476,11 @@ Mac App Store 是可选分发渠道，不继承 Diskloom 的商店优先约束�
 - [GPUI Kit](https://github.com/longbridge/gpui-kit)：原生客户端。
 - [Codex App Server](https://developers.openai.com/codex/app-server/)、[MCP](https://modelcontextprotocol.io/)、[Windows Interactive Services](https://learn.microsoft.com/en-us/windows/win32/services/interactive-services)、[Apple ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit/)：实现前核对官方当前契约及授权条件。
 
-SuperBot 与岛仔声明 MIT，但代码复用仍需逐文件核对许可证、vendored 代码、素材、品牌、接口授权和兼容性。本文仅提交原创设计，不复制上游代码或资源。本项目许可证尚未确定。
+SuperBot 与岛仔声明 MIT，但代码复用仍需逐文件核对许可证、vendored 代码、素材、品牌、接口授权和兼容性。本文仅提交原创设计，不复制上游代码或资源。本项目自有代码和文档采用 GNU General Public License version 3 only（SPDX：GPL-3.0-only），完整许可见 [LICENSE](../LICENSE)。复用第三方代码时须保留原始版权和许可声明，并核对与 GPLv3 的兼容性。
 
 ## 14. 决策与不确定项
 
-本次提出的初始决策：独立产品、Rust、GPUI Kit、成熟 Harness、模块化单体、SQLite、Capability Gateway、MCP、事件与时间触发、远程 Worker、分层 Computer Use、单用户优先和独立安全域。
+本次提出的初始决策：独立产品、Rust、GPUI Kit、成熟 Harness、模块化单体、SQLite、Capability Gateway、MCP、事件与时间触发、远程 Worker、分层 Computer Use、单用户优先和独立安全域。许可证已由项目所有者确定为 GPLv3，当前采用 GPL-3.0-only。
 
 尚未验证：依赖与 Harness 兼容性、上游代码复用成本、进程隔离强度、跨平台 Worker、真实 GUI 权限、性能、企业授权、商店审核及市场需求。本文不是安全认证或可用性承诺。
 
