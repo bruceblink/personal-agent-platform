@@ -2,7 +2,7 @@
 
 版本：v0.4
 日期：2026-12-03
-状态：Phase 0 技术验收完成；Phase 1 首个持久化切片通过本地验收；正式项目名称确认待决。
+状态：Phase 0 技术验收完成；Phase 1 首个持久化切片通过本地与三平台 CI 验收；正式项目名称确认待决。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -35,7 +35,7 @@ Phase 0 工程开发与技术验收已完成。完整清单保留命名待决项
 - [x] 每 Agent 串行、全局并发、队列硬上限、持久成本预留；Mock 时长与输出预算。
 - [x] 合成路径取消、OutcomeUnknown、显式恢复、迟到写拒绝、结果与回收证据核验。
 - [ ] 生产 Codex Adapter、实际执行时长/输出/成本约束与完整 Agent Harness 配置。
-- [ ] 取消传播、进程树回收、失败与 OutcomeUnknown 状态。
+- [ ] 真实执行路径的取消传播、进程树回收、失败与 OutcomeUnknown 状态。
 - [ ] Capability Gateway、最小权限、实际执行隔离与有界审计。
 - [ ] Tasks、System 只读工具，REST/CLI 提交/查询/取消和 SSE 状态恢复。
 - [ ] 一个可恢复定时任务；原子触发去重，模拟时钟验证。
@@ -44,7 +44,7 @@ Phase 0 工程开发与技术验收已完成。完整清单保留命名待决项
 
 验收：可提交、执行、查询、取消并核验任务；重启后恢复等待任务；未知副作用不自动重复执行；无授权调用无副作用；超时、取消、重启和有界输出均有测试。真实 Harness 只有在隔离和权限验收完成后启用。
 
-首个持久化切片的实际命令、88 项本地测试、独立审阅及恢复示例见 [验收记录](PHASE-1-PERSISTENCE-ACCEPTANCE.md) 和 [ADR 0005](adr/0005-durable-mock-runtime.md)。上述已完成项只覆盖合成执行，不表示完整 Agent Runtime MVP 已完成。
+首个持久化切片的实际命令、每平台 88 项测试、独立审阅及恢复示例见 [验收记录](PHASE-1-PERSISTENCE-ACCEPTANCE.md) 和 [ADR 0005](adr/0005-durable-mock-runtime.md)。上述已完成项只覆盖合成执行，不表示完整 Agent Runtime MVP 已完成。
 
 ## 4. Phase 2 — Personal Capabilities
 

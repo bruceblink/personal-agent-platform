@@ -2,7 +2,7 @@
 
 日期：2026-12-03（Asia/Hong_Kong）。
 
-**本地验收结论：持久合成任务闭环通过。完整 Phase 1 尚未完成。** 三平台 CI 与合并状态在本文件的交付记录中单独登记，不以配置存在代替实际运行。
+**验收结论：持久合成任务闭环通过本地和三平台 Rust 检查。完整 Phase 1 尚未完成。** 三平台 CI 与合并状态在本文件的交付记录中单独登记，不以配置存在代替实际运行。
 
 基线为主线 `c71356817be53c312cac7a36e14b27a6acbd0a72`，源码树 `73f4deb71f650aa9de0c031697f8a2dfaf4442a5`。开始前核实主线 CI [46984453733](https://github.com/bruceblink/personal-agent-platform/actions/runs/46984453733) 的四个作业全部成功，且无开放 PR。复用已有隔离开发环境，在检查点 v15 后使用独立工作目录；既有 Phase 0 工作区保留。
 
@@ -100,4 +100,16 @@ CI 的特权协议启动器现在只在 main 的 push 或 main 的手动运行�
 
 ## 7. 交付记录
 
-本地验证与独立审查已经完成。PR、三平台 CI 和主线合并结果将在实际运行后补充。项目继续使用 Personal Agent Platform（PAP）作为工作名称，许可证保持 GPL-3.0-only。
+本地验证与独立审查已经完成。[PR #5](https://github.com/bruceblink/personal-agent-platform/pull/5) 交付此切片。首次三平台 CI 针对提交 `82f58f65c8570e35a2939f320bb0deb644a55143`、源码树 `e30a77702854cce975316ae317eb6cd89c4aaf57`，运行 [46998494469](https://github.com/bruceblink/personal-agent-platform/actions/runs/46998494469) 已实际完成。
+
+| 平台 | 原生 target | 实际测试结果 | 作业 |
+| --- | --- | --- | --- |
+| Linux | `x86_64-unknown-linux-gnu` | 88 通过，0 失败，0 ignored | [143884318650](https://github.com/bruceblink/personal-agent-platform/actions/runs/46998494469/job/143884318650) |
+| macOS | `aarch64-apple-darwin` | 88 通过，0 失败，0 ignored | [143884318545](https://github.com/bruceblink/personal-agent-platform/actions/runs/46998494469/job/143884318545) |
+| Windows | `x86_64-pc-windows-msvc` | 88 通过，0 失败，0 ignored | [143884318052](https://github.com/bruceblink/personal-agent-platform/actions/runs/46998494469/job/143884318052) |
+
+三个作业的 fmt、锁定依赖获取、check、Clippy 和 test 均成功。Linux 另通过协议脚本语法检查。同一套测试分别在三个平台运行，不计为 264 个不同测试。已读取完整作业日志，逐项核对测试汇总；结构化记录见 [CI 验收快照](evidence/phase-1-persistence-ci-20261203.json)。
+
+本次 PR 的特权 Codex 协议作业按触发边界跳过；这不是协议通过。本文件记录合并前验收。最终主线提交、合并状态和主线真实协议结果，以 PR 合并元数据及对应 Actions 运行记录为准。补充交付记录的文档提交不改变已验收的构建源码指纹。
+
+项目继续使用 Personal Agent Platform（PAP）作为工作名称，许可证保持 GPL-3.0-only。

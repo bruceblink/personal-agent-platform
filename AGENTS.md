@@ -20,7 +20,7 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 
 ## 当前开发状态
 
-截至 2026-12-03，Phase 0 技术验收完成；Phase 1 首个持久化切片通过本地验收，完整 Phase 1 尚未完成。正式名称确认仍是所有者待决项。pap-domain 包含类型化实体、授权、生命周期、证据和受校验的恢复接口；pap-runtime 提供合成执行及 TaskStore 契约；pap-storage 实现 SQLite migration 1、可恢复队列和事务 Outbox。Rust 1.100.1 与 rusqlite 0.43.0 固定。当前本地 Linux 通过 65 项单元测试、21 项集成测试和 2 项编译约束文档测试；三平台 CI 的实际结果见 docs/PHASE-1-PERSISTENCE-ACCEPTANCE.md。
+截至 2026-12-03，Phase 0 技术验收完成；Phase 1 首个持久化切片通过本地与三平台 CI 验收，完整 Phase 1 尚未完成。正式名称确认仍是所有者待决项。pap-domain 包含类型化实体、授权、生命周期、证据和受校验的恢复接口；pap-runtime 提供合成执行及 TaskStore 契约；pap-storage 实现 SQLite migration 1、可恢复队列和事务 Outbox。Rust 1.100.1 与 rusqlite 0.43.0 固定。当前本地 Linux 和 Linux/macOS/Windows CI 均通过 65 项单元测试、21 项集成测试和 2 项编译约束文档测试；实际提交和运行记录见 docs/PHASE-1-PERSISTENCE-ACCEPTANCE.md。
 
 Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间。Policy 仍只授权 Sandbox 的 SyntheticRead。持久路径以 SQLite 为唯一权威记录，领取意图先提交再执行，ID 不复用；当前 Policy 在每次领取和开始前重新核验。授权 Context 不序列化。纯内存 dispatch_mock 保留 Phase 0 的可信 host 串行前提。
 
