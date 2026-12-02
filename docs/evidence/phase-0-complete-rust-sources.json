@@ -1,0 +1,26 @@
+{
+  "source_commit": "7dc3ea99aa6a56b1c268ae3fef33284e6317a7b8",
+  "source_tree": "689e32a2a9bbc265ced2f8b7c7a1cf07ddae5111",
+  "rust": "1.100.1",
+  "unit_tests": {
+    "domain": 27,
+    "runtime": 21
+  },
+  "compile_fail_doc_tests": 2,
+  "files": {
+    "Cargo.lock": "3071f2eeda0c22d7fc2200aaaf67db3e4bae47dc8780f15018c5ac3162c80740",
+    "Cargo.toml": "95fd58e2ee94a01d8eff8ed6c3b4f9d5cf732a9974d7c42450770b6300204464",
+    "crates/pap-domain/Cargo.toml": "032e2257af6496bb96fe6787eec101130a54dcd9ad992d67f93c57cb33d6bd95",
+    "crates/pap-domain/src/identity.rs": "a8fe683abb0603d2f2459d9f5831471c23d811dcdfd067db2773b12652cc50f9",
+    "crates/pap-domain/src/lib.rs": "98788029a4899824620d48d8f3b3b1e68a62a1f390aaed8dab6cc7cbbb8f38a7",
+    "crates/pap-domain/src/lifecycle.rs": "a5f4addca4f405549140d9e3b61353da89036a147f347541fb4ac27251933a43",
+    "crates/pap-domain/src/model.rs": "b8dab1c8f83843ac8eb017f8ffcf6e42f7a5442e0a6afa1c37f5f044ef6079a9",
+    "crates/pap-domain/src/policy/tests.rs": "3da3ec568ee27d0f7ba30b2e8a7c3e115d7c99385f26fcd8e2b597b843ba0e5e",
+    "crates/pap-domain/src/policy.rs": "efe498b84cb42da3be04293bc1cf99aac5b43cbda332b733141a9698af6f9735",
+    "crates/pap-runtime/Cargo.toml": "e5e3cb3721e18428570a0cf8c7a86a2c44805c3b67ee418b8a3de86e1289bd0a",
+    "crates/pap-runtime/src/dispatch/tests.rs": "dd291e670ad60dfa519e026cba5be60808ff97388b56659e79d3c4e652a44885",
+    "crates/pap-runtime/src/dispatch.rs": "19a667c8d0a8b59a697c3d652600016368cabbd2eeeab381c654b7cfd6988546",
+    "crates/pap-runtime/src/lib.rs": "414bf90734bca72b82f0beff030a86b134e321abfa3af6b5fafb6930c6e82d66",
+    "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636"
+  }
+}

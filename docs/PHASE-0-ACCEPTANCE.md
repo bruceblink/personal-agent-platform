@@ -1,67 +1,105 @@
-# Phase 0 验收记录
+# Phase 0 开发与验收记录
 
-日期：2026-12-03（北京时间）。状态：本轮 Mock 与工程检查切片已验证；完整 Phase 0 尚未完成。
+日期：2026-12-03（Asia/Hong_Kong）。
 
-## 基线与范围
+**结论：Phase 0 工程开发与技术验收已完成。原清单中的项目名称确认仍待所有者答复，因此完整清单保留这一项待决。** 技术验收不包含商标清查、生产可用性或后续阶段功能。
 
-基于 main 的 `76c557aeea43ba784b060b75263e190808275b2b`，对应已合并的 [PR #2](https://github.com/bruceblink/personal-agent-platform/pull/2)。隔离副本的初始 Git tree 与主线 `40eb9dccf2f9881b1a42dced7a2f2c0bcb53510f` 一致。旧隔离工作区保留，修改前已建立检查点 v8。
+本次从已合并 [PR #3](https://github.com/bruceblink/personal-agent-platform/pull/3) 的 main `7ed345d71389632a7d798943c0446c1ab8b27eb7` 继续。变更集中在 [PR #4](https://github.com/bruceblink/personal-agent-platform/pull/4)。旧开发工作区保留；验证使用独立源码副本，开始前保留检查点 v11。
 
-本轮范围：
+## 1. 验收矩阵
 
-- `pap-runtime`：纯虚拟时间、明确截止边界与竞争顺序；默认拒绝、精确能力匹配、输出字节上限。
-- `pap-domain`：准入顺序、开始运行前取消、非法转换不改变状态、结束状态拒绝迟到消息。
-- 固定 Rust 1.100.1、三平台 CI、更新事实状态及 ADR。
-- 核对 Codex 0.167.0 官方协议来源；记录实际探针阻塞，未启用真实 Harness。
+| Phase 0 项目 | 结论 | 实现与证据 |
+| --- | --- | --- |
+| 许可、workspace、锁文件与工具链 | 通过 | GPL-3.0-only；两个聚焦 crate；Rust 1.100.1；无外部 Rust 依赖；离线检查 |
+| Agent、Session、Task、Run、Action 与能力关系 | 通过 | 独立 ID 类型、私有关联、创建与执行前关系检查；[领域合同](DOMAIN-CONTRACTS.md) |
+| 安全域与可信授权 | 通过，限进程内合成能力 | 签发者实例、revision、完整 Invocation、资源、参数、能力版本、预算和准入有效期绑定；撤销、重放与过期拒绝 |
+| 生命周期与证据 | 通过，限内存合同 | 版本检查、共享 Session 关闭、带实体类型和 ID 的 Evidence、取消确认、未知结果核验、61 + 3 有界记录 |
+| 预算与 Mock 闭环 | 通过 | 并发/队列/成本逻辑准入；输入/输出字节及虚拟时长；成功、失败、超时、取消；授权后篡改拒绝 |
+| 三平台 Rust 工程门槛 | 通过 | Linux、macOS、Windows 原生 fmt/check/Clippy；每个平台 48 项单元测试和 2 项编译失败文档测试 |
+| 固定 Codex 真实协议与受控回收 | 通过，限已测 Linux 环境 | 真实 0.167.0 二进制；10 组隔离、schema、握手、读写/网络、流、审批、取消和 EOF 回收检查 |
+| 威胁模型、来源、许可与适配边界 | 完成 | [威胁模型](THREAT-MODEL.md)；四个固定上游及 22 个代表文件来源记录；[来源清单](UPSTREAM-REFERENCES.md) |
+| ADR 与阶段交接 | 完成 | ADR 0001 至 0004；Phase 1 的持久化、调度和真实 Adapter 保留独立验收边界 |
+| 项目名称及商标事项 | 待所有者决策 | 沿用工作标识 Personal Agent Platform（PAP）；尚无正式命名确认；未完成商标清查 |
 
-## Linux 隔离环境的实际结果
+## 2. Rust 实际验证
 
-环境：Linux x86_64，独立源码副本；Rust 1.100.1（20ddd0171 2026-11-25）、Cargo 1.100.1（3acc79c0c 2026-11-05）。
+本地隔离验证使用 Linux x86_64、Rust `1.100.1 (20ddd0171 2026-11-25)`、Cargo `1.100.1 (3acc79c0c 2026-11-05)`。以下命令均实际退出 0：
 
-下列检查均实际执行并退出 0：
+```text
+cargo fmt --all -- --check
+cargo check --workspace --all-targets --locked --offline
+cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+cargo test --workspace --locked --offline
+```
 
-- `cargo fmt --all -- --check`。
-- `cargo check --workspace --all-targets --locked --offline`。
-- `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`。
-- `cargo test --workspace --locked --offline`：19 项单元测试通过，其中领域层 5 项，运行时 14 项；文档测试 0 项。
+领域层 27 项、运行时 21 项单元测试通过；领域层 2 项 compile_fail 文档测试通过。失败数为零。文档测试验证不同实体 ID 不能互换，以及外部代码不能直接构造 AuthorizedContext。
 
-原始输出摘要见 [Linux 检查记录](evidence/phase-0-linux-20261203.txt)。这里的通过结论不包含未执行的跨平台检查。
+原始输出见 [Linux 记录](evidence/phase-0-complete-linux-20261203.txt)。源码、Cargo 文件和工具链 SHA-256 见 [Rust 来源指纹](evidence/phase-0-complete-rust-sources.json)。更严格的标识构造最初触发了旧空格能力测试的 unwrap 失败。修复后重新执行全部四项检查，没有跳过失败测试。
 
-## GitHub Actions
+三平台实际运行：[CI 46982730169](https://github.com/bruceblink/personal-agent-platform/actions/runs/46982730169)，提交 `c211bc1f3a1576b5781059647ddf6b7bb5382255`。
 
-`.github/workflows/ci.yml` 定义 Linux、macOS、Windows 矩阵，以及 fmt、check、Clippy、test 四项门槛。工具链固定为 1.100.1；checkout 固定提交，仓库 Token 只读且不持久化到工作区。
+| 平台 | 实际 target | Rust 作业 | 结果 |
+| --- | --- | --- | --- |
+| Linux | x86_64-unknown-linux-gnu | 143828012798 | fmt、check、Clippy、27 + 21 + 2 测试全部通过 |
+| macOS | aarch64-apple-darwin | 143828012959 | 同上，原生运行 |
+| Windows | x86_64-pc-windows-msvc | 143828012267 | 同上，原生运行 |
 
-已完成的运行：[Rust CI 46976327859](https://github.com/bruceblink/personal-agent-platform/actions/runs/46976327859)，PR #3 的代码提交为 `41161d233900acbafc6d1866ffb27f609d45f9c2`。
+已读取三个作业的实际日志。该轮整体工作流因协议环境缺项失败，不能称为整条工作流通过。其后只修改了 Linux 探针的 /dev/full 准备，Rust 源码和工具链未变。协议通过结果单独登记如下。验收文档回填提交继续由 PR CI 检查。
 
-Linux、macOS、Windows 三个平台的 fmt、check、Clippy、test 全部成功。已读取三个作业的实际日志：每个平台均运行领域层 5 项、运行时 14 项测试，失败数为零。三个 runner 的目标分别为 x86_64-unknown-linux-gnu、aarch64-apple-darwin、x86_64-pc-windows-msvc；这是原生运行结果，不是交叉编译替代。
+## 3. Codex 真实协议验收
 
-结构化证据见 [CI 记录](evidence/phase-0-ci-20261203.json)。后续仅回填文档的提交另由 PR 检查验证，不把本条记录的成功结果移用到不同代码版本。
+成功运行：[CI 46982947643](https://github.com/bruceblink/personal-agent-platform/actions/runs/46982947643)，协议作业 `143828803273`。分支提交为 `82e2f5257177d3c7993fffb6800ce06c29b902d9`；实际测试的 PR 合并提交为 `2b6ea1026a381684615f8d398d1903b5a5ec6cb6`。源码树为 `d2f7e42fbdc6603aba56c0eb3020d3ba8d6f5f83`。
 
-独立只读审查未发现阻塞问题，并核对审查副本与已运行副本的两个 crate 源码、Cargo.toml、Cargo.lock、rust-toolchain.toml SHA-256 一致。该审查不等于真实 Harness 的安全认证。
+固定版本为 codex-cli 0.167.0，上游提交为 `086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a`。官方完整包为 codex-package-x86_64-unknown-linux-musl.tar.gz，SHA-256 为 `3bbf75e83de6b58aed28f2cf6e33ad423ec31fd4700a1457b94be557ea5a7c6e`。
 
-## 时间与取消契约
+真实主二进制 SHA-256 为 `cdcb45aaa01d0f14e298985e09465aebccd47f64ecd298aea44814af7b62bbda`。伴随 bwrap、exec-server 和六个 schema 的摘要保存在 [协议证据](evidence/phase-0-codex-protocol-20261203.json)。[完整合成 artifact](https://github.com/bruceblink/personal-agent-platform/actions/runs/46982947643/artifacts/15658833289) 保留 14 天；长期摘要同时保存在仓库和 CI 日志。
 
-所有场景时间从本次调用的逻辑时间零开始。能力与输出检查在模拟工作之前执行。最早事件确定结果；同刻优先级为超时、取消、完成。到达截止时间即超时。工作完成后发生的取消不能改变已有结果。
+实际通过的 10 组检查：
 
-`run_scenario` 是确定性测试入口。`run` 只读取启动时取消快照；它不再等待真实时间或轮询运行中的取消。详情见 [ADR 0002](adr/0002-deterministic-mock-timeline.md)。
+1. 独立 mount/network/PID namespace、最小文件系统、空 home、清空环境、uid 65534、无有效 capabilities、no_new_privs、仅 loopback。
+2. 固定真实二进制导出 schema，并检查版本、摘要和关键必需字段。
+3. 初始化前拒绝、正确初始化、重复初始化拒绝、未知 thread interrupt 拒绝及连接继续可用。
+4. 真实只读 sandbox 中的成功命令正向对照。
+5. 原本 OS 可写的合成工作目录，在工具只读策略下写入被拒绝；写入标记不存在。
+6. 工具 networkAccess=false 阻止连接本地端点；探针自身可以访问该端点作为正向对照。
+7. 本地合成 SSE 经真实 App Server 生成三段正确关联的文本 delta 和完成事件。
+8. 真实审批请求绑定 thread/turn/item/request；返回 decline 后，命令状态 declined、拒绝结果回传、没有写入副作用。
+9. 先观察真实父、子进程运行；错误 turn ID 被拒绝；正确 interrupt 使该 turn 进入 interrupted。
+10. 关闭本次 App Server 的 stdin 后正常退出，回收被接管的孤儿进程，独立 PID namespace 不再包含其他进程。
 
-测试覆盖截止前、截止同刻、截止之后的完成与取消；完成与取消同刻；三者同刻；零预算；极大 u64；前置拒绝顺序；输出精确上限和 UTF-8 字节数；重复调用；迟到取消；各类结束状态保护。
+模型传输共收到 4 次合成请求，fixture 错误为零。没有使用真实模型账户、API key 或外部模型端点。通过结论不涉及模型推理质量和真实认证。
 
-## Codex 协议核对与阻塞
+### 取消与资源回收的重要发现
 
-已实际读取 `codex-cli 0.167.0` 版本和 App Server 帮助，并核对固定上游提交。详细依据见 [Codex 协议基线](CODEX-PROTOCOL-BASELINE.md)。
+本次观察到父进程 PID 200、子进程 PID 201 已真实运行。正确 turn/interrupt 和 interrupted 事件之后，等待三秒仍能观察到这两个进程。
 
-无模型协议探针要求独立 user、mount、network、PID namespace 和独立 procfs。环境在 `unshare --mount-proc` 阶段返回 `Operation not permitted`。探针在启动 App Server 前失败关闭。
+随后关闭本次拥有的 App Server stdin。服务退出码为 0，forced_signals 和 cleanup_errors 均为空。回收后，已观察 PID 列表为空，整个私有 PID namespace 的剩余进程列表也为空。
 
-因此本轮没有完成二进制 schema 导出、stdio 握手、未知线程拒绝或 EOF 回收验收。官方 schema 阅读不是运行时协议验收。未发送 thread/start 或 turn/start，未使用真实账户或模型额度。没有为通过探针放宽隔离要求。
+因此，通过的是 **interrupt → 关闭本次 App Server → 回收后代并核验** 的完整受控流程。不能把 interrupt 的成功回复或 interrupted 事件当成工具已经停止。后续真实 Adapter 必须保留资源所有权和关闭边界。未确认资源回收前，PAP 应保持 Cancelling 或 OutcomeUnknown，不能先报告 Cancelled。共享多个任务的长期 App Server 还需单独设计，不能直接继承该单实例关闭策略。
 
-## 尚未覆盖
+### 失败记录与修复
 
-- 完整 Agent、Session、Task、Run、Action 契约及其关联；持久化状态与证据。
-- 真实安全域、资源范围、参数绑定、授权撤销、凭据和 OS 沙箱。
-- 真实 Harness 的流式事件、审批拒绝、运行中取消和进程树回收。
-- SQLite、持久队列、崩溃恢复、并发与成本预算、Worker、GUI。
-- OutcomeUnknown 的核验结案路径和真实执行器的 Cancelling 确认。
-- 正式产品名称，以及上游可复用模块的完整许可清单。
+历史 Sprite 探针因独立 procfs 挂载被拒绝，在 App Server 启动前停止。没有删除隔离要求。
 
-Mock 不创建真实工具或执行资源；其取消结果不能作为资源回收的证明。输出预算约束返回字符串，不约束调用者已分配的内存。没有部署、发布、公开仓库或接入真实办公数据。
+本轮 CI 前两次协议失败也已保留：第一轮使用官方单文件 tar，缺少 bwrap；第二轮完整包正确加载，但最小 /dev 缺少 bwrap 所需的 /dev/full。修复分别为保留已校验的官方完整包布局，以及添加标准 full 设备。没有放宽沙箱或审批策略。三次结构化记录见 [协议尝试记录](evidence/phase-0-protocol-attempts-20261203.json)。
+
+## 4. 独立审查
+
+领域与 dispatcher 的独立只读审查提出并复核三项修复：日志容量为关闭流程保留空间；Session 克隆共享关闭状态；Evidence 同时绑定实体类型与 ID。当前同步合成闭环范围内未发现剩余代码阻塞。
+
+协议脚本另经独立静态审查。修正了根文件系统切换、写拒绝错误分类、网络 socket 创建拒绝和异常帧后的有界清理。真实成功日志又经独立复核；复核明确保留 interrupt 后仍有进程的事实，不以静态审查代替运行结果。
+
+文档检查确认新增领域、威胁、来源、协议和 ADR 文档的相对链接有效，JSON 可解析，Python 与 Bash 语法通过。来源文件没有作为产品实现复制入库。
+
+## 5. 适用边界与后续阶段
+
+- host 必须串行管理唯一权威记录，实体 ID 不复用。Task/Run/Action 克隆只是暂存或快照。原子 Session 关闭标记不提供事务隔离。
+- 授权上下文是同一进程内的一次性凭据。有效期只约束准入，不是运行期租约。撤销检查不证明已开始的外部动作被停止。
+- StateTransition 是有界内存合同。SQLite、持久任务/队列、事务 Outbox、崩溃恢复和持久重放账本属于 Phase 1。
+- 并发、队列和成本是可信快照上的逻辑准入合同；尚未实现实际资源预留或计费。Mock 输出预算不约束调用者已分配内存。
+- Policy 只授权 Sandbox 的 SyntheticRead。没有启用真实 Provider、账户、办公数据、远程 Worker 或 GUI。
+- Rust 三平台通过不代表三个操作系统的真实 sandbox 通过。协议与回收仅验证该固定 Linux 环境。
+- 仓库仍为私有，许可证仍为 GPL-3.0-only。没有部署、公开发布或生产操作。
+
+工程交付可作为 Phase 1 设计与实现的基线。原计划中的正式命名事项仍保留待决，不以工程检查替代所有者决定。
 

@@ -6,12 +6,13 @@
 
 ## 当前状态
 
-2026-12-03：Phase 0 的虚拟时间 Mock、生命周期回归和工程检查已补强。完整 Phase 0 尚未完成，尚未启用真实 Harness、Worker 或正式发布软件。
+2026-12-03：Phase 0 工程开发与技术验收已完成。正式项目名称确认仍保留为所有者待决项。当前交付包含领域与授权合同、合成 Mock 闭环，以及固定 Codex 的隔离协议验收设施。
 
 - Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
-- 当前 workspace 包含 `pap-domain`（领域状态与安全边界）和 `pap-runtime`（无副作用 Mock Harness）。
+- 当前 workspace 包含 `pap-domain`（实体、状态、证据与进程内授权）和 `pap-runtime`（授权检查后的无副作用 Mock 闭环）。
 - Mock 通过相对逻辑时间模拟完成、超时和取消；不依赖线程休眠，不代表真实执行或进程取消。
-- Rust 固定为 `1.100.1`。19 项单元测试已在 Linux、macOS 和 Windows CI 原生运行通过；固定提交与运行证据见验收记录。
+- Rust 固定为 `1.100.1`。48 项单元测试和 2 项编译约束文档测试已在 Linux、macOS 和 Windows CI 原生运行通过。
+- Codex `0.167.0` 在隔离 Linux 中通过 10 组真实协议检查，使用本地合成模型。取消验收依赖 interrupt、关闭独占 App Server 和后代回收的完整流程。仅收到 interrupted 事件不能确认资源已释放。
 - 单用户、本地优先、模块化单体，逐步扩展至远程 Worker。
 - 首期仅允许明确授权的有界只读能力；安全隔离从第一阶段开始。
 - 独立于 Ramag Platform、Diskloom 和 ForgeLab。
@@ -23,12 +24,17 @@
 - [产品与系统架构设计 v0.1](docs/DESIGN.md)
 - [主线开发计划与验收](docs/DEVELOPMENT_PLAN.md)
 - [开发代理工作约束](AGENTS.md)
+- [Phase 0 验收与证据](docs/PHASE-0-ACCEPTANCE.md)
+- [领域与授权合同](docs/DOMAIN-CONTRACTS.md)
+- [威胁模型](docs/THREAT-MODEL.md)
+- [固定上游来源与许可边界](docs/UPSTREAM-REFERENCES.md)
+- [Codex 隔离协议探针](docs/CODEX-PROTOCOL-PROBE.md)
 
 ## 参考项目
 
 [SuperBot](https://github.com/davidondrej/superbot) · [岛仔](https://github.com/Renly1994/xiaotang-daozai) · [Arcane](https://github.com/getarcaneapp/arcane) · [Svix](https://github.com/svix/svix-webhooks) · [Unkernel](https://github.com/pithings/unkernel) · [GPUI Kit](https://github.com/longbridge/gpui-kit)
 
-当前仓库不包含第三方复制代码、凭据、运行中的服务或远程控制程序。Phase 0 验收记录见 [docs/PHASE-0-ACCEPTANCE.md](docs/PHASE-0-ACCEPTANCE.md)。
+当前仓库不包含第三方复制实现、凭据或生产服务。SQLite、持久调度、生产 Harness、真实 Provider、Worker 和 GUI 仍属于后续阶段。原始 MockHarness 是测试模拟器；授权入口为 dispatch_mock。适用前提与实际运行结果见验收记录。
 
 ## 开发检查
 

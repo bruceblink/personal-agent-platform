@@ -1,8 +1,8 @@
 # Personal Agent Platform — 主线开发计划
 
-版本：v0.2
+版本：v0.3
 日期：2026-12-03
-状态：Phase 0 虚拟时间 Mock、19 项回归与本地工具链验收已完成；完整 Phase 0 与真实 Harness 验收仍未完成。
+状态：Phase 0 工程开发与技术验收完成；正式项目名称确认待决。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -12,18 +12,21 @@
 ## 2. Phase 0 — 架构初始化
 
 - [x] GPL-3.0-only 完整许可、Cargo workspace 许可声明与两个聚焦 crate。
-- [x] Cargo.lock 与 Rust 1.100.1 固定工具链；Linux 隔离环境 fmt、check、Clippy、19 项单元测试实际通过。
-- [x] 纯虚拟时间 Mock、前置能力与字节预算检查、完成/超时/取消竞争顺序。
-- [x] TaskState 同步 Mock 子集的准入、取消、终态与非法转换回归。
-- [x] Linux、macOS、Windows CI 配置及三平台原生运行通过；固定提交与运行结果见验收记录。
-- [x] ADR 0001（基础切片）、ADR 0002（Mock 时间契约）；核对 Codex 0.167.0 固定协议来源。
-- [ ] 完整 Agent、Session、Task、Run、Action、Capability、安全域及其关联契约。
-- [ ] 细化威胁模型、真实 Harness 隔离、授权与资源预算。
-- [ ] 完成 Codex 二进制 schema、握手、事件、审批、真实取消和资源回收验证。当前完整隔离探针在独立 procfs 挂载阶段受限，未启动 App Server。
-- [ ] 核对参考项目固定提交的可复用模块、许可清单和适配成本。
-- [ ] 正式产品名称与商标由项目所有者决定，不在本轮自行更名。
+- [x] Cargo.lock 与 Rust 1.100.1 固定；fmt、check、Clippy 及离线测试通过。
+- [x] 完整 Agent、Session、Task、Run、Action、Capability、安全域及关系合同。
+- [x] 私有 AuthorizedContext，绑定签发者、策略版本、实体、资源、参数、能力版本、预算及准入有效期；执行前复核撤销和一次性消费。
+- [x] 有界内存状态合同、乐观版本、共享会话关闭、带实体主体的取消及核验证据；普通活动 61 条后保留 3 条关闭容量。
+- [x] 授权 Mock 闭环；逻辑并发、队列、成本准入；输入/输出字节、完成/失败/超时/取消竞争顺序。
+- [x] Linux、macOS、Windows 原生工程检查；每个平台 48 项单元测试和 2 项编译约束文档测试通过。
+- [x] 细化威胁模型、可信 host 前提、真实执行隔离与预算边界。
+- [x] Codex 0.167.0 真实二进制 schema、握手、流事件、审批拒绝、运行中 interrupt 与完整受控回收流程；10 组 Linux 协议检查通过。
+- [x] 固定 SuperBot、岛仔、Arcane、Codex 来源，登记 22 个代表文件的版本及许可；明确参考模块、适配成本与禁止继承的行为。
+- [x] ADR 0001 至 0004，失败记录、源码指纹、原始结果与阶段交接。
+- [ ] 正式项目名称由所有者确认；继续使用 Personal Agent Platform（PAP）作为工作标识。未完成商标清查，不把技术验收当作名称批准。
 
-本轮验收只覆盖 Mock 与工程门槛，不能替代完整 Phase 0。详见 [PHASE-0-ACCEPTANCE.md](PHASE-0-ACCEPTANCE.md)、[Codex 协议基线](CODEX-PROTOCOL-BASELINE.md) 和 [ADR 0002](adr/0002-deterministic-mock-timeline.md)。
+Phase 0 工程开发与技术验收已完成。完整清单保留命名待决项。详见 [验收记录](PHASE-0-ACCEPTANCE.md)、[领域合同](DOMAIN-CONTRACTS.md)、[威胁模型](THREAT-MODEL.md)、[来源清单](UPSTREAM-REFERENCES.md) 与 [协议基线](CODEX-PROTOCOL-BASELINE.md)。
+
+实测 Codex 的 interrupted 事件之后，工具父子进程仍可存在。本次在关闭独占 App Server 并回收后确认没有剩余进程。后续 Adapter 必须实现完整取消边界；不得把 interrupt 响应当作资源回收证据。当前不启用生产 Harness，也不把有界内存合同当作持久化 Runtime。
 
 ## 3. Phase 1 — Agent Runtime MVP
 
@@ -137,8 +140,10 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列
 
-2026-12-03，用户明确要求本会话接续 PAP 开发。本轮以最新 main 为基线完成确定性 Mock 与工程验收补强，保留旧开发工作区，并把实际结果记录在仓库。GitHub 交接 Issue 或周期核查存在，不代表 dot 已接收或持续执行；不能据此宣称 dot 内部状态。
+2026-12-03，用户要求完成 PAP 的 Phase 0 开发与验收。本次在最新 main 基础上完成全部工程项，并在 PR #4 留存代码与真实结果。此前工作区和检查点保留。正式命名确认仍由所有者决定；未把这一项从原清单中移除。
 
-下一切片继续留在 Phase 0：完善 Agent/Session/Task/Run/Action 的关联与可信授权上下文，补齐威胁模型和固定来源清单；在满足隔离条件的环境完成 Codex 协议与资源生命周期验证。完整 Phase 0 验收之前不进入持久化 Runtime、Worker 或 GUI 实现。
+已完成技术验收的结果包括：48 项单元测试、2 项编译约束文档测试的三平台原生运行，以及固定 Codex 的 10 组 Linux 协议与回收检查。参考来源、威胁模型、领域合同和 ADR 已交付。准确提交及 CI 运行见验收记录。
 
-当前已有真实 Rust 工程和测试证据。CI 文件与各次运行结果分别记录；真实账户、生产部署、发布和跨安全域传输仍不在已实施范围。
+后续 Phase 1 的首个切片应为持久化权威实体、状态与证据、事务 Outbox 和可恢复队列。继续使用合成 Mock 验证事务与恢复。接入真实 Adapter 前，落实本阶段发现的完整取消与资源回收边界。当前尚未实施该切片。
+
+没有开展生产部署、发布、真实账户接入、Worker、GUI 或跨安全域传输。GitHub 交接 Issue 或周期核查存在，不代表 dot 已接收或持续执行，不能据此宣称 dot 内部状态。

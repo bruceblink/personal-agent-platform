@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-03",
+  "timezone": "Asia/Hong_Kong",
+  "rust_run_id": 46982730169,
+  "rust_head_sha": "c211bc1f3a1576b5781059647ddf6b7bb5382255",
+  "rust_run_overall_conclusion": "failure",
+  "rust_run_overall_failure_reason": "Protocol job was missing /dev/full; all three Rust jobs succeeded.",
+  "rust": "1.100.1",
+  "cargo": "1.100.1",
+  "jobs": [
+    {
+      "job_id": 143828012798,
+      "platform": "Linux",
+      "target": "x86_64-unknown-linux-gnu",
+      "conclusion": "success",
+      "fmt": "passed",
+      "check": "passed",
+      "clippy": "passed",
+      "unit_tests": {
+        "domain": 27,
+        "runtime": 21
+      },
+      "compile_fail_doc_tests": 2,
+      "actual_log_result_lines": [
+        "2026-12-02T22:13:52.5314117Z test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "2026-12-02T22:13:52.5338581Z test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "2026-12-02T22:13:52.5828044Z test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s",
+        "2026-12-02T22:13:52.5983157Z test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "job_id": 143828012959,
+      "platform": "macOS",
+      "target": "aarch64-apple-darwin",
+      "conclusion": "success",
+      "fmt": "passed",
+      "check": "passed",
+      "clippy": "passed",
+      "unit_tests": {
+        "domain": 27,
+        "runtime": 21
+      },
+      "compile_fail_doc_tests": 2,
+      "actual_log_result_lines": [
+        "2026-12-02T22:13:44.2963100Z test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "2026-12-02T22:13:44.2984220Z test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "2026-12-02T22:13:44.3865570Z test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s",
+        "2026-12-02T22:13:44.4262040Z test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "job_id": 143828012267,
+      "platform": "Windows",
+      "target": "x86_64-pc-windows-msvc",
+      "conclusion": "success",
+      "fmt": "passed",
+      "check": "passed",
+      "clippy": "passed",
+      "unit_tests": {
+        "domain": 27,
+        "runtime": 21
+      },
+      "compile_fail_doc_tests": 2,
+      "actual_log_result_lines": [
+        "2026-12-02T22:13:58.5081746Z test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "2026-12-02T22:13:58.5306949Z test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+        "2026-12-02T22:13:58.6581864Z test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s",
+        "2026-12-02T22:13:58.7086146Z test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    }
+  ],
+  "protocol_run_id": 46982947643,
+  "protocol_job_id": 143828803273,
+  "protocol_head_sha": "82e2f5257177d3c7993fffb6800ce06c29b902d9",
+  "protocol_merge_test_sha": "2b6ea1026a381684615f8d398d1903b5a5ec6cb6",
+  "protocol_conclusion": "success",
+  "protocol_checks": 10,
+  "notes": [
+    "Rust sources, Cargo files and rust-toolchain.toml did not change between these runs.",
+    "Native compilation and execution, not cross-target compilation.",
+    "Subsequent acceptance-documentation commit is checked separately by PR CI."
+  ]
+}
