@@ -1,0 +1,68 @@
+Date: 2026-12-03 (Asia/Shanghai)
+Base: 76c557aeea43ba784b060b75263e190808275b2b
+Environment: isolated pap-phase0 Sprite, separate source snapshot
+Commands:
+  rustc --version
+  cargo --version
+  cargo fmt --all
+  cargo check --workspace --all-targets --locked --offline
+  cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+  cargo test --workspace --locked --offline
+Result: combined command exited 0; 5 domain tests and 14 runtime tests passed.
+Follow-up: cargo fmt --all -- --check exited 0.
+The elapsed times emitted by cargo are real test-run timings. MockExecution.elapsed_ms is synthetic.
+
+Captured command output:
+rustc 1.100.1 (20ddd0171 2026-11-25)
+cargo 1.100.1 (3acc79c0c 2026-11-05)
+    Checking pap-domain v0.1.0 (/workspace/pap-deterministic-20261203/crates/pap-domain)
+    Checking pap-runtime v0.1.0 (/workspace/pap-deterministic-20261203/crates/pap-runtime)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.25s
+    Checking pap-domain v0.1.0 (/workspace/pap-deterministic-20261203/crates/pap-domain)
+    Checking pap-runtime v0.1.0 (/workspace/pap-deterministic-20261203/crates/pap-runtime)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.21s
+   Compiling pap-domain v0.1.0 (/workspace/pap-deterministic-20261203/crates/pap-domain)
+   Compiling pap-runtime v0.1.0 (/workspace/pap-deterministic-20261203/crates/pap-runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.41s
+     Running unittests src/lib.rs (target/debug/build/pap-domain/530c5292846d1abd/out/pap_domain-530c5292846d1abd)
+
+running 5 tests
+test tests::cancellation_before_execution_stops_all_later_work ... ok
+test tests::execution_cannot_skip_admission_or_queueing ... ok
+test tests::invalid_running_transition_preserves_identity_domain_and_state ... ok
+test tests::task_state_machine_rejects_terminal_revival ... ok
+test tests::terminal_results_reject_late_completion_cancellation_and_revival ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/pap-runtime/858baa462b476b64/out/pap_runtime-858baa462b476b64)
+
+running 14 tests
+test tests::authorized_zero_work_succeeds_with_positive_budget ... ok
+test tests::cancellation_before_at_and_after_completion_has_stable_order ... ok
+test tests::cancellation_before_at_and_after_deadline_has_stable_order ... ok
+test tests::cancellation_snapshot_precedes_zero_work_completion ... ok
+test tests::capability_matching_is_exact_and_input_cannot_grant_permissions ... ok
+test tests::deadline_is_exclusive_for_success ... ok
+test tests::each_invocation_starts_at_its_own_virtual_zero ... ok
+test tests::empty_allowlist_rejects_without_advancing_time ... ok
+test tests::late_cancellation_cannot_rewrite_a_completed_result ... ok
+test tests::extreme_time_values_neither_overflow_nor_iterate_per_millisecond ... ok
+test tests::zero_output_budget_only_accepts_empty_result ... ok
+test tests::output_limit_accepts_exact_bytes_and_rejects_one_more_before_execution ... ok
+test tests::output_limit_counts_utf8_bytes ... ok
+test tests::zero_time_budget_and_three_way_ties_time_out ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests pap_domain
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests pap_runtime
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

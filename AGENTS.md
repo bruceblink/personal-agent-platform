@@ -20,7 +20,9 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 
 ## 当前开发状态
 
-v0.1 为文档设计基线。Phase 0 尚未完成；不要声称已存在 Rust workspace、运行时、测试或发布物。项目名称待正式确定；许可证为 GPL-3.0-only（见根目录 LICENSE）。本文件不授予访问外部系统的权限。
+截至 2026-12-03，已存在最小 Rust workspace、pap-domain 与 pap-runtime，以及无外部副作用的虚拟时间 Mock。Rust 1.100.1、Cargo.lock 和三平台 CI 配置已固定。完整 Phase 0 尚未完成；实际命令结果及剩余范围见 docs/PHASE-0-ACCEPTANCE.md。
+
+Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间，不证明运行中的取消传播、OS 沙箱或进程树回收。真实 Harness 必须单独验收。项目名称待正式确定；许可证仍为 GPL-3.0-only（见根目录 LICENSE）。本文件不授予访问外部系统的权限。
 
 ## 验收
 
