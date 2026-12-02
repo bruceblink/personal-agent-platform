@@ -17,13 +17,15 @@
 | CLI 版本 | `codex-cli 0.167.0` |
 | 上游 tag | `rust-v0.167.0` |
 | 上游 commit | `086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a` |
-| Linux release | `codex-x86_64-unknown-linux-musl.tar.gz` |
-| release SHA-256 | `9d64836106d5b374e90ee4454c7ebcde7ca7106558bd7e41a34b9f26ebda251a` |
+| Linux release | `codex-package-x86_64-unknown-linux-musl.tar.gz` |
+| release SHA-256 | `3bbf75e83de6b58aed28f2cf6e33ad423ec31fd4700a1457b94be557ea5a7c6e` |
 | 模型端点 | 同一独立 network namespace 内的随机 loopback 端口 |
 | 模型实现 | 本机 Python 标准库 HTTP 服务；输出固定的合成 Responses SSE |
 | 账户与密钥 | 无 |
 
 下载 release 时允许 runner 访问公开 GitHub。执行 Codex 之前必须完成摘要校验和隔离。
+
+必须使用官方完整包，并保留 `bin/`、`codex-resources/`、`codex-path/` 和 `codex-package.json` 的布局。`codex-x86_64-unknown-linux-musl.tar.gz` 仅包含单个二进制，不包含 Linux sandbox 所需的 `bwrap`。完整包内的 `codex-resources/bwrap` 和 `bin/codex-exec-server` 与入口一起只读挂载。探针还记录两个伴随程序的 SHA-256。不得通过关闭 sandbox 来补偿缺失的运行资源。
 
 ## 隔离条件
 
@@ -69,6 +71,8 @@ CI artifact 包含：
 
 - [固定 release](https://github.com/openai/codex/releases/tag/rust-v0.167.0)
 - [固定协议 schema](https://github.com/openai/codex/tree/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/app-server-protocol/schema/json)
+- [固定版本官方包布局](https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/scripts/codex_package/layout.py)
+- [固定版本发布构建流程](https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/.github/workflows/rust-release.yml)
 - [上游合成 Responses 测试辅助函数](https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/app-server/tests/common/responses.rs)
 - [上游审批拒绝测试](https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/app-server/tests/suite/v2/turn_start.rs)
 - [上游真实 turn interrupt 测试](https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/app-server/tests/suite/v2/turn_interrupt.rs)

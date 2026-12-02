@@ -9,7 +9,7 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
 if [[ "${1:-}" == "--enter" ]]; then
   pap_state="$2"
-  pap_binary="$3"
+  pap_package="$3"
   pap_probe="$4"
   pap_artifacts="$5"
   pap_root="$pap_state/rootfs"
@@ -44,9 +44,12 @@ if [[ "${1:-}" == "--enter" ]]; then
     touch "$pap_root/dev/$pap_device"
     mount --bind "/dev/$pap_device" "$pap_root/dev/$pap_device"
   done
-  touch "$pap_root/opt/codex" "$pap_root/opt/probe.py"
-  mount --bind "$pap_binary" "$pap_root/opt/codex"
-  mount -o remount,bind,ro "$pap_root/opt/codex"
+  # Preserve the official package layout. Codex locates its verified bwrap and
+  # exec-server companions relative to bin/codex and codex-package.json.
+  mkdir "$pap_root/opt/codex-package"
+  mount --bind "$pap_package" "$pap_root/opt/codex-package"
+  mount -o remount,bind,ro "$pap_root/opt/codex-package"
+  touch "$pap_root/opt/probe.py"
   mount --bind "$pap_probe" "$pap_root/opt/probe.py"
   mount -o remount,bind,ro "$pap_root/opt/probe.py"
   mount --bind "$pap_artifacts" "$pap_root/artifacts"
@@ -78,20 +81,21 @@ if [[ "${1:-}" == "--enter" ]]; then
 fi
 
 if [[ "$#" != 3 ]]; then
-  printf 'Usage: sudo %s CODEX_BINARY ARTIFACT_DIRECTORY VERIFIED_ARCHIVE_SHA256\n' "$0" >&2
+  printf 'Usage: sudo %s CODEX_PACKAGE_DIRECTORY ARTIFACT_DIRECTORY VERIFIED_ARCHIVE_SHA256\n' "$0" >&2
   exit 2
 fi
 if [[ "$(id -u)" != 0 ]]; then
   printf 'This harness requires a disposable Linux runner with namespace setup permission. It will not run Codex on the host.\n' >&2
   exit 2
 fi
-pap_binary="$(realpath "$1")"
+pap_package="$(realpath "$1")"
 pap_artifacts="$(realpath -m "$2")"
 pap_archive_sha="$3"
 pap_script="$(realpath "$0")"
 pap_probe="$(dirname "$pap_script")/codex_protocol_probe.py"
-[[ -x "$pap_binary" && -f "$pap_probe" ]]
-[[ "$pap_archive_sha" == "9d64836106d5b374e90ee4454c7ebcde7ca7106558bd7e41a34b9f26ebda251a" ]]
+[[ -x "$pap_package/bin/codex" && -x "$pap_package/bin/codex-exec-server" ]]
+[[ -x "$pap_package/codex-resources/bwrap" && -f "$pap_package/codex-package.json" && -f "$pap_probe" ]]
+[[ "$pap_archive_sha" == "3bbf75e83de6b58aed28f2cf6e33ad423ec31fd4700a1457b94be557ea5a7c6e" ]]
 mkdir -p "$pap_artifacts"
 [[ -z "$(ls -A "$pap_artifacts")" ]] || { printf 'Artifact directory must initially be empty.\n' >&2; exit 2; }
 pap_state="$(mktemp -d /tmp/pap-codex-isolated.XXXXXXXX)"
@@ -119,4 +123,4 @@ chmod 644 "$pap_state/fixtures/"*
 timeout --signal=TERM --kill-after=5s 180s \
   env -i PATH=/usr/bin:/bin LANG=C.UTF-8 \
   unshare --mount --net --pid --ipc --uts --fork --kill-child=KILL \
-  /bin/bash "$pap_script" --enter "$pap_state" "$pap_binary" "$pap_probe" "$pap_artifacts"
+  /bin/bash "$pap_script" --enter "$pap_state" "$pap_package" "$pap_probe" "$pap_artifacts"

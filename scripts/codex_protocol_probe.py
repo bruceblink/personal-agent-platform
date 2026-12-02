@@ -22,7 +22,8 @@ import time
 import traceback
 
 
-BINARY = "/opt/codex"
+PACKAGE = Path("/opt/codex-package")
+BINARY = str(PACKAGE / "bin/codex")
 ARTIFACTS = Path("/artifacts")
 EXPECTED_VERSION = "codex-cli 0.167.0"
 UPSTREAM_COMMIT = "086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a"
@@ -383,6 +384,23 @@ def isolation_checks():
 
 
 def schemas():
+    package_metadata = json.loads((PACKAGE / "codex-package.json").read_text())
+    for key, expected in {"layoutVersion": 1, "target": "x86_64-unknown-linux-musl",
+                          "variant": "codex", "entrypoint": "bin/codex",
+                          "execServer": "bin/codex-exec-server",
+                          "resourcesDir": "codex-resources"}.items():
+        require(package_metadata.get(key) == expected, "Unexpected official package layout: " + key)
+    EVIDENCE["package_metadata"] = package_metadata
+    EVIDENCE["release_archive_name"] = "codex-package-x86_64-unknown-linux-musl.tar.gz"
+    EVIDENCE["package_companion_sha256"] = {}
+    for relative in ("codex-resources/bwrap", "bin/codex-exec-server"):
+        path = PACKAGE / relative
+        require(path.is_file() and os.access(path, os.X_OK), "Missing package companion: " + relative)
+        digest = hashlib.sha256()
+        with path.open("rb") as companion:
+            for chunk in iter(lambda: companion.read(1024 * 1024), b""):
+                digest.update(chunk)
+        EVIDENCE["package_companion_sha256"][relative] = digest.hexdigest()
     version = subprocess.check_output([BINARY, "--version"], text=True, timeout=10).strip()
     require(version == EXPECTED_VERSION, "Unpinned Codex version: " + version)
     EVIDENCE["binary_version"] = version
