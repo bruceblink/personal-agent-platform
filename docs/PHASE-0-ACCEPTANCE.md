@@ -44,7 +44,7 @@ cargo test --workspace --locked --offline
 | macOS | aarch64-apple-darwin | 143828012959 | 同上，原生运行 |
 | Windows | x86_64-pc-windows-msvc | 143828012267 | 同上，原生运行 |
 
-已读取三个作业的实际日志。该轮整体工作流因协议环境缺项失败，不能称为整条工作流通过。其后只修改了 Linux 探针的 /dev/full 准备，Rust 源码和工具链未变。协议通过结果单独登记如下。验收文档回填提交继续由 PR CI 检查。
+已读取三个作业的实际日志，汇总见 [结构化 CI 记录](evidence/phase-0-complete-ci-20261203.json)。该轮整体工作流因协议环境缺项失败，不能称为整条工作流通过。其后只修改了 Linux 探针的 /dev/full 准备，Rust 源码和工具链未变。协议通过结果单独登记如下。验收文档回填提交继续由 PR CI 检查。
 
 ## 3. Codex 真实协议验收
 
