@@ -103,7 +103,7 @@ pub struct StateTransition {
     pub evidence: Option<Evidence>,
 }
 
-/// A bounded in-memory journal contract. Durable storage belongs to Phase 1.
+/// A bounded journal whose persisted history must pass the same transition rules.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Lifecycle {
     state: TaskState,
@@ -119,6 +119,51 @@ impl Lifecycle {
             history: Vec::new(),
         }
     }
+
+    /// Rebuild a snapshot by replaying validated events, never by trusting a
+    /// persisted final state or revision. This does not authorize new execution.
+    pub(crate) fn restore(
+        initial: TaskState,
+        subject: &EvidenceSubject,
+        history: Vec<StateTransition>,
+    ) -> Result<Self, DomainError> {
+        if history.len() > 64 {
+            return Err(DomainError::HistoryLimitExceeded);
+        }
+        let mut lifecycle = Self::new(initial);
+        for event in history {
+            let next_revision = lifecycle
+                .revision
+                .checked_add(1)
+                .ok_or(DomainError::RevisionExhausted)?;
+            if event.revision != next_revision || event.from != lifecycle.state {
+                return Err(DomainError::InvalidHistory);
+            }
+            match &event.evidence {
+                None => lifecycle.transition(lifecycle.revision, event.to)?,
+                Some(evidence) => {
+                    if evidence.subject() != subject {
+                        return Err(DomainError::InvalidEvidence);
+                    }
+                    match evidence.kind() {
+                        EvidenceKind::ResourcesReclaimed => {
+                            lifecycle.confirm_cancel(lifecycle.revision, evidence.clone())?
+                        }
+                        EvidenceKind::VerifiedSuccess | EvidenceKind::VerifiedFailure => {
+                            lifecycle.reconcile(lifecycle.revision, evidence.clone())?;
+                        }
+                    }
+                }
+            }
+            // Evidence determines its target state. A contradictory persisted
+            // target must fail instead of being silently corrected on restore.
+            if lifecycle.history.last() != Some(&event) {
+                return Err(DomainError::InvalidHistory);
+            }
+        }
+        Ok(lifecycle)
+    }
+
     pub(crate) fn state(&self) -> TaskState {
         self.state
     }
@@ -396,5 +441,175 @@ mod tests {
             .unwrap();
         assert_eq!(state.state(), TaskState::Failed);
         assert_eq!(state.history().len(), 64);
+    }
+
+    #[test]
+    fn restore_rejects_corrupt_revisions_sources_and_terminal_revival() {
+        let subject = EvidenceSubject::Task(TaskId::new("task").unwrap());
+        let mut state = running();
+        state.transition(3, TaskState::Succeeded).unwrap();
+        assert_eq!(
+            Lifecycle::restore(TaskState::Created, &subject, state.history().to_vec()),
+            Ok(state.clone())
+        );
+        for revision in [0, 1, 3, u64::MAX] {
+            let mut history = state.history().to_vec();
+            history[1].revision = revision;
+            assert_eq!(
+                Lifecycle::restore(TaskState::Created, &subject, history),
+                Err(DomainError::InvalidHistory)
+            );
+        }
+        let mut history = state.history().to_vec();
+        history[1].from = TaskState::Created;
+        assert_eq!(
+            Lifecycle::restore(TaskState::Created, &subject, history),
+            Err(DomainError::InvalidHistory)
+        );
+        let mut history = state.history().to_vec();
+        history[0].to = TaskState::Running;
+        assert!(Lifecycle::restore(TaskState::Created, &subject, history).is_err());
+        let mut history = state.history().to_vec();
+        history.push(StateTransition {
+            revision: 5,
+            from: TaskState::Succeeded,
+            to: TaskState::Running,
+            evidence: None,
+        });
+        assert!(Lifecycle::restore(TaskState::Created, &subject, history).is_err());
+    }
+
+    #[test]
+    fn restore_rejects_missing_misbound_and_contradictory_evidence() {
+        let subject = EvidenceSubject::Task(TaskId::new("task").unwrap());
+        let mut state = running();
+        state.transition(3, TaskState::Cancelling).unwrap();
+        state
+            .confirm_cancel(
+                4,
+                Evidence::new(
+                    EvidenceId::new("reclaimed").unwrap(),
+                    EvidenceKind::ResourcesReclaimed,
+                    subject.clone(),
+                ),
+            )
+            .unwrap();
+        assert_eq!(
+            Lifecycle::restore(TaskState::Created, &subject, state.history().to_vec()),
+            Ok(state.clone())
+        );
+        let mut history = state.history().to_vec();
+        history.last_mut().unwrap().evidence = None;
+        assert_eq!(
+            Lifecycle::restore(TaskState::Created, &subject, history),
+            Err(DomainError::EvidenceRequired)
+        );
+        for wrong_subject in [
+            EvidenceSubject::Task(TaskId::new("other").unwrap()),
+            EvidenceSubject::Run(RunId::new("task").unwrap()),
+        ] {
+            let mut history = state.history().to_vec();
+            history.last_mut().unwrap().evidence = Some(Evidence::new(
+                EvidenceId::new("reclaimed").unwrap(),
+                EvidenceKind::ResourcesReclaimed,
+                wrong_subject,
+            ));
+            assert_eq!(
+                Lifecycle::restore(TaskState::Created, &subject, history),
+                Err(DomainError::InvalidEvidence)
+            );
+        }
+        let mut history = state.history().to_vec();
+        history.last_mut().unwrap().to = TaskState::Failed;
+        assert_eq!(
+            Lifecycle::restore(TaskState::Created, &subject, history),
+            Err(DomainError::InvalidHistory)
+        );
+        let mut history = state.history().to_vec();
+        history.last_mut().unwrap().evidence = Some(Evidence::new(
+            EvidenceId::new("wrong-kind").unwrap(),
+            EvidenceKind::VerifiedSuccess,
+            subject.clone(),
+        ));
+        assert!(Lifecycle::restore(TaskState::Created, &subject, history).is_err());
+    }
+
+    #[test]
+    fn restore_reconciliation_requires_matching_verified_result() {
+        let subject = EvidenceSubject::Task(TaskId::new("task").unwrap());
+        for kind in [EvidenceKind::VerifiedSuccess, EvidenceKind::VerifiedFailure] {
+            let mut state = running();
+            state.transition(3, TaskState::OutcomeUnknown).unwrap();
+            state
+                .reconcile(
+                    4,
+                    Evidence::new(EvidenceId::new("verified").unwrap(), kind, subject.clone()),
+                )
+                .unwrap();
+            assert_eq!(
+                Lifecycle::restore(TaskState::Created, &subject, state.history().to_vec()),
+                Ok(state.clone())
+            );
+            let mut history = state.history().to_vec();
+            history.last_mut().unwrap().evidence = None;
+            assert!(Lifecycle::restore(TaskState::Created, &subject, history).is_err());
+            let mut history = state.history().to_vec();
+            history.last_mut().unwrap().to = if kind == EvidenceKind::VerifiedSuccess {
+                TaskState::Failed
+            } else {
+                TaskState::Succeeded
+            };
+            assert_eq!(
+                Lifecycle::restore(TaskState::Created, &subject, history),
+                Err(DomainError::InvalidHistory)
+            );
+        }
+    }
+
+    #[test]
+    fn restore_preserves_history_limit_and_reserved_closure_capacity() {
+        let subject = EvidenceSubject::Task(TaskId::new("task").unwrap());
+        let mut state = running();
+        while state.history().len() < 61 {
+            let next = if state.state() == TaskState::Running {
+                TaskState::Suspended
+            } else {
+                TaskState::Running
+            };
+            state.transition(state.revision(), next).unwrap();
+        }
+        let mut invalid = state.history().to_vec();
+        invalid.push(StateTransition {
+            revision: 62,
+            from: TaskState::Running,
+            to: TaskState::Suspended,
+            evidence: None,
+        });
+        assert_eq!(
+            Lifecycle::restore(TaskState::Created, &subject, invalid),
+            Err(DomainError::HistoryLimitExceeded)
+        );
+        state.transition(61, TaskState::Cancelling).unwrap();
+        state.transition(62, TaskState::OutcomeUnknown).unwrap();
+        state
+            .reconcile(
+                63,
+                Evidence::new(
+                    EvidenceId::new("verified-at-limit").unwrap(),
+                    EvidenceKind::VerifiedFailure,
+                    subject.clone(),
+                ),
+            )
+            .unwrap();
+        assert_eq!(
+            Lifecycle::restore(TaskState::Created, &subject, state.history().to_vec()),
+            Ok(state.clone())
+        );
+        let mut excessive = state.history().to_vec();
+        excessive.push(state.history().last().unwrap().clone());
+        assert_eq!(
+            Lifecycle::restore(TaskState::Created, &subject, excessive),
+            Err(DomainError::HistoryLimitExceeded)
+        );
     }
 }

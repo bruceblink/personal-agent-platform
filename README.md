@@ -6,12 +6,13 @@
 
 ## 当前状态
 
-2026-12-03：Phase 0 工程开发与技术验收已完成。正式项目名称确认仍保留为所有者待决项。当前交付包含领域与授权合同、合成 Mock 闭环，以及固定 Codex 的隔离协议验收设施。
+2026-12-03：Phase 0 技术验收已完成；Phase 1 首个持久化切片已通过本地验收。正式项目名称确认仍保留为所有者待决项。当前可以持久提交、领取、执行、查询和取消合成任务，并在中断后核验恢复。
 
 - Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
-- 当前 workspace 包含 `pap-domain`（实体、状态、证据与进程内授权）和 `pap-runtime`（授权检查后的无副作用 Mock 闭环）。
+- 当前 workspace 包含 `pap-domain`（实体、历史重放、证据与进程内授权）、`pap-runtime`（合成执行与持久存储接口）和 `pap-storage`（SQLite、队列、预算预留、事件与事务 Outbox）。
 - Mock 通过相对逻辑时间模拟完成、超时和取消；不依赖线程休眠，不代表真实执行或进程取消。
-- Rust 固定为 `1.100.1`。48 项单元测试和 2 项编译约束文档测试已在 Linux、macOS 和 Windows CI 原生运行通过。
+- Rust 固定为 `1.100.1`；rusqlite 固定为 `0.43.0`，使用 bundled SQLite。当前本地 Linux 通过 65 项单元测试、21 项集成测试和 2 项编译约束文档测试。三平台 CI 的实际提交与结果见阶段验收记录。
+- 排队任务重启后可以恢复。已领取但缺失结果的任务进入 `OutcomeUnknown`，保留 Agent、并发与成本占用，直到明确核验结果和资源回收。不会自动重放未知执行。
 - Codex `0.167.0` 在隔离 Linux 中通过 10 组真实协议检查，使用本地合成模型。取消验收依赖 interrupt、关闭独占 App Server 和后代回收的完整流程。仅收到 interrupted 事件不能确认资源已释放。
 - 单用户、本地优先、模块化单体，逐步扩展至远程 Worker。
 - 首期仅允许明确授权的有界只读能力；安全隔离从第一阶段开始。
@@ -25,6 +26,8 @@
 - [主线开发计划与验收](docs/DEVELOPMENT_PLAN.md)
 - [开发代理工作约束](AGENTS.md)
 - [Phase 0 验收与证据](docs/PHASE-0-ACCEPTANCE.md)
+- [Phase 1 持久化切片验收](docs/PHASE-1-PERSISTENCE-ACCEPTANCE.md)
+- [持久 Runtime 决策 ADR 0005](docs/adr/0005-durable-mock-runtime.md)
 - [领域与授权合同](docs/DOMAIN-CONTRACTS.md)
 - [威胁模型](docs/THREAT-MODEL.md)
 - [固定上游来源与许可边界](docs/UPSTREAM-REFERENCES.md)
@@ -34,18 +37,29 @@
 
 [SuperBot](https://github.com/davidondrej/superbot) · [岛仔](https://github.com/Renly1994/xiaotang-daozai) · [Arcane](https://github.com/getarcaneapp/arcane) · [Svix](https://github.com/svix/svix-webhooks) · [Unkernel](https://github.com/pithings/unkernel) · [GPUI Kit](https://github.com/longbridge/gpui-kit)
 
-当前仓库不包含第三方复制实现、凭据或生产服务。SQLite、持久调度、生产 Harness、真实 Provider、Worker 和 GUI 仍属于后续阶段。原始 MockHarness 是测试模拟器；授权入口为 dispatch_mock。适用前提与实际运行结果见验收记录。
+当前仓库不包含主机凭据或生产服务。持久化路径仍只运行合成 Mock；生产 Harness、真实 Provider、定时任务、REST/SSE、Worker 和 GUI 尚未完成。原始 MockHarness 是测试模拟器；持久执行入口为 `durable::execute_next` / `execute_claim`，需要当前 Policy 授权。适用前提与实际运行结果见验收记录。
 
 ## 开发检查
 
 ```text
+cargo fetch --locked
 cargo fmt --all -- --check
 cargo check --workspace --all-targets --locked --offline
 cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo test --workspace --locked --offline
 ```
 
-当前两个 crate 没有外部依赖，因此安装固定工具链后可以离线检查。CI 配置覆盖 Linux、macOS 和 Windows；配置存在与远端实际运行通过分别记录。
+首次检查前需要获取锁定依赖；获取后可执行离线检查。CI 覆盖 Linux、macOS 和 Windows。特权 Codex 协议设施只在已审阅的 main 上运行，PR 检查脚本语法；PR 的协议跳过不计为协议通过。
+
+## 合成恢复示例
+
+为示例指定一个尚不存在的数据库路径，保留已有数据：
+
+```text
+cargo run -p pap-storage --example recovery --locked --offline -- /tmp/pap-demo.sqlite3
+```
+
+示例持久提交两个任务，领取第一个后重新打开数据库，将不确定执行转为 `OutcomeUnknown`。它验证同 Agent 的后续任务仍被阻塞，再以明确标注的合成证据结束第一个任务，执行第二个并逐条确认 Outbox。进程直接退出、不运行析构的情况另由集成测试验证。
 
 ## 许可证
 

@@ -60,6 +60,16 @@
 
 若真实执行缺少证据，应保留失败或未运行状态。不得把人工命名决策、许可证判断、单元测试和实际隔离结果合并为一个无条件的“全部通过”。正式商品名仍由项目所有者决定；PAP 继续作为工作标识。
 
+### 4.1 CI 启动器的信任边界
+
+创建隔离的 CI 工作流和 `codex_protocol_isolated.sh` 属于可信测试设施。启动器先以 root 准备 namespace，再切换根目录和用户身份。探针中的降权与隔离断言约束受测 Codex 及其工具进程，不能约束启动器自身，也不能证明恶意 PR 代码受到 runner 沙箱保护。
+
+特权协议作业只在 `main` 的 push 或选择 `main` 的 workflow_dispatch 上运行。PR 保留三平台 Rust 检查，并在 Linux 上执行 Bash 和 Python 语法检查；PR 中跳过的协议作业不算协议验收通过。启动器或探针变更合并后，必须读取该主线提交的实际协议结果，再更新验收证据。Rust 检查先用 `cargo fetch --locked` 获取锁定依赖，随后执行带 `--locked --offline` 的检查和测试。
+
+此触发限制用于控制正常工作流的执行范围。它不阻止能够修改 workflow 或其他构建代码的贡献者改变运行命令。GitHub 托管 Linux runner 本身提供免密码 sudo；`contents: read` 和 `persist-credentials: false` 也不构成操作系统隔离。当前作业不引用业务 secrets，不使用自托管生产 runner。不得改为在高权限事件中检出并执行未经审查的 PR 代码。
+
+后续如需运行不可信贡献者代码，必须另外设计可信启动器和独立执行环境，并验证宿主文件、网络、凭据及资源边界。不得把当前协议 fixture 的隔离结论推广到整个 CI。GitHub 行为依据官方的 [托管 runner 管理权限](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#administrative-privileges) 与 [受损 runner 风险说明](https://docs.github.com/en/actions/concepts/security/compromised-runners)。
+
 ## 5. 后续真实能力的启用门槛
 
 Phase 1 的持久化 Runtime 需要事务性状态记录、持久去重与预算预留、重启恢复和可信时钟契约。真实 Harness 需要平台对应的隔离与资源回收证据。现有进程内授权对象不跨进程传递。

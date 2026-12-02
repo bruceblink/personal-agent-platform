@@ -1,8 +1,8 @@
 # Personal Agent Platform — 主线开发计划
 
-版本：v0.3
+版本：v0.4
 日期：2026-12-03
-状态：Phase 0 工程开发与技术验收完成；正式项目名称确认待决。
+状态：Phase 0 技术验收完成；Phase 1 首个持久化切片通过本地验收；正式项目名称确认待决。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -30,9 +30,11 @@ Phase 0 工程开发与技术验收已完成。完整清单保留命名待决项
 
 ## 3. Phase 1 — Agent Runtime MVP
 
-- [ ] Agent 注册、持久身份和配置；一个 Codex Adapter，先用 Mock Harness 验证。
-- [ ] SQLite migrations、Task/Run/Action、持久队列、事务 Outbox、事件记录。
-- [ ] 每 Agent 串行、全局并发、队列、时长、输出和成本预算。
+- [x] 最小 Agent 注册、持久身份、名称/安全域配置与启用状态；合成 Mock 路径。
+- [x] SQLite migration 1、Task/Run/Action、受校验历史、持久队列、事务 Outbox、事件游标与单事件 ACK。
+- [x] 每 Agent 串行、全局并发、队列硬上限、持久成本预留；Mock 时长与输出预算。
+- [x] 合成路径取消、OutcomeUnknown、显式恢复、迟到写拒绝、结果与回收证据核验。
+- [ ] 生产 Codex Adapter、实际执行时长/输出/成本约束与完整 Agent Harness 配置。
 - [ ] 取消传播、进程树回收、失败与 OutcomeUnknown 状态。
 - [ ] Capability Gateway、最小权限、实际执行隔离与有界审计。
 - [ ] Tasks、System 只读工具，REST/CLI 提交/查询/取消和 SSE 状态恢复。
@@ -41,6 +43,8 @@ Phase 0 工程开发与技术验收已完成。完整清单保留命名待决项
 首个闭环：根据合成待办与允许的本机系统指标生成工作准备报告；如需额度字段，使用明确标注的测试数据。真实 AI Quota 在 Phase 2 加入。结果关联结构化工具输出，不将 Mock 结果冒充真实数据。
 
 验收：可提交、执行、查询、取消并核验任务；重启后恢复等待任务；未知副作用不自动重复执行；无授权调用无副作用；超时、取消、重启和有界输出均有测试。真实 Harness 只有在隔离和权限验收完成后启用。
+
+首个持久化切片的实际命令、88 项本地测试、独立审阅及恢复示例见 [验收记录](PHASE-1-PERSISTENCE-ACCEPTANCE.md) 和 [ADR 0005](adr/0005-durable-mock-runtime.md)。上述已完成项只覆盖合成执行，不表示完整 Agent Runtime MVP 已完成。
 
 ## 4. Phase 2 — Personal Capabilities
 
@@ -144,6 +148,8 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 已完成技术验收的结果包括：48 项单元测试、2 项编译约束文档测试的三平台原生运行，以及固定 Codex 的 10 组 Linux 协议与回收检查。参考来源、威胁模型、领域合同和 ADR 已交付。准确提交及 CI 运行见验收记录。
 
-后续 Phase 1 的首个切片应为持久化权威实体、状态与证据、事务 Outbox 和可恢复队列。继续使用合成 Mock 验证事务与恢复。接入真实 Adapter 前，落实本阶段发现的完整取消与资源回收边界。当前尚未实施该切片。
+本轮已实施 Phase 1 的首个切片：持久化权威实体、状态与证据、事务 Outbox 和可恢复队列。实际完成文件数据库重开、子进程退出、并发领取、事务故障注入、授权撤销、取消竞争、损坏数据与未知结果占用验证。仍使用合成 Mock；没有扩大到真实执行器。
+
+下一个切片为 CLI 提交/查询/取消与持久事件恢复，并继续完成 Tasks/System 只读工具合同。生产 Codex Adapter 接入前，必须落实 ADR 0004 发现的完整取消和资源回收边界。REST/SSE、定时触发去重及其他 Phase 1 退出条件仍未完成。
 
 没有开展生产部署、发布、真实账户接入、Worker、GUI 或跨安全域传输。GitHub 交接 Issue 或周期核查存在，不代表 dot 已接收或持续执行，不能据此宣称 dot 内部状态。

@@ -1,0 +1,32 @@
+{
+  "base_main": "c71356817be53c312cac7a36e14b27a6acbd0a72",
+  "base_tree": "73f4deb71f650aa9de0c031697f8a2dfaf4442a5",
+  "rust": "1.100.1",
+  "target": "x86_64-unknown-linux-gnu",
+  "scope": "Source bytes used by the successful Linux workspace checks, 88 tests, and recovery example",
+  "sha256": {
+    "Cargo.lock": "51ceb8bdd534bb50fea66ee9c7bef3513b1c76706eea8b5457dd6f32756045ff",
+    "Cargo.toml": "d2823aee5fc6810ebb0c5a67d93697105cdfed4d54309d34823bd98f3355bb0f",
+    "crates/pap-domain/Cargo.toml": "032e2257af6496bb96fe6787eec101130a54dcd9ad992d67f93c57cb33d6bd95",
+    "crates/pap-domain/src/identity.rs": "a8fe683abb0603d2f2459d9f5831471c23d811dcdfd067db2773b12652cc50f9",
+    "crates/pap-domain/src/lib.rs": "e769398e1cdbbfbcf058e5fbc42a6a7a48ac95bc545f3cad1bb019a68e6ca7ef",
+    "crates/pap-domain/src/lifecycle.rs": "e4d2bb78d50339f6edd1f4d32d5894a4d1843f4705eddd527250044d004649d5",
+    "crates/pap-domain/src/model.rs": "93b34e810e52649c05a51f8478512a34f226f3150a49c15a334336f68ff16696",
+    "crates/pap-domain/src/policy.rs": "4e5826fd6059c2d6ee0ea8c7c9c2b79f8420ae8f4776cc86408e212ef95459ba",
+    "crates/pap-domain/src/policy/tests.rs": "3da3ec568ee27d0f7ba30b2e8a7c3e115d7c99385f26fcd8e2b597b843ba0e5e",
+    "crates/pap-runtime/Cargo.toml": "e5e3cb3721e18428570a0cf8c7a86a2c44805c3b67ee418b8a3de86e1289bd0a",
+    "crates/pap-runtime/src/dispatch.rs": "19a667c8d0a8b59a697c3d652600016368cabbd2eeeab381c654b7cfd6988546",
+    "crates/pap-runtime/src/dispatch/tests.rs": "dd291e670ad60dfa519e026cba5be60808ff97388b56659e79d3c4e652a44885",
+    "crates/pap-runtime/src/durable.rs": "54db83642a2acb2ffd6443705c138c447aae4da320aaf2e1fbd24ad6aff11209",
+    "crates/pap-runtime/src/lib.rs": "eb3798c1ae7382bebb4f27b2ff32d3c30db8375d2889b73ac2be25d9cbd442e8",
+    "crates/pap-storage/Cargo.toml": "78c432bccc3665bdf53b1a3fbc70a8e0559e4d94507335af1b4b2a3055440397",
+    "crates/pap-storage/examples/recovery.rs": "7b2ed80eaf66a25fd9170d3aeed2e1c4796c6b72eb95a4f64e7c6b8a12e95048",
+    "crates/pap-storage/src/codec.rs": "162309b45de470689d0c103d9375f0639ab3b08a485974823dc24ecc80eb8981",
+    "crates/pap-storage/src/data.rs": "1fe8c481ea28cf980033bdb8d1ea46ff0ff2729d1fa8751e92a00f5f50dcf9c8",
+    "crates/pap-storage/src/lib.rs": "5655cb0bebd5cb9336eeaf162b21de440edaf51cb344e85bf4b9bc0725392fa7",
+    "crates/pap-storage/src/schema.sql": "b90f8473e4860dcdb77deb2888f409536bb8a2de1f7bed83a4dda25f663b5669",
+    "crates/pap-storage/src/tests.rs": "665e5e5d2540f3326bfd2c152c4073cb8d87b6e6c12ab39349d43fe08c6946be",
+    "crates/pap-storage/tests/durable.rs": "76e932de7829320bbd591050d87cd75043b2112b2e6c19feb8b46db07b94e321",
+    "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636"
+  }
+}

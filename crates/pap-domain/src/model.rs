@@ -132,6 +132,27 @@ impl Task {
             lifecycle: Lifecycle::new(TaskState::Created),
         }
     }
+
+    /// Restore a historical snapshot from its complete, validated journal.
+    /// The trusted storage layer must verify its persisted owner and domain.
+    pub fn restore(
+        id: TaskId,
+        agent: &Agent,
+        history: Vec<StateTransition>,
+    ) -> Result<Self, DomainError> {
+        let lifecycle = Lifecycle::restore(
+            TaskState::Created,
+            &EvidenceSubject::Task(id.clone()),
+            history,
+        )?;
+        Ok(Self {
+            id,
+            agent_id: agent.id.clone(),
+            domain: agent.domain,
+            lifecycle,
+        })
+    }
+
     pub fn id(&self) -> &TaskId {
         &self.id
     }
@@ -174,6 +195,33 @@ impl Run {
             lifecycle: Lifecycle::new(TaskState::Queued),
         })
     }
+
+    /// Restore an existing run, including terminal parents or closed sessions.
+    /// This is a snapshot operation, not permission to create or retry a run.
+    pub fn restore(
+        id: RunId,
+        task: &Task,
+        session: &Session,
+        history: Vec<StateTransition>,
+    ) -> Result<Self, DomainError> {
+        if task.agent_id != session.agent_id || task.domain != session.domain {
+            return Err(DomainError::RelationshipMismatch);
+        }
+        let lifecycle = Lifecycle::restore(
+            TaskState::Queued,
+            &EvidenceSubject::Run(id.clone()),
+            history,
+        )?;
+        Ok(Self {
+            id,
+            task_id: task.id.clone(),
+            session_id: session.id.clone(),
+            agent_id: task.agent_id.clone(),
+            domain: task.domain,
+            lifecycle,
+        })
+    }
+
     pub fn id(&self) -> &RunId {
         &self.id
     }
@@ -258,9 +306,36 @@ impl Action {
         if run.state() != TaskState::Queued {
             return Err(DomainError::WrongState);
         }
+        Self::restore(
+            id,
+            run,
+            capability,
+            capability_version,
+            resource,
+            arguments,
+            Vec::new(),
+        )
+    }
+
+    /// Restore an existing action independently of its parent's current state.
+    /// Its immutable invocation is bound to the supplied authoritative run.
+    pub fn restore(
+        id: ActionId,
+        run: &Run,
+        capability: CapabilityId,
+        capability_version: u32,
+        resource: ResourceId,
+        arguments: Arguments,
+        history: Vec<StateTransition>,
+    ) -> Result<Self, DomainError> {
         if capability_version == 0 {
             return Err(DomainError::InvalidVersion);
         }
+        let lifecycle = Lifecycle::restore(
+            TaskState::Created,
+            &EvidenceSubject::Action(id.clone()),
+            history,
+        )?;
         Ok(Self {
             invocation: Invocation {
                 agent_id: run.agent_id.clone(),
@@ -274,7 +349,7 @@ impl Action {
                 resource,
                 arguments,
             },
-            lifecycle: Lifecycle::new(TaskState::Created),
+            lifecycle,
         })
     }
     pub fn invocation(&self) -> &Invocation {
@@ -439,5 +514,220 @@ mod tests {
         );
         task.reconcile(5, correct).unwrap();
         assert_eq!(task.state(), TaskState::Succeeded);
+    }
+
+    #[test]
+    fn restore_round_trips_terminal_entities_with_a_closed_session() {
+        let owner = agent("one", SecurityDomain::Sandbox);
+        let mut task = queued(&owner);
+        let mut session = Session::new(SessionId::new("session").unwrap(), &owner);
+        let mut run = Run::new(RunId::new("run").unwrap(), &task, &session).unwrap();
+        let mut action = Action::new(
+            ActionId::new("action").unwrap(),
+            &run,
+            CapabilityId::new("synthetic.echo").unwrap(),
+            1,
+            ResourceId::new("synthetic:one").unwrap(),
+            Arguments::new(vec![1, 2, 3]).unwrap(),
+        )
+        .unwrap();
+        for next in [TaskState::Running, TaskState::Succeeded] {
+            task.transition(task.revision(), next).unwrap();
+            run.transition(run.revision(), next).unwrap();
+        }
+        for next in [
+            TaskState::Admitted,
+            TaskState::Queued,
+            TaskState::Running,
+            TaskState::Succeeded,
+        ] {
+            action.transition(action.revision(), next).unwrap();
+        }
+        session.close();
+        let restored_task =
+            Task::restore(task.id().clone(), &owner, task.history().to_vec()).unwrap();
+        assert_eq!(restored_task, task);
+        let restored_run = Run::restore(
+            run.id().clone(),
+            &restored_task,
+            &session,
+            run.history().to_vec(),
+        )
+        .unwrap();
+        assert_eq!(restored_run, run);
+        let invocation = action.invocation();
+        let restored_action = Action::restore(
+            action.id().clone(),
+            &restored_run,
+            invocation.capability().clone(),
+            invocation.capability_version(),
+            invocation.resource().clone(),
+            invocation.arguments().clone(),
+            action.history().to_vec(),
+        )
+        .unwrap();
+        assert_eq!(restored_action, action);
+        assert_eq!(
+            restored_action.validate_ready(&restored_task, &restored_run, &session),
+            Err(DomainError::SessionClosed)
+        );
+        let open_session = Session::new(SessionId::new("session").unwrap(), &owner);
+        assert_eq!(
+            restored_action.validate_ready(&restored_task, &restored_run, &open_session),
+            Err(DomainError::WrongState)
+        );
+    }
+
+    #[test]
+    fn restore_preserves_initial_states_and_checks_relationships_and_versions() {
+        let owner = agent("one", SecurityDomain::Sandbox);
+        let task = Task::restore(TaskId::new("task").unwrap(), &owner, Vec::new()).unwrap();
+        assert_eq!(task.state(), TaskState::Created);
+        assert_eq!(task.revision(), 0);
+        let task = queued(&owner);
+        for other in [
+            agent("two", SecurityDomain::Sandbox),
+            agent("one", SecurityDomain::Office),
+        ] {
+            let session = Session::new(SessionId::new("session").unwrap(), &other);
+            assert_eq!(
+                Run::restore(RunId::new("run").unwrap(), &task, &session, Vec::new()),
+                Err(DomainError::RelationshipMismatch)
+            );
+        }
+        let session = Session::new(SessionId::new("session").unwrap(), &owner);
+        let run = Run::restore(RunId::new("run").unwrap(), &task, &session, Vec::new()).unwrap();
+        assert_eq!(run.state(), TaskState::Queued);
+        assert_eq!(run.revision(), 0);
+        assert_eq!(
+            Action::restore(
+                ActionId::new("action").unwrap(),
+                &run,
+                CapabilityId::new("synthetic.echo").unwrap(),
+                0,
+                ResourceId::new("synthetic:one").unwrap(),
+                Arguments::new(vec![]).unwrap(),
+                Vec::new(),
+            ),
+            Err(DomainError::InvalidVersion)
+        );
+        let action = Action::restore(
+            ActionId::new("action").unwrap(),
+            &run,
+            CapabilityId::new("synthetic.echo").unwrap(),
+            1,
+            ResourceId::new("synthetic:one").unwrap(),
+            Arguments::new(vec![]).unwrap(),
+            Vec::new(),
+        )
+        .unwrap();
+        assert_eq!(action.state(), TaskState::Created);
+        assert_eq!(action.revision(), 0);
+        action.validate_ready(&task, &run, &session).unwrap();
+    }
+
+    #[test]
+    fn restore_binds_cancel_evidence_to_each_entity_type_and_id() {
+        let owner = agent("one", SecurityDomain::Sandbox);
+        let mut task = queued(&owner);
+        let session = Session::new(SessionId::new("session").unwrap(), &owner);
+        let mut run = Run::new(RunId::new("run").unwrap(), &task, &session).unwrap();
+        let mut action = Action::new(
+            ActionId::new("action").unwrap(),
+            &run,
+            CapabilityId::new("synthetic.echo").unwrap(),
+            1,
+            ResourceId::new("synthetic:one").unwrap(),
+            Arguments::new(vec![]).unwrap(),
+        )
+        .unwrap();
+        for next in [TaskState::Running, TaskState::Cancelling] {
+            task.transition(task.revision(), next).unwrap();
+            run.transition(run.revision(), next).unwrap();
+        }
+        for next in [
+            TaskState::Admitted,
+            TaskState::Queued,
+            TaskState::Running,
+            TaskState::Cancelling,
+        ] {
+            action.transition(action.revision(), next).unwrap();
+        }
+        let evidence = |subject| {
+            Evidence::new(
+                crate::EvidenceId::new("reclaimed").unwrap(),
+                crate::EvidenceKind::ResourcesReclaimed,
+                subject,
+            )
+        };
+        task.confirm_cancel(
+            task.revision(),
+            evidence(EvidenceSubject::Task(task.id().clone())),
+        )
+        .unwrap();
+        run.confirm_cancel(
+            run.revision(),
+            evidence(EvidenceSubject::Run(run.id().clone())),
+        )
+        .unwrap();
+        action
+            .confirm_cancel(
+                action.revision(),
+                evidence(EvidenceSubject::Action(action.id().clone())),
+            )
+            .unwrap();
+        assert_eq!(
+            Task::restore(task.id().clone(), &owner, task.history().to_vec()),
+            Ok(task.clone())
+        );
+        assert_eq!(
+            Run::restore(run.id().clone(), &task, &session, run.history().to_vec()),
+            Ok(run.clone())
+        );
+        let restore_action = |id, history| {
+            let invocation = action.invocation();
+            Action::restore(
+                id,
+                &run,
+                invocation.capability().clone(),
+                invocation.capability_version(),
+                invocation.resource().clone(),
+                invocation.arguments().clone(),
+                history,
+            )
+        };
+        assert_eq!(
+            restore_action(action.id().clone(), action.history().to_vec()),
+            Ok(action.clone())
+        );
+        assert_eq!(
+            Task::restore(
+                TaskId::new("other").unwrap(),
+                &owner,
+                task.history().to_vec()
+            ),
+            Err(DomainError::InvalidEvidence)
+        );
+        assert_eq!(
+            Run::restore(
+                RunId::new("other").unwrap(),
+                &task,
+                &session,
+                run.history().to_vec(),
+            ),
+            Err(DomainError::InvalidEvidence)
+        );
+        assert_eq!(
+            restore_action(ActionId::new("other").unwrap(), action.history().to_vec()),
+            Err(DomainError::InvalidEvidence)
+        );
+        let mut history = action.history().to_vec();
+        history.last_mut().unwrap().evidence = Some(evidence(EvidenceSubject::Run(
+            RunId::new("action").unwrap(),
+        )));
+        assert_eq!(
+            restore_action(action.id().clone(), history),
+            Err(DomainError::InvalidEvidence)
+        );
     }
 }
