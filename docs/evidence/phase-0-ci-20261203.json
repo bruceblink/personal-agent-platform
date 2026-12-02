@@ -1,0 +1,99 @@
+{
+  "observed_date": "2026-12-03",
+  "timezone": "Asia/Shanghai",
+  "repository": "bruceblink/personal-agent-platform",
+  "pr": 3,
+  "head_sha": "41161d233900acbafc6d1866ffb27f609d45f9c2",
+  "source_tree": "22f4bf887390da62cb9111b62a7b90d53f4a3328",
+  "run_id": 46976327859,
+  "run_url": "https://github.com/bruceblink/personal-agent-platform/actions/runs/46976327859",
+  "toolchain": "1.100.1",
+  "jobs": [
+    {
+      "id": 143804719325,
+      "name": "Rust checks (macos-latest)",
+      "conclusion": "success",
+      "url": "https://github.com/bruceblink/personal-agent-platform/actions/runs/46976327859/job/143804719325",
+      "completed_at": "2026-12-02T21:37:48Z",
+      "checks": [
+        {
+          "name": "Formatting",
+          "conclusion": "success"
+        },
+        {
+          "name": "Check",
+          "conclusion": "success"
+        },
+        {
+          "name": "Clippy",
+          "conclusion": "success"
+        },
+        {
+          "name": "Test",
+          "conclusion": "success"
+        }
+      ],
+      "domain_tests_passed": 5,
+      "runtime_tests_passed": 14,
+      "failed": 0
+    },
+    {
+      "id": 143804719953,
+      "name": "Rust checks (windows-latest)",
+      "conclusion": "success",
+      "url": "https://github.com/bruceblink/personal-agent-platform/actions/runs/46976327859/job/143804719953",
+      "completed_at": "2026-12-02T21:38:13Z",
+      "checks": [
+        {
+          "name": "Formatting",
+          "conclusion": "success"
+        },
+        {
+          "name": "Check",
+          "conclusion": "success"
+        },
+        {
+          "name": "Clippy",
+          "conclusion": "success"
+        },
+        {
+          "name": "Test",
+          "conclusion": "success"
+        }
+      ],
+      "domain_tests_passed": 5,
+      "runtime_tests_passed": 14,
+      "failed": 0
+    },
+    {
+      "id": 143804720185,
+      "name": "Rust checks (ubuntu-latest)",
+      "conclusion": "success",
+      "url": "https://github.com/bruceblink/personal-agent-platform/actions/runs/46976327859/job/143804720185",
+      "completed_at": "2026-12-02T21:37:52Z",
+      "checks": [
+        {
+          "name": "Formatting",
+          "conclusion": "success"
+        },
+        {
+          "name": "Check",
+          "conclusion": "success"
+        },
+        {
+          "name": "Clippy",
+          "conclusion": "success"
+        },
+        {
+          "name": "Test",
+          "conclusion": "success"
+        }
+      ],
+      "domain_tests_passed": 5,
+      "runtime_tests_passed": 14,
+      "failed": 0
+    }
+  ],
+  "independent_review": "Read-only review found no blocking issue and matched tested source SHA-256 for both crates, workspace manifest, lockfile and toolchain.",
+  "scope": "Synthetic Mock and domain tests. No real Harness, GUI, credential, process-tree or OS sandbox acceptance."
+}

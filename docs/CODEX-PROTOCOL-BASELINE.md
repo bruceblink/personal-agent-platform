@@ -31,7 +31,7 @@ CLI 的 `codex exec --json` 使用 type 字段和 `turn.completed` 等点号事�
 
 独立工作目录、清空环境、能力白名单和模型提示都不能替代 OS 强制隔离。PAP 不应向模型直接开放完整 RPC 面。后续适配须默认拒绝未列入白名单的工具、执行接口、未知审批类型和实验 API。
 
-初始化中的 experimentalApi 应为 false；explicitGatewayOauth 可用于要求显式登录。它不是凭据隔离措施。本轮未做登录或认证测试。
+初始化中的 experimentalApi 应为 false；explicitGatewayOauth 可用于要求 Gateway OAuth 显式登录。它不是凭据隔离措施。本轮未做登录或认证测试。
 
 ## 实际探针记录
 

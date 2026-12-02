@@ -11,7 +11,7 @@
 - Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
 - 当前 workspace 包含 `pap-domain`（领域状态与安全边界）和 `pap-runtime`（无副作用 Mock Harness）。
 - Mock 通过相对逻辑时间模拟完成、超时和取消；不依赖线程休眠，不代表真实执行或进程取消。
-- Rust 固定为 `1.100.1`。Linux 隔离环境实际通过 19 项单元测试；三平台 CI 的运行证据见验收记录。
+- Rust 固定为 `1.100.1`。19 项单元测试已在 Linux、macOS 和 Windows CI 原生运行通过；固定提交与运行证据见验收记录。
 - 单用户、本地优先、模块化单体，逐步扩展至远程 Worker。
 - 首期仅允许明确授权的有界只读能力；安全隔离从第一阶段开始。
 - 独立于 Ramag Platform、Diskloom 和 ForgeLab。
