@@ -40,7 +40,7 @@ if [[ "${1:-}" == "--enter" ]]; then
   ln -s /proc/self/fd/0 "$pap_root/dev/stdin"
   ln -s /proc/self/fd/1 "$pap_root/dev/stdout"
   ln -s /proc/self/fd/2 "$pap_root/dev/stderr"
-  for pap_device in null zero random urandom tty; do
+  for pap_device in null zero full random urandom tty; do
     touch "$pap_root/dev/$pap_device"
     mount --bind "/dev/$pap_device" "$pap_root/dev/$pap_device"
   done
