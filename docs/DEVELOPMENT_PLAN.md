@@ -1,8 +1,8 @@
 # Personal Agent Platform — 主线开发计划
 
-版本：v0.1  
-日期：2026-12-01  
-状态：Phase 0 首个本地切片已实现；完整 Phase 0 验收与真实工具链验证仍未完成。  
+版本：v0.2
+日期：2026-12-03
+状态：Phase 0 虚拟时间 Mock、19 项回归与本地工具链验收已完成；完整 Phase 0 与真实 Harness 验收仍未完成。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -11,16 +11,19 @@
 
 ## 2. Phase 0 — 架构初始化
 
-- [x] 确定项目许可证为 GPLv3（GPL-3.0-only），根目录保存完整 LICENSE 文本。
-- [ ] 核对正式产品名称与商标；初始化 Cargo workspace 时声明 GPL-3.0-only。
-- [ ] 核对参考项目固定提交，记录可复用模块、来源、许可和适配成本。
-- [ ] 定义 Agent、Task、Run、Action、Capability、安全域和合法状态转换。
-- [ ] 制定威胁模型、默认拒绝策略、Harness 隔离及资源预算。
-- [ ] 验证 Codex App Server/CLI 官方协议、权限、流式事件和取消语义。
-- [x] 初始化最小 Rust workspace、工具链声明与两个聚焦 crate；Cargo.lock、CI 和完整工具链验收待环境可用后补齐。
-- [x] ADR：部署、Harness、存储、权限、执行隔离及测试边界。
+- [x] GPL-3.0-only 完整许可、Cargo workspace 许可声明与两个聚焦 crate。
+- [x] Cargo.lock 与 Rust 1.100.1 固定工具链；Linux 隔离环境 fmt、check、Clippy、19 项单元测试实际通过。
+- [x] 纯虚拟时间 Mock、前置能力与字节预算检查、完成/超时/取消竞争顺序。
+- [x] TaskState 同步 Mock 子集的准入、取消、终态与非法转换回归。
+- [x] Linux、macOS、Windows CI 配置；远端运行结果见验收记录。
+- [x] ADR 0001（基础切片）、ADR 0002（Mock 时间契约）；核对 Codex 0.167.0 固定协议来源。
+- [ ] 完整 Agent、Session、Task、Run、Action、Capability、安全域及其关联契约。
+- [ ] 细化威胁模型、真实 Harness 隔离、授权与资源预算。
+- [ ] 完成 Codex 二进制 schema、握手、事件、审批、真实取消和资源回收验证。当前完整隔离探针在独立 procfs 挂载阶段受限，未启动 App Server。
+- [ ] 核对参考项目固定提交的可复用模块、许可清单和适配成本。
+- [ ] 正式产品名称与商标由项目所有者决定，不在本轮自行更名。
 
-验收：最小工程编译，Mock Harness 在隔离临时目录确定性执行，拒绝未授权调用。Rust 1.100.1 / Cargo 1.100.1 环境中 fmt、check、clippy 和 test 均已实际通过；真实 Harness、进程隔离和外部副作用仍未验证。详见 [PHASE-0-ACCEPTANCE.md](PHASE-0-ACCEPTANCE.md)。
+本轮验收只覆盖 Mock 与工程门槛，不能替代完整 Phase 0。详见 [PHASE-0-ACCEPTANCE.md](PHASE-0-ACCEPTANCE.md)、[Codex 协议基线](CODEX-PROTOCOL-BASELINE.md) 和 [ADR 0002](adr/0002-deterministic-mock-timeline.md)。
 
 ## 3. Phase 1 — Agent Runtime MVP
 
@@ -134,6 +137,8 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列
 
-唯一建议的下一步：Phase 0 的最小架构与测试切片。许可证已经确定；先明确威胁模型、Harness 契约、上游许可兼容性和执行边界，再在隔离环境初始化 Rust 工程。项目所有者希望由 dot 负责持续研发协调，并在可用的 Codex 环境中实施；实际交接和环境权限仍需 dot 确认。交接不代表授权立即部署 Worker、访问真实设备、合并未经批准的 PR 或公开仓库。
+2026-12-03，用户明确要求本会话接续 PAP 开发。本轮以最新 main 为基线完成确定性 Mock 与工程验收补强，保留旧开发工作区，并把实际结果记录在仓库。GitHub 交接 Issue 或周期核查存在，不代表 dot 已接收或持续执行；不能据此宣称 dot 内部状态。
 
-除许可证确定和设计文档外，所有实施阶段均为未完成状态。没有编译、联调、安全验收或真实办公测试证据。
+下一切片继续留在 Phase 0：完善 Agent/Session/Task/Run/Action 的关联与可信授权上下文，补齐威胁模型和固定来源清单；在满足隔离条件的环境完成 Codex 协议与资源生命周期验证。完整 Phase 0 验收之前不进入持久化 Runtime、Worker 或 GUI 实现。
+
+当前已有真实 Rust 工程和测试证据。CI 文件与各次运行结果分别记录；真实账户、生产部署、发布和跨安全域传输仍不在已实施范围。

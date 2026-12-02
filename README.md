@@ -6,10 +6,12 @@
 
 ## 当前状态
 
-2026-12-01：Phase 0 首个本地验证切片已实现，尚未启用真实 Harness、Worker 或正式发布软件。
+2026-12-03：Phase 0 的虚拟时间 Mock、生命周期回归和工程检查已补强。完整 Phase 0 尚未完成，尚未启用真实 Harness、Worker 或正式发布软件。
 
 - Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
 - 当前 workspace 包含 `pap-domain`（领域状态与安全边界）和 `pap-runtime`（无副作用 Mock Harness）。
+- Mock 通过相对逻辑时间模拟完成、超时和取消；不依赖线程休眠，不代表真实执行或进程取消。
+- Rust 固定为 `1.100.1`。Linux 隔离环境实际通过 19 项单元测试；三平台 CI 的运行证据见验收记录。
 - 单用户、本地优先、模块化单体，逐步扩展至远程 Worker。
 - 首期仅允许明确授权的有界只读能力；安全隔离从第一阶段开始。
 - 独立于 Ramag Platform、Diskloom 和 ForgeLab。
@@ -27,6 +29,17 @@
 [SuperBot](https://github.com/davidondrej/superbot) · [岛仔](https://github.com/Renly1994/xiaotang-daozai) · [Arcane](https://github.com/getarcaneapp/arcane) · [Svix](https://github.com/svix/svix-webhooks) · [Unkernel](https://github.com/pithings/unkernel) · [GPUI Kit](https://github.com/longbridge/gpui-kit)
 
 当前仓库不包含第三方复制代码、凭据、运行中的服务或远程控制程序。Phase 0 验收记录见 [docs/PHASE-0-ACCEPTANCE.md](docs/PHASE-0-ACCEPTANCE.md)。
+
+## 开发检查
+
+```text
+cargo fmt --all -- --check
+cargo check --workspace --all-targets --locked --offline
+cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+cargo test --workspace --locked --offline
+```
+
+当前两个 crate 没有外部依赖，因此安装固定工具链后可以离线检查。CI 配置覆盖 Linux、macOS 和 Windows；配置存在与远端实际运行通过分别记录。
 
 ## 许可证
 
