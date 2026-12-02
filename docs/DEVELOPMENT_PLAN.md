@@ -15,7 +15,7 @@
 - [x] Cargo.lock 与 Rust 1.100.1 固定工具链；Linux 隔离环境 fmt、check、Clippy、19 项单元测试实际通过。
 - [x] 纯虚拟时间 Mock、前置能力与字节预算检查、完成/超时/取消竞争顺序。
 - [x] TaskState 同步 Mock 子集的准入、取消、终态与非法转换回归。
-- [x] Linux、macOS、Windows CI 配置；远端运行结果见验收记录。
+- [x] Linux、macOS、Windows CI 配置及三平台原生运行通过；固定提交与运行结果见验收记录。
 - [x] ADR 0001（基础切片）、ADR 0002（Mock 时间契约）；核对 Codex 0.167.0 固定协议来源。
 - [ ] 完整 Agent、Session、Task、Run、Action、Capability、安全域及其关联契约。
 - [ ] 细化威胁模型、真实 Harness 隔离、授权与资源预算。

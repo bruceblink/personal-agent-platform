@@ -30,7 +30,13 @@
 
 `.github/workflows/ci.yml` 定义 Linux、macOS、Windows 矩阵，以及 fmt、check、Clippy、test 四项门槛。工具链固定为 1.100.1；checkout 固定提交，仓库 Token 只读且不持久化到工作区。
 
-当前记录点：配置已创建，远端运行结果待 PR 触发后回填。不能把配置存在记作 CI 通过。
+已完成的运行：[Rust CI 46976327859](https://github.com/bruceblink/personal-agent-platform/actions/runs/46976327859)，PR #3 的代码提交为 `41161d233900acbafc6d1866ffb27f609d45f9c2`。
+
+Linux、macOS、Windows 三个平台的 fmt、check、Clippy、test 全部成功。已读取三个作业的实际日志：每个平台均运行领域层 5 项、运行时 14 项测试，失败数为零。三个 runner 的目标分别为 x86_64-unknown-linux-gnu、aarch64-apple-darwin、x86_64-pc-windows-msvc；这是原生运行结果，不是交叉编译替代。
+
+结构化证据见 [CI 记录](evidence/phase-0-ci-20261203.json)。后续仅回填文档的提交另由 PR 检查验证，不把本条记录的成功结果移用到不同代码版本。
+
+独立只读审查未发现阻塞问题，并核对审查副本与已运行副本的两个 crate 源码、Cargo.toml、Cargo.lock、rust-toolchain.toml SHA-256 一致。该审查不等于真实 Harness 的安全认证。
 
 ## 时间与取消契约
 
