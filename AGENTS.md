@@ -20,9 +20,13 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 
 ## 当前开发状态
 
-截至 2026-12-03，已存在最小 Rust workspace、pap-domain 与 pap-runtime，以及无外部副作用的虚拟时间 Mock。Rust 1.100.1、Cargo.lock 和三平台 CI 配置已固定。完整 Phase 0 尚未完成；实际命令结果及剩余范围见 docs/PHASE-0-ACCEPTANCE.md。
+截至 2026-12-03，Phase 0 工程开发与技术验收已完成，正式名称确认仍是所有者待决项。pap-domain 包含类型化实体、完整授权绑定、生命周期和证据合同；pap-runtime 通过 dispatch_mock 实现单 Action 合成闭环。Rust 1.100.1、Cargo.lock 和三平台 CI 固定；每个平台已通过 48 项单元测试与 2 项编译约束文档测试。实际提交、命令与范围见 docs/PHASE-0-ACCEPTANCE.md。
 
-Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间，不证明运行中的取消传播、OS 沙箱或进程树回收。真实 Harness 必须单独验收。项目名称待正式确定；许可证仍为 GPL-3.0-only（见根目录 LICENSE）。本文件不授予访问外部系统的权限。
+Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间。Policy 只授权 Sandbox 的 SyntheticRead；host 必须串行操作唯一权威记录，ID 不复用。授权有效期仅控制准入，预算检查不是运行中的调度器；状态日志尚未持久化。合同细节见 docs/DOMAIN-CONTRACTS.md 和 ADR 0003。
+
+固定 Codex 0.167.0 已在独立 Linux namespace 中通过真实协议验收，模型输入全部为本地合成数据。实测 interrupt 后工具进程仍然存在；关闭本次独占 App Server 并回收后才确认没有剩余进程。后续 Adapter 必须实现和验证完整取消边界，不能把 interrupted 当作 Cancelled 证据。共享 App Server 的取消隔离与其他操作系统 sandbox 尚未验收。见 ADR 0004 与协议证据。
+
+Phase 1 才实现 SQLite、持久队列、事务 Outbox 和生产 Adapter。项目名称待正式确认；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
 
 ## 验收
 

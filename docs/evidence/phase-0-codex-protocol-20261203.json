@@ -1,0 +1,141 @@
+{
+  "run_id": 46982947643,
+  "job_id": 143828803273,
+  "head_sha": "82e2f5257177d3c7993fffb6800ce06c29b902d9",
+  "source_tree": "d2f7e42fbdc6603aba56c0eb3020d3ba8d6f5f83",
+  "run_url": "https://github.com/bruceblink/personal-agent-platform/actions/runs/46982947643",
+  "artifact": {
+    "id": 15658833289,
+    "name": "codex-0.167.0-protocol-evidence",
+    "size_in_bytes": 614226,
+    "url": "https://api.github.com/repos/bruceblink/personal-agent-platform/actions/artifacts/15658833289",
+    "archive_download_url": "https://api.github.com/repos/bruceblink/personal-agent-platform/actions/artifacts/15658833289/zip",
+    "expired": false,
+    "created_at": "2026-12-02T22:15:06Z",
+    "expires_at": "2026-12-16T22:15:05Z",
+    "updated_at": "2026-12-02T22:15:06Z",
+    "digest": "sha256:11a340bdc17b6130ecec3a06e5d5b82759bf2310690ed55e6a14be310186a7c4",
+    "workflow_run": {
+      "id": 46982947643,
+      "repository_id": 1478672465,
+      "head_repository_id": 1478672465,
+      "head_branch": "phase-0-complete",
+      "head_sha": "82e2f5257177d3c7993fffb6800ce06c29b902d9"
+    }
+  },
+  "evidence": {
+    "binary_sha256": "cdcb45aaa01d0f14e298985e09465aebccd47f64ecd298aea44814af7b62bbda",
+    "binary_version": "codex-cli 0.167.0",
+    "cancellation": {
+      "observed_running_pids": {
+        "PAP_PHASE0_CANCEL_CHILD": 201,
+        "PAP_PHASE0_CANCEL_PARENT": 200
+      },
+      "remaining_namespace_processes": [],
+      "remaining_observed_pids_after_reaping": [],
+      "running_after_server_shutdown": {},
+      "running_after_turn_interrupt": {
+        "PAP_PHASE0_CANCEL_CHILD": 201,
+        "PAP_PHASE0_CANCEL_PARENT": 200
+      }
+    },
+    "checks": [
+      {
+        "name": "isolated unprivileged process, filesystem, credentials and network",
+        "status": "passed"
+      },
+      {
+        "name": "fixed real binary exports the expected protocol schemas",
+        "status": "passed"
+      },
+      {
+        "name": "initialize ordering, repeated initialize and unknown-thread rejection",
+        "status": "passed"
+      },
+      {
+        "name": "real sandbox starts a successful read-only control command",
+        "status": "passed"
+      },
+      {
+        "name": "read-only sandbox rejects a controlled workspace write",
+        "status": "passed"
+      },
+      {
+        "name": "networkAccess=false blocks tool networking while the local model peer remains available",
+        "status": "passed"
+      },
+      {
+        "delta_count": 3,
+        "name": "real model transport produces correlated streamed events and a completed turn",
+        "status": "passed"
+      },
+      {
+        "name": "approval request is correlated, declined, and cannot perform its synthetic write",
+        "status": "passed"
+      },
+      {
+        "name": "wrong-turn interrupt is rejected and the real active turn becomes interrupted",
+        "status": "passed"
+      },
+      {
+        "name": "EOF shuts down the owned App Server and the controlled descendants are reaped",
+        "status": "passed"
+      }
+    ],
+    "isolation": {
+      "cleared_environment": true,
+      "effective_capabilities": 0,
+      "empty_synthetic_home": true,
+      "minimal_root_filesystem": true,
+      "namespace_ids": {
+        "mnt": "mnt:[4026532260]",
+        "net": "net:[4026532264]",
+        "pid": "pid:[4026532263]"
+      },
+      "no_ipv4_routes": true,
+      "no_new_privs": true,
+      "only_loopback_interface": true,
+      "uid": 65534
+    },
+    "model_mode": "synthetic-local-http-sse",
+    "package_companion_sha256": {
+      "bin/codex-exec-server": "43376b1af843ffc71726a35d53b6e2241cbe1e8c9e8ec758402460295eec2107",
+      "codex-resources/bwrap": "77360cb751ccedc5971391444ac86a8a33c15b04d6b4a6fe45f5d25496e62c4c"
+    },
+    "package_metadata": {
+      "entrypoint": "bin/codex",
+      "execServer": "bin/codex-exec-server",
+      "layoutVersion": 1,
+      "pathDir": "codex-path",
+      "resourcesDir": "codex-resources",
+      "target": "x86_64-unknown-linux-musl",
+      "variant": "codex",
+      "version": "0.167.0"
+    },
+    "protocol_output_bytes": {
+      "stderr": 529,
+      "stdout": 24113
+    },
+    "real_account_or_api_key_used": false,
+    "real_model_capability_tested": false,
+    "release_archive_name": "codex-package-x86_64-unknown-linux-musl.tar.gz",
+    "release_archive_sha256": "3bbf75e83de6b58aed28f2cf6e33ad423ec31fd4700a1457b94be557ea5a7c6e",
+    "schema_sha256": {
+      "v1/InitializeParams.json": "c608ff6bdd94e661423dca9b44cd1dcea7eac610f74e1310284c61eab64280bc",
+      "v2/CommandExecParams.json": "e4f20080b92c6199cf132941840c4bd0fb9a90e3fec197ceb0e1ce9084346e18",
+      "v2/ThreadStartParams.json": "e9c6d3cc18d049bfbc0249add3808fb8e5a27e1a0b5a423767aafbc3859a9428",
+      "v2/TurnCompletedNotification.json": "00b691508bb0187ecc5f080bb1608add7137672698daed6922967ad90bcb16e1",
+      "v2/TurnInterruptParams.json": "6dff382dae73d1dbc58406ed045605f647e7a49660e2540fbd2c6c24d60c5f2b",
+      "v2/TurnStartParams.json": "4e25cd48986f73e600d9949a055ddb994a75b4a38790e935274646f0fece00ad"
+    },
+    "shutdown": {
+      "cleanup_errors": [],
+      "exit_code": 0,
+      "forced_signals": []
+    },
+    "status": "passed",
+    "synthetic_model_errors": [],
+    "synthetic_model_requests": 4,
+    "upstream_commit": "086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a"
+  }
+}

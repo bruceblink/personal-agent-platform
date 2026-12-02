@@ -1,0 +1,214 @@
+{
+  "observed_date": "2026-12-03",
+  "base": "7ed345d71389632a7d798943c0446c1ab8b27eb7",
+  "purpose": "Fixed-source architectural and license review; no upstream implementation copied",
+  "files": [
+    {
+      "repository": "davidondrej/superbot",
+      "commit": "652e100fc3412239fd5a07ca7bb8566213c5b6fa",
+      "path": "LICENSE",
+      "blob_sha": "aa4c3084927af513046779215f66b022e7602af0",
+      "url": "https://github.com/davidondrej/superbot/blob/652e100fc3412239fd5a07ca7bb8566213c5b6fa/LICENSE",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "davidondrej/superbot",
+      "commit": "652e100fc3412239fd5a07ca7bb8566213c5b6fa",
+      "path": "server/src/adapters/mod.rs",
+      "blob_sha": "3e978da49c83efa1e49b6abef4cb7b79d5acd98f",
+      "url": "https://github.com/davidondrej/superbot/blob/652e100fc3412239fd5a07ca7bb8566213c5b6fa/server/src/adapters/mod.rs",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "davidondrej/superbot",
+      "commit": "652e100fc3412239fd5a07ca7bb8566213c5b6fa",
+      "path": "server/src/adapters/codex.rs",
+      "blob_sha": "c8f17e8254ea6ffd55b1be01cc15a41b1078e06c",
+      "url": "https://github.com/davidondrej/superbot/blob/652e100fc3412239fd5a07ca7bb8566213c5b6fa/server/src/adapters/codex.rs",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "davidondrej/superbot",
+      "commit": "652e100fc3412239fd5a07ca7bb8566213c5b6fa",
+      "path": "server/src/runner.rs",
+      "blob_sha": "ec9616a7ad64c6cabf57907ecdb1aa42d8e7f99a",
+      "url": "https://github.com/davidondrej/superbot/blob/652e100fc3412239fd5a07ca7bb8566213c5b6fa/server/src/runner.rs",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "davidondrej/superbot",
+      "commit": "652e100fc3412239fd5a07ca7bb8566213c5b6fa",
+      "path": "server/src/cron.rs",
+      "blob_sha": "e4aa31e51d3da5ac81f1761014eb101a507f483b",
+      "url": "https://github.com/davidondrej/superbot/blob/652e100fc3412239fd5a07ca7bb8566213c5b6fa/server/src/cron.rs",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "Renly1994/xiaotang-daozai",
+      "commit": "d7659dc647293a3465897c13800e5dc9f9a778fb",
+      "path": "LICENSE",
+      "blob_sha": "bbe362d219c9e5e68ad4d0e83aa34fb916e916f4",
+      "url": "https://github.com/Renly1994/xiaotang-daozai/blob/d7659dc647293a3465897c13800e5dc9f9a778fb/LICENSE",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "Renly1994/xiaotang-daozai",
+      "commit": "d7659dc647293a3465897c13800e5dc9f9a778fb",
+      "path": "THIRD_PARTY_NOTICES.txt",
+      "blob_sha": "c13b1664e197d6ce019913041db17a58a34cb633",
+      "url": "https://github.com/Renly1994/xiaotang-daozai/blob/d7659dc647293a3465897c13800e5dc9f9a778fb/THIRD_PARTY_NOTICES.txt",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "Renly1994/xiaotang-daozai",
+      "commit": "d7659dc647293a3465897c13800e5dc9f9a778fb",
+      "path": "src/quota.rs",
+      "blob_sha": "f54d5ab0450addbd28c4d545ec8291d40c8625a0",
+      "url": "https://github.com/Renly1994/xiaotang-daozai/blob/d7659dc647293a3465897c13800e5dc9f9a778fb/src/quota.rs",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "Renly1994/xiaotang-daozai",
+      "commit": "d7659dc647293a3465897c13800e5dc9f9a778fb",
+      "path": "src/poll_clock.rs",
+      "blob_sha": "0ba61ad1b5435c6ed790b54c663fc4854d51c14a",
+      "url": "https://github.com/Renly1994/xiaotang-daozai/blob/d7659dc647293a3465897c13800e5dc9f9a778fb/src/poll_clock.rs",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "Renly1994/xiaotang-daozai",
+      "commit": "d7659dc647293a3465897c13800e5dc9f9a778fb",
+      "path": "src/calendar.rs",
+      "blob_sha": "2730b8d47a97681da173210252c06bb24164d8d4",
+      "url": "https://github.com/Renly1994/xiaotang-daozai/blob/d7659dc647293a3465897c13800e5dc9f9a778fb/src/calendar.rs",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "Renly1994/xiaotang-daozai",
+      "commit": "d7659dc647293a3465897c13800e5dc9f9a778fb",
+      "path": "src/api_quota.rs",
+      "blob_sha": "6fc944b26587143c0f97b9b9f9be03e97fdc0155",
+      "url": "https://github.com/Renly1994/xiaotang-daozai/blob/d7659dc647293a3465897c13800e5dc9f9a778fb/src/api_quota.rs",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "getarcaneapp/arcane",
+      "commit": "e48ad82dc0ff0531e909bf86006a251b4112b416",
+      "path": "LICENSE",
+      "blob_sha": "141b82f44811a44423f4227d0c73914e4627fec5",
+      "url": "https://github.com/getarcaneapp/arcane/blob/e48ad82dc0ff0531e909bf86006a251b4112b416/LICENSE",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "getarcaneapp/arcane",
+      "commit": "e48ad82dc0ff0531e909bf86006a251b4112b416",
+      "path": "backend/pkg/agent/client.go",
+      "blob_sha": "b5e2c844a8c1cfed2af181086e6608c6d948ea4f",
+      "url": "https://github.com/getarcaneapp/arcane/blob/e48ad82dc0ff0531e909bf86006a251b4112b416/backend/pkg/agent/client.go",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "getarcaneapp/arcane",
+      "commit": "e48ad82dc0ff0531e909bf86006a251b4112b416",
+      "path": "backend/pkg/agent/lease.go",
+      "blob_sha": "6316f5bae18bbfb310a3213eecd5eed4e06304e5",
+      "url": "https://github.com/getarcaneapp/arcane/blob/e48ad82dc0ff0531e909bf86006a251b4112b416/backend/pkg/agent/lease.go",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "getarcaneapp/arcane",
+      "commit": "e48ad82dc0ff0531e909bf86006a251b4112b416",
+      "path": "backend/pkg/agent/tls.go",
+      "blob_sha": "9a4dabbac1ec80839939bd59892cbce789c76c31",
+      "url": "https://github.com/getarcaneapp/arcane/blob/e48ad82dc0ff0531e909bf86006a251b4112b416/backend/pkg/agent/tls.go",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "getarcaneapp/arcane",
+      "commit": "e48ad82dc0ff0531e909bf86006a251b4112b416",
+      "path": "backend/pkg/agent/event_sync.go",
+      "blob_sha": "8ad7afdad197b00e124edc5e9cb2535f3a2eef39",
+      "url": "https://github.com/getarcaneapp/arcane/blob/e48ad82dc0ff0531e909bf86006a251b4112b416/backend/pkg/agent/event_sync.go",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "getarcaneapp/arcane",
+      "commit": "e48ad82dc0ff0531e909bf86006a251b4112b416",
+      "path": "backend/internal/bootstrap/agent_bootstrap.go",
+      "blob_sha": "90a56868dd262404a4737ff1fda0ddd9294017cd",
+      "url": "https://github.com/getarcaneapp/arcane/blob/e48ad82dc0ff0531e909bf86006a251b4112b416/backend/internal/bootstrap/agent_bootstrap.go",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "openai/codex",
+      "commit": "086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a",
+      "path": "LICENSE",
+      "blob_sha": "4606e72e042564097e8780d66c1d4dcb611869bd",
+      "url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/LICENSE",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "openai/codex",
+      "commit": "086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a",
+      "path": "NOTICE",
+      "blob_sha": "2805899d56d0332d175cfc613c67d45d6f006db7",
+      "url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/NOTICE",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "openai/codex",
+      "commit": "086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a",
+      "path": "codex-rs/app-server-protocol/schema/json/v1/InitializeParams.json",
+      "blob_sha": "2b54970c565473650589d5712640a63ed46028b0",
+      "url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/app-server-protocol/schema/json/v1/InitializeParams.json",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "openai/codex",
+      "commit": "086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a",
+      "path": "codex-rs/app-server-protocol/schema/json/v2/TurnInterruptParams.json",
+      "blob_sha": "9181428a10e17186272d2cdd74fc2c4f07c76504",
+      "url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/app-server-protocol/schema/json/v2/TurnInterruptParams.json",
+      "evidence": "content read via GitHub connector"
+    },
+    {
+      "repository": "openai/codex",
+      "commit": "086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a",
+      "path": "codex-rs/app-server/tests/common/responses.rs",
+      "blob_sha": "3e726309e1786f3e0651692227803db1327b6707",
+      "url": "https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/app-server/tests/common/responses.rs",
+      "evidence": "content read via GitHub connector"
+    }
+  ],
+  "compatibility_reference": "https://www.gnu.org/licenses/license-list.html",
+  "limitations": [
+    "Root license does not cover all vendored code, dependencies, brand or artwork permissions.",
+    "No trademark clearance performed.",
+    "No legal certification or production security audit implied."
+  ],
+  "copy_scope": "none",
+  "license_scope": "Root license and listed source files only; dependencies, vendored code, assets, brands and redistribution packaging require separate review.",
+  "root_licenses": [
+    {
+      "repository": "davidondrej/superbot",
+      "commit": "652e100fc3412239fd5a07ca7bb8566213c5b6fa",
+      "spdx": "MIT"
+    },
+    {
+      "repository": "Renly1994/xiaotang-daozai",
+      "commit": "d7659dc647293a3465897c13800e5dc9f9a778fb",
+      "spdx": "MIT"
+    },
+    {
+      "repository": "getarcaneapp/arcane",
+      "commit": "e48ad82dc0ff0531e909bf86006a251b4112b416",
+      "spdx": "BSD-3-Clause"
+    },
+    {
+      "repository": "openai/codex",
+      "commit": "086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a",
+      "spdx": "Apache-2.0",
+      "notice_path": "NOTICE"
+    }
+  ]
+}

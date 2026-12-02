@@ -8,6 +8,8 @@
 
 **真实 Codex 验收必须以对应提交的 CI 执行结果为准。** 脚本存在、语法检查通过或探针自身的合成自检，都不能替代真实二进制的验收证据。
 
+固定版本的 10 组真实协议检查已在 [运行 46982947643](https://github.com/bruceblink/personal-agent-platform/actions/runs/46982947643/job/143828803273) 通过。[完整验收记录](PHASE-0-ACCEPTANCE.md) 保留了 interrupt 后进程仍运行、EOF 后才完整回收的事实。修改后的版本仍须由对应 CI 检查。
+
 该 job 使用新的 Ubuntu 22.04 runner。不要在有私人凭证的开发机上执行。若 namespace、procfs、用户权限或 Codex sandbox 不可用，验收必须失败。不得增加宿主机执行的回退路径。
 
 ## 固定输入

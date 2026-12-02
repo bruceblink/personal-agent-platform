@@ -1,4 +1,4 @@
-# Codex App Server 协议基线与未完成验收
+# Codex App Server 协议基线与实际验收
 
 日期：2026-12-03。范围：Phase 0 研究与后续适配契约，尚无生产 Adapter。
 
@@ -33,7 +33,7 @@ CLI 的 `codex exec --json` 使用 type 字段和 `turn.completed` 等点号事�
 
 初始化中的 experimentalApi 应为 false；explicitGatewayOauth 可用于要求 Gateway OAuth 显式登录。它不是凭据隔离措施。本轮未做登录或认证测试。
 
-## 实际探针记录
+## 初次探针记录
 
 实际成功：读取二进制版本、App Server 与 schema 生成子命令帮助；检查 user/mount/network/PID namespace 的基础创建能力。
 
@@ -45,13 +45,14 @@ unshare: mount /proc failed: Operation not permitted
 
 失败发生在 Codex App Server 启动之前。为避免继承外层 /proc 暴露进程或文件路径，未移除该要求。没有生成二进制 schema 验收结果，没有完成握手或真实 turn 测试。
 
-## 后续验收顺序
+## 已完成的隔离 CI 验收
 
-1. 在支持独立 procfs 的隔离环境固定同一二进制，清空继承环境，隐藏真实用户配置和凭据，并禁用外部网络。
-2. 导出本地二进制 schema，保存版本与 SHA-256；对照固定源码核验。
-3. 验证初始化前请求拒绝、initialize/initialized、空 thread/loaded/list、重复 initialize 拒绝、未知 threadId 的 interrupt 拒绝，再次查询确认连接仍可用。
-4. 对错误检查关联 ID、结构和错误码，不能只检查存在 error，也不依赖完整错误文字。全程限制响应行长、总量与等待时间。
-5. 验证 EOF 和探针进程回收。此步骤仍不等于真实运行中工具进程树回收。
-6. 真实流式 turn、审批、取消竞争与资源回收使用单独获准的测试条件。条件不足时继续保留 Mock，不降级隔离要求。
+后续改用支持独立 procfs 的一次性 Ubuntu 22.04 runner。使用固定官方完整包，保留 bwrap 与 exec-server 布局；在最小文件系统内以 uid 65534 运行，清空环境和 capabilities，仅保留独立网络 namespace 的 loopback。
 
-本文件是可审计的研究记录，不表示真实 Harness 已启用或完整 Phase 0 已通过。
+[CI 46982947643](https://github.com/bruceblink/personal-agent-platform/actions/runs/46982947643/job/143828803273) 的 10 组协议检查全部通过。真实二进制完成 schema 导出、握手与错误拒绝、只读及网络限制、正确关联的流式事件、审批 decline、真实父子进程取消及 EOF 回收。模型端点是本地合成 Responses SSE，不使用真实账户或模型。
+
+关键实测结果：父进程 200 和子进程 201 在正确 interrupt 后三秒仍然运行。关闭本次独占 App Server 的 stdin 后，服务正常退出且未使用强制信号；回收后所有已观察 PID 和其他 namespace 进程均不存在。该结果要求后续 Adapter 把取消请求、协议终态、服务关闭和资源核验分开处理。
+
+固定包与二进制摘要、schema 摘要、隔离及回收观察见 [机器可读证据](evidence/phase-0-codex-protocol-20261203.json)。前两次 CI 的缺失 bwrap 和 /dev/full 失败记录见 [尝试记录](evidence/phase-0-protocol-attempts-20261203.json)。执行方法见 [探针说明](CODEX-PROTOCOL-PROBE.md)，决策见 [ADR 0004](adr/0004-isolated-codex-protocol-acceptance.md)。
+
+这里完成了固定版本在限定环境中的协议与受控回收验收。生产 Adapter 尚未实现；真实认证、模型能力、共享 App Server 的取消范围，以及 macOS/Windows sandbox 均不在这份通过结论内。完整 Phase 0 清单和命名待决项以 [验收记录](PHASE-0-ACCEPTANCE.md) 为准。
