@@ -41,3 +41,46 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked --offline -- -D warnings
       - name: Test
         run: cargo test --workspace --locked --offline
+
+  # Integration snippet for the repository's existing workflow. An Ubuntu 22.04
+  # disposable runner is intentional: namespace support is a required test input.
+  codex-protocol:
+    name: Pinned Codex protocol / synthetic local model
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Download and verify pinned official release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pap-codex-release"
+          curl --fail --location --retry 2 \
+            https://github.com/openai/codex/releases/download/rust-v0.167.0/codex-x86_64-unknown-linux-musl.tar.gz \
+            --output "$RUNNER_TEMP/pap-codex-release/codex.tar.gz"
+          printf '%s  %s\n' \
+            9d64836106d5b374e90ee4454c7ebcde7ca7106558bd7e41a34b9f26ebda251a \
+            "$RUNNER_TEMP/pap-codex-release/codex.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/pap-codex-release/codex.tar.gz" -C "$RUNNER_TEMP/pap-codex-release"
+          test -x "$RUNNER_TEMP/pap-codex-release/codex-x86_64-unknown-linux-musl"
+      - name: Run isolated protocol acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -n -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 \
+            /bin/bash scripts/codex_protocol_isolated.sh \
+            "$RUNNER_TEMP/pap-codex-release/codex-x86_64-unknown-linux-musl" \
+            "$RUNNER_TEMP/pap-codex-evidence" \
+            9d64836106d5b374e90ee4454c7ebcde7ca7106558bd7e41a34b9f26ebda251a
+      - name: Upload synthetic protocol evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: codex-0.167.0-protocol-evidence
+          path: ${{ runner.temp }}/pap-codex-evidence
+          if-no-files-found: warn
+          retention-days: 14
