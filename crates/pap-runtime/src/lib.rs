@@ -3,7 +3,11 @@
 //! This module does not wait, spawn workers, or execute tools. A mock cancellation
 //! result is not evidence of real process cancellation or resource reclamation.
 
-use pap_domain::{Budget, CapabilityId};
+mod dispatch;
+
+pub use dispatch::*;
+
+use pap_domain::{Arguments, Budget, CapabilityId, DomainError, MAX_ARGUMENT_BYTES};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,
@@ -18,13 +22,44 @@ pub struct MockRequest {
     pub output: String,
 }
 
+impl MockRequest {
+    /// Versioned, length-prefixed bytes bind every synthetic behavior input.
+    /// There is no delimiter ambiguity, untrusted hash, or hidden output override.
+    pub fn canonical_arguments(&self) -> Result<Arguments, DomainError> {
+        let length = self
+            .input
+            .len()
+            .checked_add(self.output.len())
+            .and_then(|n| n.checked_add(25))
+            .filter(|n| *n <= MAX_ARGUMENT_BYTES)
+            .ok_or(DomainError::InvalidArguments)?;
+        let mut bytes = Vec::with_capacity(length);
+        bytes.push(1);
+        bytes.extend_from_slice(&self.work_ms.to_le_bytes());
+        bytes.extend_from_slice(&(self.input.len() as u64).to_le_bytes());
+        bytes.extend_from_slice(self.input.as_bytes());
+        bytes.extend_from_slice(&(self.output.len() as u64).to_le_bytes());
+        bytes.extend_from_slice(self.output.as_bytes());
+        Arguments::new(bytes)
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RunOutcome {
     Succeeded { output: String },
+    Failed,
     RejectedUnauthorized,
     TimedOut,
     Cancelled,
     OutputLimitExceeded,
+}
+
+/// Fault injection belongs to the trusted test driver, never request arguments.
+#[derive(Clone, Copy, Default, Debug, Eq, PartialEq)]
+pub enum MockCompletion {
+    #[default]
+    Success,
+    Failure,
 }
 
 /// Events supplied by a trusted test driver, never parsed from request input.
@@ -74,6 +109,15 @@ impl MockHarness {
     /// Thus the deadline is exclusive for success and a zero time budget times out.
     /// Relative times avoid overflow from adding a deadline to an absolute clock.
     pub fn run_scenario(&self, request: MockRequest, timeline: MockTimeline) -> MockExecution {
+        self.run_with_completion(request, timeline, MockCompletion::Success)
+    }
+
+    pub fn run_with_completion(
+        &self,
+        request: MockRequest,
+        timeline: MockTimeline,
+        completion: MockCompletion,
+    ) -> MockExecution {
         if !self.allowed.iter().any(|cap| cap == &request.capability) {
             return MockExecution {
                 outcome: RunOutcome::RejectedUnauthorized,
@@ -97,6 +141,8 @@ impl MockHarness {
             RunOutcome::TimedOut
         } else if timeline.cancel_at_ms == Some(elapsed_ms) {
             RunOutcome::Cancelled
+        } else if completion == MockCompletion::Failure {
+            RunOutcome::Failed
         } else {
             RunOutcome::Succeeded {
                 output: request.output,
@@ -344,10 +390,13 @@ mod tests {
 
     #[test]
     fn capability_matching_is_exact_and_input_cannot_grant_permissions() {
+        assert_eq!(
+            CapabilityId::new("system.get_metrics "),
+            Err(DomainError::InvalidIdentifier)
+        );
         for name in [
             "mail.send",
             "SYSTEM.GET_METRICS",
-            "system.get_metrics ",
             "system.get_metrics.admin",
         ] {
             let request = MockRequest {
