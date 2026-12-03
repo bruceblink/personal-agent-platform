@@ -2,7 +2,7 @@
 
 日期：2026-12-03（Asia/Hong_Kong）。
 
-**结论：Phase 0 工程开发与技术验收已完成。原清单中的项目名称确认仍待所有者答复，因此完整清单保留这一项待决。** 技术验收不包含商标清查、生产可用性或后续阶段功能。
+**结论：Phase 0 开发与验收全部完成。项目所有者于 2026-12-03 确认正式沿用 Personal Agent Platform（PAP），原清单中的命名待决项关闭。** 技术验收不包含商标清查、生产可用性或后续阶段功能。
 
 本次从已合并 [PR #3](https://github.com/bruceblink/personal-agent-platform/pull/3) 的 main `7ed345d71389632a7d798943c0446c1ab8b27eb7` 继续。变更集中在 [PR #4](https://github.com/bruceblink/personal-agent-platform/pull/4)。旧开发工作区保留；验证使用独立源码副本，开始前保留检查点 v11。
 
@@ -19,7 +19,7 @@
 | 固定 Codex 真实协议与受控回收 | 通过，限已测 Linux 环境 | 真实 0.167.0 二进制；10 组隔离、schema、握手、读写/网络、流、审批、取消和 EOF 回收检查 |
 | 威胁模型、来源、许可与适配边界 | 完成 | [威胁模型](THREAT-MODEL.md)；四个固定上游及 22 个代表文件来源记录；[来源清单](UPSTREAM-REFERENCES.md) |
 | ADR 与阶段交接 | 完成 | ADR 0001 至 0004；Phase 1 的持久化、调度和真实 Adapter 保留独立验收边界 |
-| 项目名称及商标事项 | 待所有者决策 | 沿用工作标识 Personal Agent Platform（PAP）；尚无正式命名确认；未完成商标清查 |
+| 项目名称确认 | 完成 | 项目所有者于 2026-12-03 确认正式沿用 Personal Agent Platform（PAP）；商标清查和注册不属于本次验收 |
 
 ## 2. Rust 实际验证
 
@@ -45,6 +45,8 @@ cargo test --workspace --locked --offline
 | Windows | x86_64-pc-windows-msvc | 143828012267 | 同上，原生运行 |
 
 已读取三个作业的实际日志，汇总见 [结构化 CI 记录](evidence/phase-0-complete-ci-20261203.json)。该轮整体工作流因协议环境缺项失败，不能称为整条工作流通过。其后只修改了 Linux 探针的 /dev/full 准备，Rust 源码和工具链未变。协议通过结果单独登记如下。验收文档回填提交继续由 PR CI 检查。
+
+最终 PR #4 的 [CI 46984183301](https://github.com/bruceblink/personal-agent-platform/actions/runs/46984183301) 四个作业全部通过。合并后的主线 `c71356817be53c312cac7a36e14b27a6acbd0a72` 的 [CI 46984453733](https://github.com/bruceblink/personal-agent-platform/actions/runs/46984453733) 也已完成并成功。命名确认仅更新文档，不改变已验收的运行时代码。
 
 ## 3. Codex 真实协议验收
 
@@ -101,5 +103,5 @@ cargo test --workspace --locked --offline
 - Rust 三平台通过不代表三个操作系统的真实 sandbox 通过。协议与回收仅验证该固定 Linux 环境。
 - 仓库仍为私有，许可证仍为 GPL-3.0-only。没有部署、公开发布或生产操作。
 
-工程交付可作为 Phase 1 设计与实现的基线。原计划中的正式命名事项仍保留待决，不以工程检查替代所有者决定。
+工程交付可作为 Phase 1 设计与实现的基线。正式命名已获所有者确认；商标清查仍未完成。
 

@@ -55,4 +55,4 @@ unshare: mount /proc failed: Operation not permitted
 
 固定包与二进制摘要、schema 摘要、隔离及回收观察见 [机器可读证据](evidence/phase-0-codex-protocol-20261203.json)。前两次 CI 的缺失 bwrap 和 /dev/full 失败记录见 [尝试记录](evidence/phase-0-protocol-attempts-20261203.json)。执行方法见 [探针说明](CODEX-PROTOCOL-PROBE.md)，决策见 [ADR 0004](adr/0004-isolated-codex-protocol-acceptance.md)。
 
-这里完成了固定版本在限定环境中的协议与受控回收验收。生产 Adapter 尚未实现；真实认证、模型能力、共享 App Server 的取消范围，以及 macOS/Windows sandbox 均不在这份通过结论内。完整 Phase 0 清单和命名待决项以 [验收记录](PHASE-0-ACCEPTANCE.md) 为准。
+这里完成了固定版本在限定环境中的协议与受控回收验收。生产 Adapter 尚未实现；真实认证、模型能力、共享 App Server 的取消范围，以及 macOS/Windows sandbox 均不在这份通过结论内。完整 Phase 0 清单和名称确认记录以 [验收记录](PHASE-0-ACCEPTANCE.md) 为准。

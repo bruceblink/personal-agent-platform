@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-2026-12-03：Phase 0 工程开发与技术验收已完成。正式项目名称确认仍保留为所有者待决项。当前交付包含领域与授权合同、合成 Mock 闭环，以及固定 Codex 的隔离协议验收设施。
+2026-12-03：Phase 0 开发与验收全部完成。项目所有者于 2026-12-03 确认正式沿用 Personal Agent Platform（PAP）。当前交付包含领域与授权合同、合成 Mock 闭环，以及固定 Codex 的隔离协议验收设施。
 
 - Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
 - 当前 workspace 包含 `pap-domain`（实体、状态、证据与进程内授权）和 `pap-runtime`（授权检查后的无副作用 Mock 闭环）。
@@ -17,7 +17,7 @@
 - 首期仅允许明确授权的有界只读能力；安全隔离从第一阶段开始。
 - 独立于 Ramag Platform、Diskloom 和 ForgeLab。
 - 项目许可证：GNU General Public License v3.0 only（`GPL-3.0-only`）。
-- 正式产品名称、商业化及分发策略待确定。
+- 正式项目名称已确认；商标清查、商业化及分发策略待确定。
 
 ## 文档
 
