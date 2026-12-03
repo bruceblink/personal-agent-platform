@@ -33,8 +33,16 @@ jobs:
         run: |
           rustc --version
           cargo --version
+      - name: Check protocol fixture syntax
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          bash -n scripts/codex_protocol_isolated.sh
+          python3 -m py_compile scripts/codex_protocol_probe.py
       - name: Formatting
         run: cargo fmt --all -- --check
+      - name: Fetch locked dependencies
+        run: cargo fetch --locked
       - name: Check
         run: cargo check --workspace --all-targets --locked --offline
       - name: Clippy
@@ -42,10 +50,14 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked --offline
 
-  # Integration snippet for the repository's existing workflow. An Ubuntu 22.04
-  # disposable runner is intentional: namespace support is a required test input.
+  # The privileged launcher is trusted test infrastructure, not a sandbox for
+  # arbitrary PR code. PRs check its syntax; reviewed main runs the real probe.
+  # A disposable Ubuntu 22.04 runner provides the required namespace support.
   codex-protocol:
     name: Pinned Codex protocol / synthetic local model
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:

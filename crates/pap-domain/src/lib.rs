@@ -49,6 +49,7 @@ pub enum DomainError {
     RevisionExhausted,
     EvidenceRequired,
     InvalidEvidence,
+    InvalidHistory,
     HistoryLimitExceeded,
     IllegalTransition { from: TaskState, to: TaskState },
 }

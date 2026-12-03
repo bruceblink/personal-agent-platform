@@ -158,6 +158,14 @@ impl fmt::Debug for AuthorizedContext {
     }
 }
 
+impl AuthorizedContext {
+    /// Read-only admission limits for the trusted durable claim transaction.
+    /// This does not consume the context or authorize execution by itself.
+    pub fn budget(&self) -> ResourceBudget {
+        self.budget
+    }
+}
+
 struct RegisteredAgent {
     agent: Agent,
     enabled: bool,
