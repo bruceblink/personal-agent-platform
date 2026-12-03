@@ -20,13 +20,15 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 
 ## 当前开发状态
 
-截至 2026-12-03，Phase 0 开发与验收全部完成，项目所有者已确认正式沿用 Personal Agent Platform（PAP）。pap-domain 包含类型化实体、完整授权绑定、生命周期和证据合同；pap-runtime 通过 dispatch_mock 实现单 Action 合成闭环。Rust 1.100.1、Cargo.lock 和三平台 CI 固定；每个平台已通过 48 项单元测试与 2 项编译约束文档测试。实际提交、命令与范围见 docs/PHASE-0-ACCEPTANCE.md。
+截至 2026-12-03，Phase 0 开发与验收全部完成；Phase 1 首个持久化切片通过本地与三平台 CI 验收，完整 Phase 1 尚未完成。项目所有者已于 2026-12-03 确认正式沿用 Personal Agent Platform（PAP）。pap-domain 包含类型化实体、授权、生命周期、证据和受校验的恢复接口；pap-runtime 提供合成执行及 TaskStore 契约；pap-storage 实现 SQLite migration 1、可恢复队列和事务 Outbox。Rust 1.100.1 与 rusqlite 0.43.0 固定。当前本地 Linux 和 Linux/macOS/Windows CI 均通过 65 项单元测试、21 项集成测试和 2 项编译约束文档测试；实际提交和运行记录见 docs/PHASE-1-PERSISTENCE-ACCEPTANCE.md。
 
-Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间。Policy 只授权 Sandbox 的 SyntheticRead；host 必须串行操作唯一权威记录，ID 不复用。授权有效期仅控制准入，预算检查不是运行中的调度器；状态日志尚未持久化。合同细节见 docs/DOMAIN-CONTRACTS.md 和 ADR 0003。
+Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间。Policy 仍只授权 Sandbox 的 SyntheticRead。持久路径以 SQLite 为唯一权威记录，领取意图先提交再执行，ID 不复用；当前 Policy 在每次领取和开始前重新核验。授权 Context 不序列化。纯内存 dispatch_mock 保留 Phase 0 的可信 host 串行前提。
+
+恢复必须在 host 已停止旧执行器之后显式调用；generation 只拒绝迟到写，不能终止真实进程。Running/Cancelling 转为 OutcomeUnknown 后继续占用 Agent、并发和成本，直到结果证据与资源回收证据同事务核验。队列和审计均有硬上限；总任务数达到上限时拒绝新任务，不自动清除重放账本。Outbox 是至少一次投递合同，当前没有外部投递器。合同见 docs/DOMAIN-CONTRACTS.md 和 ADR 0005。
 
 固定 Codex 0.167.0 已在独立 Linux namespace 中通过真实协议验收，模型输入全部为本地合成数据。实测 interrupt 后工具进程仍然存在；关闭本次独占 App Server 并回收后才确认没有剩余进程。后续 Adapter 必须实现和验证完整取消边界，不能把 interrupted 当作 Cancelled 证据。共享 App Server 的取消隔离与其他操作系统 sandbox 尚未验收。见 ADR 0004 与协议证据。
 
-Phase 1 才实现 SQLite、持久队列、事务 Outbox 和生产 Adapter。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
+Phase 1 的生产 Adapter、真实进程取消、Tasks/System 工具、CLI/REST/SSE 和定时任务尚待实现。后续仍按最早未完成的可验收切片推进。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
 
 ## 验收
 

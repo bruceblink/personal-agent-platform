@@ -191,3 +191,61 @@ Mock 取消使用 `mock:no-execution-resources` 引用，并分别创建绑定 T
 - 真实 Provider 前的有效授权复核，以及与实际平台匹配的 OS 隔离。
 
 当前内存对象不满足这些持久化与执行要求。接入真实 Harness 或 Provider 前，必须保留默认拒绝，并完成对应权限、隔离和生命周期验收。具体阶段与授权范围仍由开发计划确定。
+
+## 11. Phase 1 首个持久化切片的独立合同
+
+本节新增于 2026-12-03。第 1 至第 10 节保留 Phase 0 进程内合同和原有 `dispatch_mock` 的适用范围。本节描述独立的 `pap_runtime::durable` 与 `pap-storage` 路径；不能把前文的内存对象或直接调用 MockHarness 自动视为持久执行。
+
+设计决策见 [ADR 0005](adr/0005-durable-mock-runtime.md)。实际测试、平台和 CI 结果以 [持久化切片验收记录](PHASE-1-PERSISTENCE-ACCEPTANCE.md) 为准。本节不宣布完整 Phase 1 或真实 Harness 已通过验收。
+
+### 11.1 权威存储与依赖方向
+
+`pap-runtime::durable` 定义 `TaskStore` 等应用接口，`pap-storage` 实现 SQLite 基础设施。领域层仍不依赖数据库。SQLite 使用 migration 1，持久文件数据库启用 WAL、FULL 同步与外键。变更通过 `BEGIN IMMEDIATE` 将状态复核和写入放在同一事务；独立连接之间的领取与容量协调由数据库承担。具体配置和前提见 ADR 0005。
+
+`TaskId` 是提交幂等键。重复提交必须匹配完整不可变请求，包括所有实体 ID、GrantId、能力与版本、资源、Mock 请求和可信成本估计。相同 ID 配不同内容拒绝；相同请求返回已有记录，不再次创建执行。
+
+提交、领取、取消、结果提交和核验分别具有明确事务边界。实体快照、生命周期事件、队列成员关系、资源预留及对应 Outbox 作为相关事务的一部分共同提交。执行本身发生在领取事务提交之后，不把 SQLite 写事务保持到执行结束。
+
+### 11.2 历史恢复不授予执行权限
+
+`Task::restore`、`Run::restore` 和 `Action::restore` 通过生命周期重放恢复历史。它们校验连续 revision、每条记录的 `from`/`to`、合法状态转换、证据类型与主体，以及重放结果和原始事件的完全一致性。普通活动最多 61 条、总量最多 64 条的规则在恢复时仍然生效。
+
+Run 历史恢复可以读取终态 Task 和关闭的 Session，但仍要求 Agent 与安全域相符。Action 恢复绑定指定 Run，能力版本不能为零。恢复函数不是新执行或重试入口，也不能用来绕过 `validate_ready`。
+
+存储层必须另外验证数据库中独立保存的父子 ID、安全域、最终状态与 revision，并比较持久参数和 `MockRequest::canonical_arguments`。调用者传入一个内部一致但错误的父实体，不能仅凭领域恢复函数识别，因此这项责任不能省略。
+
+### 11.3 准入、资源预留与重新授权
+
+数据库保存 Agent 身份、名称、安全域与启用状态，Session 开放状态，以及不可复用的 Task/Run/Action 关联。每 Agent 最多一个活动领取；全局活动数、队列、任务保留总量和成本分别有上限。独立连接不能通过各自的过期内存快照突破这些限制。
+
+队列提交时即预留可信 host 给定的估计成本。成本不等于实际模型账单。`StoreLimits` 持久保存，打开已有数据库时配置不一致即拒绝，不静默改变原有容量假设。
+
+`AuthorizedContext`、Policy issuer 和一次性令牌不保存到数据库。GrantId 也不是授权证明。领取时使用当前可信 Policy 和时间重新授权，执行前由 `Policy::consume` 再次复核；重启不能延续旧进程的 Context。持久 Agent 停用与 Session 关闭也参与执行前检查。
+
+领取事务保存 `spent_actions` 执行意图，再调用合成 Mock。记录意图不代表执行已经发生；但发生中断时，它足以禁止把同一个 Action 当作从未领取而自动重试。领取后明确知道尚未启动的授权失败，可以记录失败并释放占用；结果未知必须走独立恢复与核验流程。
+
+### 11.4 恢复、取消与未知结果
+
+打开数据库不自动改变任务状态。尚未领取的队列任务可以保留并重新授权。host 必须先停止旧执行器，然后显式调用有界 `recover_interrupted`，将 `Running` 或 `Cancelling` 转为 `OutcomeUnknown`，并推进领取代次。
+
+代次用于拒绝旧 ticket 的迟到结果写入。它不能终止真实进程、撤销外部副作用或证明执行资源已经释放。真实 Adapter 仍需独立实现取消传播与回收核验。
+
+未知任务继续持有该 Agent 的串行名额、全局活动名额和成本预留，不自动重新入队。只有提供 Task、Run、Action 各自匹配的结果证据与 `ResourcesReclaimed` 证据，才能通过 `Reconciliation` 关闭并释放占用。结果证据保存在生命周期事件中，资源回收证据另外持久保存。核验不会补造遗失的输出或时长。
+
+排队取消可以直接终结；运行中取消先进入 `Cancelling`。持久 Mock 的取消确认仍限定为 `mock:no-execution-resources` 的合成范围，不能证明真实操作系统资源回收。
+
+### 11.5 有界记录与 Outbox
+
+`max_tasks` 是保留任务的总量硬上限，包含已终结任务。每个 Task 只有一个 Run 和一个 Action，三个实体各自最多 64 条历史。请求、结果、Agent 数量和分页也分别有界。当前没有自动删除或归档流程，不通过淘汰消费账本重新允许旧 ID 执行。
+
+Outbox 和对应事件同事务写入。重复读取可返回同一个稳定 event ID，调用者通过单事件 ACK 确认。ACK 可幂等重做，移除待投递标记但不删除事件；它不会隐式确认游标之前的其他事件。
+
+当前 Outbox 仅提供至少一次交付所需的重放与确认基础，没有外部投递器或消费者完成证据。事件可读取不能当作已经发送，更不代表外部副作用 exactly-once。
+
+### 11.6 本切片边界与验证入口
+
+持久入口仍只执行 Sandbox 内的合成 Mock 和 `SyntheticRead`。原有时长为逻辑时间、输出预算不约束调用者已分配内存、证据由可信 host 提供等前提保持有效。真实模型、Provider、OS 沙箱、长期进程、定时任务、REST/SSE 与完整 Agent 配置不属于本切片已完成声明。
+
+核心验证包括事务失败回滚、两连接领取竞争、容量与成本预留、精确幂等、授权撤销、取消竞争、进程中断后的未知状态、领取代次、完整核验、损坏历史、未知 schema、Outbox 重放与单事件 ACK。测试实现与实际通过结果分别记录，不能相互替代。
+
+源码：[持久应用合同](../crates/pap-runtime/src/durable.rs)、[SQLite 实现](../crates/pap-storage/src/lib.rs)、[数据恢复](../crates/pap-storage/src/data.rs)、[集成测试](../crates/pap-storage/tests/durable.rs)。

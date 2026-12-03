@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/pap-domain", "crates/pap-runtime"]
+members = ["crates/pap-domain", "crates/pap-runtime", "crates/pap-storage"]
 
 [workspace.package]
 version = "0.1.0"

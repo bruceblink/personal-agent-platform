@@ -4,6 +4,7 @@
 //! result is not evidence of real process cancellation or resource reclamation.
 
 mod dispatch;
+pub mod durable;
 
 pub use dispatch::*;
 
