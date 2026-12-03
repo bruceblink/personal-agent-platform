@@ -46,6 +46,12 @@ Phase 0 工程开发、技术验收与项目名称确认全部完成。详见 [�
 
 首个持久化切片的实际命令、每平台 88 项测试、独立审阅及恢复示例见 [验收记录](PHASE-1-PERSISTENCE-ACCEPTANCE.md) 和 [ADR 0005](adr/0005-durable-mock-runtime.md)。上述已完成项只覆盖合成执行，不表示完整 Agent Runtime MVP 已完成。
 
+### Phase 1 CLI / event recovery slice (implementation in review)
+
+- Added a minimal pap-storage control-plane CLI with two explicit commands: `events <db-path> [cursor] [limit]` for bounded event replay inspection and `ack <db-path> <event-id>` for idempotent Outbox acknowledgement.
+- The CLI does not submit tasks, execute Mock work, invoke capabilities, or infer cancellation. It only exposes existing durable event read/ACK operations.
+- Acceptance is pending CI and local Rust checks. This slice does not claim REST, SSE, task submission, or full Phase 1 completion.
+
 ## 4. Phase 2 — Personal Capabilities
 
 - [ ] Capability Registry、Provider 契约、MCP Adapter 与细粒度权限。
