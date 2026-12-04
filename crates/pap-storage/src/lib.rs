@@ -138,6 +138,25 @@ impl SqliteStore {
         Ok(Self { connection, limits })
     }
 
+    /// Opens a store using the limits persisted in its own SQLite metadata.
+    ///
+    /// This is intended for recovery and inspection tools. A new database has no
+    /// metadata yet and uses the default limits; an existing database must decode
+    /// and validate its persisted limits before opening the authoritative store.
+    pub fn open_persisted(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let connection = Connection::open(path).map_err(sql_error)?;
+        let limits = match read_limits(&connection) {
+            Ok(limits) => limits,
+            Err(StoreError::Storage(message)) if message.contains("no such table") => {
+                StoreLimits::default()
+            }
+            Err(error) => return Err(error),
+        };
+        drop(connection);
+        Self::open(path, limits)
+    }
+
     /// Agent identities and configuration are immutable. Re-registration is
     /// idempotent only when the complete Agent matches, and never re-enables it.
     pub fn register_agent(&mut self, agent: &Agent) -> Result<()> {
