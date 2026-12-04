@@ -46,17 +46,17 @@ Phase 0 工程开发、技术验收与项目名称确认全部完成。详见 [�
 
 首个持久化切片的实际命令、每平台 88 项测试、独立审阅及恢复示例见 [验收记录](PHASE-1-PERSISTENCE-ACCEPTANCE.md) 和 [ADR 0005](adr/0005-durable-mock-runtime.md)。上述已完成项只覆盖合成执行，不表示完整 Agent Runtime MVP 已完成。
 
-### Phase 1 CLI / event recovery slice (implementation in review)
+### Phase 1 CLI / event recovery slice
 
 - Added a minimal pap-storage control-plane CLI with two explicit commands: `events <db-path> [cursor] [limit]` for bounded event replay inspection and `ack <db-path> <event-id>` for idempotent Outbox acknowledgement.
-- The CLI does not submit tasks, execute Mock work, invoke capabilities, or infer cancellation. It only exposes existing durable event read/ACK operations.
-- Acceptance is pending CI and local Rust checks. This slice does not claim REST, SSE, task submission, or full Phase 1 completion.
+- Event inspection and Outbox ACK do not submit tasks, execute Mock work, invoke capabilities, or mutate task state. ACK only removes the matching durable Outbox entry; the event journal remains replayable.
+- This slice does not claim REST, SSE, task submission, or full Phase 1 completion.
 
-### Phase 1 CLI task control slice (implementation in review)
+### Phase 1 CLI task control slice
 
 - Extends the bounded control-plane CLI with `get <db-path> <task-id>` and `cancel <db-path> <task-id> <expected-revision>`.
-- Query and cancellation reuse the durable store authority and optimistic revision check. The CLI does not submit tasks, execute Mock work, invoke capabilities, or claim resource reclamation.
-- Acceptance is pending CI and independent review. REST, SSE, submit, scheduling, and real Harness execution remain outside this slice.
+- `get` is read-only. `cancel` is an explicit durable state mutation through the authoritative store and requires an exact optimistic revision. It does not execute tasks, invoke capabilities, or claim resource reclamation.
+- CI and independent review accepted this slice in PR #8. REST, SSE, submit, scheduling, and real Harness execution remain outside this slice.
 
 ## 4. Phase 2 — Personal Capabilities
 
