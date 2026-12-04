@@ -52,6 +52,12 @@ Phase 0 工程开发、技术验收与项目名称确认全部完成。详见 [�
 - The CLI does not submit tasks, execute Mock work, invoke capabilities, or infer cancellation. It only exposes existing durable event read/ACK operations.
 - Acceptance is pending CI and local Rust checks. This slice does not claim REST, SSE, task submission, or full Phase 1 completion.
 
+### Phase 1 CLI task control slice (implementation in review)
+
+- Extends the bounded control-plane CLI with `get <db-path> <task-id>` and `cancel <db-path> <task-id> <expected-revision>`.
+- Query and cancellation reuse the durable store authority and optimistic revision check. The CLI does not submit tasks, execute Mock work, invoke capabilities, or claim resource reclamation.
+- Acceptance is pending CI and independent review. REST, SSE, submit, scheduling, and real Harness execution remain outside this slice.
+
 ## 4. Phase 2 — Personal Capabilities
 
 - [ ] Capability Registry、Provider 契约、MCP Adapter 与细粒度权限。
