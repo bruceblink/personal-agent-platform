@@ -5,9 +5,7 @@
 //! authoritative store and requires the caller's expected revision.
 //! The `submit` command only persists a synthetic queued task; this binary
 //! does not claim, execute Mock work, or invoke capabilities.
-use pap_domain::{
-    ActionId, AgentId, CapabilityId, GrantId, ResourceId, RunId, SessionId, TaskId,
-};
+use pap_domain::{ActionId, AgentId, CapabilityId, GrantId, ResourceId, RunId, SessionId, TaskId};
 use pap_runtime::{durable::TaskSubmission, MockRequest};
 use pap_storage::SqliteStore;
 use std::{env, process};
