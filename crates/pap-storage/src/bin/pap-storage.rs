@@ -6,9 +6,9 @@
 //! The `submit` command only persists a synthetic queued task; this binary
 //! does not claim, execute Mock work, or invoke capabilities.
 use pap_domain::{
-    ActionId, AgentId, CapabilityId, GrantId, MockRequest, ResourceId, RunId, SessionId, TaskId,
+    ActionId, AgentId, CapabilityId, GrantId, ResourceId, RunId, SessionId, TaskId,
 };
-use pap_runtime::durable::TaskSubmission;
+use pap_runtime::{durable::TaskSubmission, MockRequest};
 use pap_storage::SqliteStore;
 use std::{env, process};
 
@@ -17,7 +17,7 @@ fn usage() -> ! {
     process::exit(2);
 }
 
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args().skip(1);
     let command = args.next().unwrap_or_else(|| usage());
     let path = args.next().unwrap_or_else(|| usage());
@@ -165,4 +165,5 @@ fn main() {
         eprintln!("{command} failed: {error}");
         process::exit(1);
     }
+    Ok(())
 }
