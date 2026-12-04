@@ -2,7 +2,6 @@
 //!
 //! This binary deliberately exposes only read-only event inspection and explicit
 //! Outbox ACK. It does not execute tasks, invoke tools, or infer cancellation.
-use pap_runtime::durable::StoreLimits;
 use pap_storage::SqliteStore;
 use std::{env, process};
 
@@ -15,7 +14,7 @@ fn main() {
     let mut args = env::args().skip(1);
     let command = args.next().unwrap_or_else(|| usage());
     let path = args.next().unwrap_or_else(|| usage());
-    let mut store = match SqliteStore::open(&path, StoreLimits::default()) {
+    let mut store = match SqliteStore::open_persisted(&path) {
         Ok(store) => store,
         Err(error) => {
             eprintln!("open failed: {error}");
