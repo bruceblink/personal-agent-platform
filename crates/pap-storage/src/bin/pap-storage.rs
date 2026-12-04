@@ -103,18 +103,18 @@ fn main() {
             }
         }
         "submit" => {
-            let agent_id = AgentId::new(args.next().unwrap_or_else(|| usage()))
-                .unwrap_or_else(|_| usage());
-            let task_id = TaskId::new(args.next().unwrap_or_else(|| usage()))
-                .unwrap_or_else(|_| usage());
-            let session_id = SessionId::new(args.next().unwrap_or_else(|| usage()))
-                .unwrap_or_else(|_| usage());
-            let run_id = RunId::new(args.next().unwrap_or_else(|| usage()))
-                .unwrap_or_else(|_| usage());
-            let action_id = ActionId::new(args.next().unwrap_or_else(|| usage()))
-                .unwrap_or_else(|_| usage());
-            let grant_id = GrantId::new(args.next().unwrap_or_else(|| usage()))
-                .unwrap_or_else(|_| usage());
+            let agent_id =
+                AgentId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
+            let task_id =
+                TaskId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
+            let session_id =
+                SessionId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
+            let run_id =
+                RunId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
+            let action_id =
+                ActionId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
+            let grant_id =
+                GrantId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
             let capability = CapabilityId::new(args.next().unwrap_or_else(|| usage()))
                 .unwrap_or_else(|_| usage());
             let capability_version = args
@@ -122,8 +122,8 @@ fn main() {
                 .unwrap_or_else(|| usage())
                 .parse::<u32>()
                 .unwrap_or_else(|_| usage());
-            let resource = ResourceId::new(args.next().unwrap_or_else(|| usage()))
-                .unwrap_or_else(|_| usage());
+            let resource =
+                ResourceId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
             let input = args.next().unwrap_or_else(|| usage());
             let work_ms = args
                 .next()
