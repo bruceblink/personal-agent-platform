@@ -54,9 +54,9 @@ Phase 0 工程开发、技术验收与项目名称确认全部完成。详见 [�
 
 ### Phase 1 CLI task control slice
 
-- Extends the bounded control-plane CLI with `get <db-path> <task-id>` and `cancel <db-path> <task-id> <expected-revision>`.
-- `get` is read-only. `cancel` is an explicit durable state mutation through the authoritative store and requires an exact optimistic revision. It does not execute tasks, invoke capabilities, or claim resource reclamation.
-- CI and independent review accepted this slice in PR #8. REST, SSE, submit, scheduling, and real Harness execution remain outside this slice.
+- Extends the bounded control-plane CLI with `get <db-path> <task-id>`, `cancel <db-path> <task-id> <expected-revision>`, and explicit synthetic `submit` of a queued TaskSubmission.
+- `get` is read-only. `cancel` is an explicit durable state mutation through the authoritative store and requires an exact optimistic revision. `submit` persists a synthetic request for an already registered Sandbox Agent; it does not authorize, claim, execute, or invoke capabilities.
+- CI and independent review accepted query/cancellation in PR #8. The submit extension is the next implementation slice. REST, SSE, scheduling, and real Harness execution remain outside this slice.
 
 ## 4. Phase 2 — Personal Capabilities
 
