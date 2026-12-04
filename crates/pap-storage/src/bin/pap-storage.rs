@@ -3,7 +3,8 @@
 //! Event inspection and Outbox ACK are read-only with respect to task state.
 //! The explicit `cancel` command mutates durable task state through the
 //! authoritative store and requires the caller's expected revision.
-//! This binary does not submit tasks, execute Mock work, or invoke capabilities.
+//! The `submit` command only persists a synthetic queued task; this binary
+//! does not claim, execute Mock work, or invoke capabilities.
 use pap_domain::{
     ActionId, AgentId, CapabilityId, GrantId, MockRequest, ResourceId, RunId, SessionId, TaskId,
 };
