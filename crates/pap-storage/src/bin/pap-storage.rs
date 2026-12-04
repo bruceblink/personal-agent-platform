@@ -78,7 +78,8 @@ fn main() {
             }
         }
         "cancel" => {
-            let id = TaskId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
+            let id =
+                TaskId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
             let revision = args
                 .next()
                 .unwrap_or_else(|| usage())
