@@ -12,7 +12,7 @@ use pap_storage::SqliteStore;
 use std::{env, process};
 
 fn usage() -> ! {
-    eprintln!("usage: pap-storage <events|ack|get|cancel> <db-path> [cursor] [limit|event-id|task-id] [expected-revision]");
+    eprintln!("usage: pap-storage <events|ack|get|cancel|submit> <db-path> [arguments]");
     process::exit(2);
 }
 
