@@ -4,7 +4,10 @@
 //! The explicit `cancel` command mutates durable task state through the
 //! authoritative store and requires the caller's expected revision.
 //! This binary does not submit tasks, execute Mock work, or invoke capabilities.
-use pap_domain::TaskId;
+use pap_domain::{
+    ActionId, AgentId, CapabilityId, GrantId, MockRequest, ResourceId, RunId, SessionId, TaskId,
+};
+use pap_runtime::durable::TaskSubmission;
 use pap_storage::SqliteStore;
 use std::{env, process};
 
@@ -97,6 +100,63 @@ fn main() {
                 }
                 Err(error) => Err(error),
             }
+        }
+        "submit" => {
+            let agent_id = AgentId::new(args.next().unwrap_or_else(|| usage()))
+                .unwrap_or_else(|_| usage());
+            let task_id = TaskId::new(args.next().unwrap_or_else(|| usage()))
+                .unwrap_or_else(|_| usage());
+            let session_id = SessionId::new(args.next().unwrap_or_else(|| usage()))
+                .unwrap_or_else(|_| usage());
+            let run_id = RunId::new(args.next().unwrap_or_else(|| usage()))
+                .unwrap_or_else(|_| usage());
+            let action_id = ActionId::new(args.next().unwrap_or_else(|| usage()))
+                .unwrap_or_else(|_| usage());
+            let grant_id = GrantId::new(args.next().unwrap_or_else(|| usage()))
+                .unwrap_or_else(|_| usage());
+            let capability = CapabilityId::new(args.next().unwrap_or_else(|| usage()))
+                .unwrap_or_else(|_| usage());
+            let capability_version = args
+                .next()
+                .unwrap_or_else(|| usage())
+                .parse::<u32>()
+                .unwrap_or_else(|_| usage());
+            let resource = ResourceId::new(args.next().unwrap_or_else(|| usage()))
+                .unwrap_or_else(|_| usage());
+            let input = args.next().unwrap_or_else(|| usage());
+            let work_ms = args
+                .next()
+                .unwrap_or_else(|| usage())
+                .parse::<u64>()
+                .unwrap_or_else(|_| usage());
+            let output = args.next().unwrap_or_else(|| usage());
+            let estimated_cost_microunits = args
+                .next()
+                .unwrap_or_else(|| usage())
+                .parse::<u64>()
+                .unwrap_or_else(|_| usage());
+            if args.next().is_some() {
+                usage();
+            }
+            let record = store.submit(TaskSubmission {
+                agent_id,
+                session_id,
+                task_id,
+                run_id,
+                action_id,
+                grant_id,
+                capability_version,
+                resource,
+                request: MockRequest {
+                    capability,
+                    input,
+                    work_ms,
+                    output,
+                },
+                estimated_cost_microunits,
+            })?;
+            println!("{record:?}");
+            Ok(())
         }
         _ => usage(),
     };
