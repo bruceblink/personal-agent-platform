@@ -2,11 +2,12 @@
 //!
 //! This binary deliberately exposes only read-only event inspection and explicit
 //! Outbox ACK. It does not execute tasks, invoke tools, or infer cancellation.
+use pap_domain::TaskId;
 use pap_storage::SqliteStore;
 use std::{env, process};
 
 fn usage() -> ! {
-    eprintln!("usage: pap-storage <events|ack> <db-path> [cursor] [limit|event-id]");
+    eprintln!("usage: pap-storage <events|ack|get|cancel> <db-path> [cursor] [limit|event-id|task-id] [expected-revision]");
     process::exit(2);
 }
 
@@ -61,6 +62,37 @@ fn main() {
                 usage();
             }
             store.acknowledge(event_id)
+        }
+        "get" => {
+            let id = TaskId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
+            if args.next().is_some() {
+                usage();
+            }
+            match store.get(&id) {
+                Ok(record) => {
+                    println!("{record:?}");
+                    Ok(())
+                }
+                Err(error) => Err(error),
+            }
+        }
+        "cancel" => {
+            let id = TaskId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
+            let revision = args
+                .next()
+                .unwrap_or_else(|| usage())
+                .parse::<u64>()
+                .unwrap_or_else(|_| usage());
+            if args.next().is_some() {
+                usage();
+            }
+            match store.cancel(&id, revision) {
+                Ok(record) => {
+                    println!("{record:?}");
+                    Ok(())
+                }
+                Err(error) => Err(error),
+            }
         }
         _ => usage(),
     };
