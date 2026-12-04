@@ -64,7 +64,8 @@ fn main() {
             store.acknowledge(event_id)
         }
         "get" => {
-            let id = TaskId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
+            let id =
+                TaskId::new(args.next().unwrap_or_else(|| usage())).unwrap_or_else(|_| usage());
             if args.next().is_some() {
                 usage();
             }
