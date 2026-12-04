@@ -1,7 +1,9 @@
-//! Minimal control-plane CLI for durable event recovery.
+//! Minimal control-plane CLI for durable event recovery and task control.
 //!
-//! This binary deliberately exposes only read-only event inspection and explicit
-//! Outbox ACK. It does not execute tasks, invoke tools, or infer cancellation.
+//! Event inspection and Outbox ACK are read-only with respect to task state.
+//! The explicit `cancel` command mutates durable task state through the
+//! authoritative store and requires the caller's expected revision.
+//! This binary does not submit tasks, execute Mock work, or invoke capabilities.
 use pap_domain::TaskId;
 use pap_storage::SqliteStore;
 use std::{env, process};
