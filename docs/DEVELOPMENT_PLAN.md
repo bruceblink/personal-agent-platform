@@ -2,7 +2,7 @@
 
 版本：v0.5
 日期：2026-12-06
-状态：Phase 0 历史技术验收及正式命名已完成，可信主线治理门禁未关闭；Phase 1 持久合成执行与部分 CLI 已交付，完整 MVP 尚未验收。当前唯一执行切片：Phase 0-G。
+状态：Phase 0 历史技术验收与正式命名已完成；Phase 0-G 仓库治理按所有者新决策关闭，保留受授权维护者信任假设与残余风险。Phase 1 已有持久合成执行及 CLI；当前唯一切片 Phase 1-S1，新增实现须经实际验收后才进入 S2。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -34,13 +34,13 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 实测 Codex 的 interrupted 事件之后，工具父子进程仍可存在。本次在关闭独占 App Server 并回收后确认没有剩余进程。后续 Adapter 必须实现完整取消边界；不得把 interrupt 响应当作资源回收证据。当前不启用生产 Harness，也不把有界内存合同当作持久化 Runtime。
 
-### Phase 0-G — 可信主线治理（当前阻断）
+### Phase 0-G — 单一主线治理（政策变更关闭）
 
-- [ ] 核验维护者、直接 push、工作流和特权启动器变更权限，建立可执行且可验证的可信主线或独立可信验收入口。
-- [ ] 证明未经信任的 PR 内容不能控制特权准备或伪造可信验收证据。保留固定二进制摘要、最小权限、namespace 隔离、合成数据与负向回归。
-- [ ] 同步 ADR 0004、威胁模型和验收附录；记录最终普通代码审查、真实 CI 与 10 项协议验收。
+- [x] 所有者明确决定只保留唯一长期 main；临时 PR 分支在验收合并后清理，不删除未合并工作。
+- [x] 2026-12-06 核验 main `8ccc73aa750819b1928e60fd43a05b44ccffbddd` 为唯一分支、开放 PR 为零，[主线 CI 47651893210](https://github.com/bruceblink/personal-agent-platform/actions/runs/47651893210) 四作业成功。
+- [x] 不要求 GitHub 分支保护、Rulesets、订阅升级或独立可信验收入口；保留普通代码审查、必要 CI、实际授权、隔离、固定二进制摘要及回收验收。
 
-2026-12-06 [main 68bf2a4](https://github.com/bruceblink/personal-agent-platform/commit/68bf2a44b16fc79c83112010238455af9ba72c94) 分支 API 返回 protected=false，rulesets 查询返回 403（私有仓库功能限制）。现有 main-only 特权 probe 是触发约束，并非对不可信 PR 的强制隔离证明。原 P1 未关闭。无法建立可信条件时保留阻断，不公开仓库、不改变账户订阅、不削弱隔离、不跳过协议验收。设置变更需要另行明确授权。Phase 0-G 关闭前不启动新的 Phase 1 功能；已合并成果与历史证据保留。
+依据 [所有者治理决策记录](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7458726074) 关闭原仓库治理要求，而非声称原 P1 的所有技术风险已经修复。main-only 特权触发只是触发约束，不能证明任意不可信 PR 已被强制隔离；依赖获授权可信维护者、审查及证据核验，实际未经授权来源或特权路径/证据问题仍必须处理。不改变仓库设置。原治理与历史验收证据保留在 ADR 0004、威胁模型与 Phase 0 验收记录。
 
 ## 3. Phase 1 — Agent Runtime MVP
 
@@ -61,11 +61,11 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S1 — SQLite 初始化与打开合同
 
-状态：待实施；前置 Phase 0-G。
+状态：实现候选；Phase 0-G 治理前置条件按新政策关闭。S1 退出以最终 PR 普通审查、三平台实际 CI/专项回归及主线证据为准，不预先登记验收通过。
 
 - [ ] 修复 [PR #7 普通审查 P1](https://github.com/bruceblink/personal-agent-platform/pull/7#discussion_r4795245192)：open_persisted 以 sql_error 已丢弃的错误文本识别新库。改用结构化 schema 与元数据判定。
 - [ ] 明确初始化、已有库可写打开、只读打开。核验版本、持久 limits、完整性及单一打开/事务边界；已有库缺表、损坏、未知 schema 或配置不匹配须失败，不静默重建。
-- [ ] 验收新库、非默认 limits 重开、损坏/缺表、未知 schema、并发、失败恢复、只读无持久副作用（含 journal/WAL/SHM）。保留现有 migration 1、历史数据、队列和 Outbox。
+- [ ] 验收新库、非默认 limits 重开、损坏/缺表、未知 schema、并发、失败恢复、只读无持久副作用（含 journal/WAL/SHM）。保留现有 migration 1、历史数据、队列和 Outbox。严格只读入口仅接受由可信 host 提供的稳定独立回滚模式快照，拒绝直接打开 WAL/带辅助文件的源库；不得以 immutable/nolock 绕过锁。详见 [S1 合同与验收](PHASE-1-S1-OPENING-ACCEPTANCE.md)。
 
 #### Phase 1-S2 — CLI 合同与完整回归
 
@@ -214,7 +214,7 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
-唯一当前切片：Phase 0-G。其余按第 3.2 节及 Phase 2–7 顺序等待。计划修订前的 2026-12-06 基线为 main 68bf2a44b16fc79c83112010238455af9ba72c94，PR #2–#12 已合并、无开放 PR、仅 main；[CI 47629727108](https://github.com/bruceblink/personal-agent-platform/actions/runs/47629727108) 四作业成功，不计作本次修订提交的新测试。
+唯一当前切片：Phase 1-S1；其余按第 3.2 节及 Phase 2–7 顺序等待。v0.5 主线基线为 2026-12-06 main 8ccc73aa750819b1928e60fd43a05b44ccffbddd，[CI 47651893210](https://github.com/bruceblink/personal-agent-platform/actions/runs/47651893210) 四作业成功。历史结果不计作 S1 新测试。
 
 - DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
 - AGENTS.md：执行规则及当前门禁摘要。
