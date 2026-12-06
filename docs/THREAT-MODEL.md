@@ -68,6 +68,8 @@
 
 此触发限制用于控制正常工作流的执行范围。它不阻止能够修改 workflow 或其他构建代码的贡献者改变运行命令。GitHub 托管 Linux runner 本身提供免密码 sudo；`contents: read` 和 `persist-credentials: false` 也不构成操作系统隔离。当前作业不引用业务 secrets，不使用自托管生产 runner。不得改为在高权限事件中检出并执行未经审查的 PR 代码。
 
+2026-12-06：main 分支元数据 protected=false，rulesets 查询 403。main-only 条件不是强制可信主线或不可信 PR 隔离证明；工作流及特权准备可能受不可信变更影响，验收证据来源需核验。Phase 0-G 尚未关闭；由获授权主体建立可信主线或独立可信验收入口，验证不可信 PR 不能控制特权准备或伪造可信证据。参见 [开发计划](DEVELOPMENT_PLAN.md)。不擅自公开仓库、改变订阅或削弱隔离。
+
 后续如需运行不可信贡献者代码，必须另外设计可信启动器和独立执行环境，并验证宿主文件、网络、凭据及资源边界。不得把当前协议 fixture 的隔离结论推广到整个 CI。GitHub 行为依据官方的 [托管 runner 管理权限](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#administrative-privileges) 与 [受损 runner 风险说明](https://docs.github.com/en/actions/concepts/security/compromised-runners)。
 
 ## 5. 后续真实能力的启用门槛
