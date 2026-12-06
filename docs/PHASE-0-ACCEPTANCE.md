@@ -2,6 +2,8 @@
 
 日期：2026-12-03（Asia/Hong_Kong）。
 
+> 当前状态提示（2026-12-06）：以下正文保留当日历史技术验收及命名结论。完整 Phase 0 的可信主线治理门禁尚未关闭；见文末增量记录及 [现行开发计划](DEVELOPMENT_PLAN.md)。
+
 **结论：Phase 0 开发与验收全部完成。项目所有者于 2026-12-03 确认正式沿用 Personal Agent Platform（PAP），原清单中的命名待决项关闭。** 技术验收不包含商标清查、生产可用性或后续阶段功能。
 
 本次从已合并 [PR #3](https://github.com/bruceblink/personal-agent-platform/pull/3) 的 main `7ed345d71389632a7d798943c0446c1ab8b27eb7` 继续。变更集中在 [PR #4](https://github.com/bruceblink/personal-agent-platform/pull/4)。旧开发工作区保留；验证使用独立源码副本，开始前保留检查点 v11。
@@ -105,3 +107,8 @@ cargo test --workspace --locked --offline
 
 工程交付可作为 Phase 1 设计与实现的基线。正式命名已获所有者确认；商标清查仍未完成。
 
+## 6. 2026-12-06 增量记录：治理门禁尚未关闭
+
+历史测试与命名记录不变。主线 [68bf2a4](https://github.com/bruceblink/personal-agent-platform/commit/68bf2a44b16fc79c83112010238455af9ba72c94) 的 [CI 47629727108](https://github.com/bruceblink/personal-agent-platform/actions/runs/47629727108) 四作业成功。现有 main-only 特权启动是触发约束；main 分支 API protected=false，rulesets API 403，不能证明可信主线或任意不可信 PR 的隔离。原 [P1](https://github.com/bruceblink/personal-agent-platform/pull/4#discussion_r4776884164) 治理前提未关闭。未观察到实际攻击或泄漏，本次文档修订未独立复跑测试或更改设置。
+
+Phase 0-G 以 [开发计划](DEVELOPMENT_PLAN.md)、[ADR 0004](adr/0004-isolated-codex-protocol-acceptance.md) 和 [威胁模型](THREAT-MODEL.md) 为准。实际信任边界、普通审查和可信协议验收具备证据后才关闭；取消独立 Security Review 常规步骤不撤销缺陷及验收要求。
