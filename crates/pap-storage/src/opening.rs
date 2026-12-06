@@ -58,14 +58,9 @@ impl SqliteStore {
     }
 }
 
-fn open_mutable(
-    path: &Path,
-    mode: OpenMode,
-    expected: Option<StoreLimits>,
-) -> Result<SqliteStore> {
+fn open_mutable(path: &Path, mode: OpenMode, expected: Option<StoreLimits>) -> Result<SqliteStore> {
     let expected = expected.map(StoreLimits::validate).transpose()?;
-    if path.as_os_str().is_empty()
-        || (mode == OpenMode::Existing && path == Path::new(":memory:"))
+    if path.as_os_str().is_empty() || (mode == OpenMode::Existing && path == Path::new(":memory:"))
     {
         return Err(StoreError::InvalidInput);
     }
@@ -166,7 +161,9 @@ fn configure(connection: &Connection) -> Result<()> {
         .pragma_query_value(None, "foreign_keys", |r| r.get(0))
         .map_err(sql_error)?;
     if foreign_keys != 1 {
-        return Err(StoreError::Storage("SQLite foreign keys unavailable".into()));
+        return Err(StoreError::Storage(
+            "SQLite foreign keys unavailable".into(),
+        ));
     }
     Ok(())
 }
@@ -191,7 +188,8 @@ fn schema_objects(connection: &Connection) -> Result<Vec<SchemaObject>> {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
         })
         .map_err(sql_error)?;
-    rows.collect::<rusqlite::Result<Vec<_>>>().map_err(sql_error)
+    rows.collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(sql_error)
 }
 
 fn validate_existing(
