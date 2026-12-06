@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-2026-12-06：Phase 0 历史技术验收及正式命名已完成，可信主线治理门禁 Phase 0-G 尚未关闭。Phase 1 首个持久化切片通过历史本地与三平台 CI 验收，现有 CLI 和 Workspace 迁移已合并，完整 Phase 1 尚未验收。当前可以持久提交、领取、执行、查询和取消合成任务，并在中断后核验恢复。当前唯一切片及后续严格顺序以 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md) 为准。
+2026-12-06：Phase 0 历史技术验收及正式命名已完成；所有者决定只保留唯一长期 main，Phase 0-G 仓库治理要求按新政策关闭，不证明任意不可信 PR 的强制隔离。Phase 1 已合并持久合成运行时、CLI 与 Workspace 迁移，完整 MVP 尚未验收；当前 S1 SQLite 打开合同的实现与验收见 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md) 和 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。
 
 - Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
 - Workspace 按 `apps/`（可执行应用）与 `crates/`（可复用库）组织。`apps/cli` 的 `pap-cli` 包提供既有 `pap-storage` 命令；库仍为 `pap-domain`（实体、历史重放、证据与进程内授权）、`pap-runtime`（合成执行与持久存储接口）和 `pap-storage`（SQLite、队列、预算预留、事件与事务 Outbox）。
@@ -56,6 +56,7 @@ cargo run -p pap-cli --bin pap-storage --locked --offline -- events /path/to/sta
 - [开发代理工作约束](AGENTS.md)
 - [Phase 0 验收与证据](docs/PHASE-0-ACCEPTANCE.md)
 - [Phase 1 持久化切片验收](docs/PHASE-1-PERSISTENCE-ACCEPTANCE.md)
+- [Phase 1-S1 SQLite 初始化与打开合同](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)
 - [持久 Runtime 决策 ADR 0005](docs/adr/0005-durable-mock-runtime.md)
 - [领域与授权合同](docs/DOMAIN-CONTRACTS.md)
 - [威胁模型](docs/THREAT-MODEL.md)
@@ -78,7 +79,7 @@ cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo test --workspace --locked --offline
 ```
 
-首次检查前需要获取锁定依赖；获取后可执行离线检查。CI 覆盖 Linux、macOS 和 Windows。现行特权 Codex 协议作业限制为 main push/dispatch；PR 检查脚本语法，协议 skipped 不计为通过。该触发约束不证明可信主线，Phase 0-G 仍需完成治理及负向验收。
+首次检查前需要获取锁定依赖；获取后可执行离线检查。CI 覆盖 Linux、macOS 和 Windows。现行特权 Codex 协议作业限制为 main push/dispatch；PR 检查脚本语法，协议 skipped 不计为通过。该触发约束不证明任意不可信 PR 的隔离；当前采用获授权可信维护者流程，不以分支保护为前置条件，实际隔离与证据核验要求保留。
 
 ## 合成恢复示例
 
