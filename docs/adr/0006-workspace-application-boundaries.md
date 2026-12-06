@@ -34,3 +34,13 @@ PAP 原有 pap-domain、pap-runtime、pap-storage 三个 Rust crate；唯一可�
 ## 回滚
 
 通过反向提交恢复原 CLI 路径、Workspace 成员、锁文件和对应文档；保留历史验收证据。因为未改变 Schema 或数据格式，不需要数据库回滚。已建立的外部 Cargo 调用按兼容性说明同步调整。
+
+## 2026-12-06 分支历史整合
+
+项目所有者要求仅保留 main。采用保留父提交的历史整合，而不是再次引入已经取代的代码或旧版文档。
+
+- 历史归档 [archive/pr-5-before-name-confirmation-20261203](https://github.com/bruceblink/personal-agent-platform/tree/974e0d7dfcc01b63ab70d2de21af2b1680a61554) 与 [PR #5 最终候选](https://github.com/bruceblink/personal-agent-platform/tree/7c4c3c565e76c3268ad261d4b055057f79943be4) 的非目录 Git 树仅有九份文档差异。差异属于正式命名确认、Phase 0 CI 记录补充及相关交接说明；源代码、构建配置与原始验收证据相同。采用已合并的最新文档，保留归档父提交，不重复合并旧内容。
+- 备选 [refactor/companyos-aligned-layout](https://github.com/bruceblink/personal-agent-platform/tree/11c41d99eda6adc5889c5b0f103d0af4d193ef51) 在 PR #11 之前创建了 apps/pap-control-plane，仅实现 events、ack、get，并另建同编号 ADR 0006。已合并的 [PR #11](https://github.com/bruceblink/personal-agent-platform/pull/11) 在 apps/cli 保留原有五项命令及二进制兼容性，且通过三平台 CI。备选方案已被取代；保留历史，不引入第二套 CLI、重复 ADR 或另一套 Workspace 配置。
+- 整合提交以当前 main 为第一父提交，另外两个分支的原始 head 为父提交。除本段决策记录外，文件树与整合前 main 完全一致。PR 必须以保留提交历史的 merge commit 方式合并；不得 squash 或 rebase 丢弃归档父提交。合并后核对原始分支 head 均为 main 的祖先、最终树与审查候选一致，再删除对应远程分支。未完成这些检查不得宣称已清理。
+
+本次仅做仓库历史和分支治理，不改变 GPL-3.0-only、私有仓库、现有测试及运行时合同，不宣告已关闭任何既有功能或安全缺陷。
