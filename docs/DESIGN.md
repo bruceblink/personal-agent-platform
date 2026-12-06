@@ -404,13 +404,13 @@ Personal、Development、Office、Sandbox 独立约束身份、数据、文件�
 | Manager | Axum、Tokio |
 | Worker RPC | Tonic/gRPC、rustls、mTLS |
 | 对外 API | REST、SSE，断线后快照或游标恢复 |
-| 数据库 | SQLite、SQLx；PostgreSQL 后续评估 |
+| 数据库 | 当前 SQLite / rusqlite 0.43.0（bundled）；SQLx 与 PostgreSQL 为未来按需求评估候选 |
 | 数据与配置 | Serde、TOML |
 | 工具接口 | 内部 Capability 契约 + MCP |
 | 可观测性 | tracing、OpenTelemetry |
 | 系统/GUI | windows-rs、objc2、Playwright/agent-browser 候选 |
 
-不预设具体依赖版本、MSRV 或跨平台兼容性；实现时核对正式版本、Cargo.lock 和实测。
+当前 Rust 1.100.1、rusqlite 0.43.0 bundled 及 Cargo.lock 以 [ADR 0005](adr/0005-durable-mock-runtime.md) 为准。未来组件不预设版本、MSRV 或跨平台兼容性，按实测决定。异步 Manager 必须隔离同步 SQLite I/O，不默认更换驱动。
 
 ### 11.1 仓库组织与应用边界
 
@@ -478,4 +478,4 @@ SuperBot 与岛仔声明 MIT，但代码复用仍需逐文件核对许可证、v
 
 尚未验证：依赖与 Harness 兼容性、上游代码复用成本、进程隔离强度、跨平台 Worker、真实 GUI 权限、性能、企业授权、商店审核及市场需求。本文不是安全认证或可用性承诺。
 
-实施顺序、首个功能切片及阶段验收见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。
+实施顺序、当前阻断及阶段验收统一见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。Phase 0 历史技术验收不等于治理门禁关闭；保留现有 Phase 1 成果，按计划依次完善存储、CLI、Gateway、Harness、Manager/SSE、调度与 MVP。本文件不另建实施队列。
