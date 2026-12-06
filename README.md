@@ -9,7 +9,7 @@
 2026-12-03：Phase 0 开发与验收全部完成；Phase 1 首个持久化切片已通过本地与三平台 CI 验收。项目所有者于 2026-12-03 确认正式沿用 Personal Agent Platform（PAP）。当前可以持久提交、领取、执行、查询和取消合成任务，并在中断后核验恢复。
 
 - Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
-- 当前 workspace 包含 `pap-domain`（实体、历史重放、证据与进程内授权）、`pap-runtime`（合成执行与持久存储接口）和 `pap-storage`（SQLite、队列、预算预留、事件与事务 Outbox）。
+- Workspace 按 `apps/`（可执行应用）与 `crates/`（可复用库）组织。`apps/cli` 的 `pap-cli` 包提供既有 `pap-storage` 命令；库仍为 `pap-domain`（实体、历史重放、证据与进程内授权）、`pap-runtime`（合成执行与持久存储接口）和 `pap-storage`（SQLite、队列、预算预留、事件与事务 Outbox）。
 - Mock 通过相对逻辑时间模拟完成、超时和取消；不依赖线程休眠，不代表真实执行或进程取消。
 - Rust 固定为 `1.100.1`；rusqlite 固定为 `0.43.0`，使用 bundled SQLite。当前本地 Linux 通过 65 项单元测试、21 项集成测试和 2 项编译约束文档测试。三平台 CI 的实际提交与结果见阶段验收记录。
 - 排队任务重启后可以恢复。已领取但缺失结果的任务，由可信 host 在停止旧执行器后显式恢复为 `OutcomeUnknown`，保留 Agent、并发与成本占用，直到明确核验结果和资源回收。不会自动重放未知执行。
@@ -19,6 +19,35 @@
 - 独立于 Ramag Platform、Diskloom 和 ForgeLab。
 - 项目许可证：GNU General Public License v3.0 only（`GPL-3.0-only`）。
 - 正式项目名称已确认；商标清查、商业化及分发策略待确定。
+
+## 仓库结构
+
+```text
+personal-agent-platform/
+├── apps/
+│   └── cli/              # pap-cli 包；pap-storage 可执行文件
+├── crates/
+│   ├── pap-domain/
+│   ├── pap-runtime/
+│   └── pap-storage/
+├── docs/                 # 设计、计划、ADR 与验收证据
+├── scripts/
+├── .github/
+├── Cargo.toml
+└── Cargo.lock
+```
+
+组织方式参考 [Kortix CompanyOS](https://github.com/kortix-ai/CompanyOS/tree/a0b75dd4ce01835d6b4865aea078ae5e266dd6d9)；不引入其实现或技术栈。Manager、Worker、Desktop、跨应用测试和部署设施按实际阶段增加，不预建空模块。详见 [ADR 0006](docs/adr/0006-workspace-application-boundaries.md)。
+
+## CLI
+
+已初始化的合成数据库可通过新包入口使用原有命令：
+
+```text
+cargo run -p pap-cli --bin pap-storage --locked --offline -- events /path/to/state.sqlite3
+```
+
+可执行文件名 `pap-storage` 及 events、ack、get、cancel、submit 参数合同保持不变。原 `cargo run -p pap-storage --bin pap-storage` 改为上述包入口；库的 recovery 示例命令不变。当前 CLI 仅用于可信本地 host 的合成数据；打开新数据库、完整参数预检及文件级只读边界仍待专项修复。禁止将迁移回归视为权限或完整功能验收。
 
 ## 文档
 

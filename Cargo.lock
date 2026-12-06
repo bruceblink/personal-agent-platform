@@ -48,6 +48,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pap-cli"
+version = "0.1.0"
+dependencies = [
+ "pap-domain",
+ "pap-runtime",
+ "pap-storage",
+]
+
+[[package]]
 name = "pap-domain"
 version = "0.1.0"
 
