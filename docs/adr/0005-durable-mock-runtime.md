@@ -124,3 +124,7 @@ Outbox 与生命周期事件同事务写入。`pending_outbox` 返回有界待�
 - [权威数据恢复与验证](../../crates/pap-storage/src/data.rs)、[持久 Runtime 集成测试](../../crates/pap-storage/tests/durable.rs)。
 - [领域恢复](../../crates/pap-domain/src/model.rs)、[生命周期重放](../../crates/pap-domain/src/lifecycle.rs)、[领域与授权合同](../DOMAIN-CONTRACTS.md)。
 - [SQLite 事务](https://sqlite.org/lang_transaction.html)、[SQLite synchronous](https://sqlite.org/pragma.html#pragma_synchronous)、[rusqlite 0.43.0](https://docs.rs/rusqlite/0.43.0/rusqlite/)。
+
+## 2026-12-06 Phase 1-S1：明确数据库打开合同
+
+保留 migration 1、固定 rusqlite 0.43.0、同步事务与已有数据。开启该固定依赖的 serialize feature，以安全的 deserialize_read_exact 实现有字节预算的只读内存快照（不引入 PAP unsafe 代码）。详细 API、信任前提、并发及失败语义见 [Phase 1-S1 合同及验收](../PHASE-1-S1-OPENING-ACCEPTANCE.md)。保留原 ADR 正文对应的历史实现与证据，不把候选实现视作已经通过验收。
