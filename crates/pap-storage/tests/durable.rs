@@ -824,3 +824,244 @@ fn crash_child_commits_claim_and_exits() {
     assert!(store.claim_next(&auth, 0).unwrap().is_some());
     std::process::exit(71);
 }
+
+// Opening regression vectors use only private temporary directories. The
+// read-only snapshot fixture is an explicit, completed SQLite VACUUM INTO
+// image, not a raw copy of an active WAL database.
+fn files_in(db: &TestDb) -> std::collections::BTreeMap<std::ffi::OsString, Vec<u8>> {
+    std::fs::read_dir(&db.0)
+        .unwrap()
+        .map(|entry| {
+            let entry = entry.unwrap();
+            (entry.file_name(), std::fs::read(entry.path()).unwrap())
+        })
+        .collect()
+}
+
+#[test]
+fn explicit_open_modes_and_legacy_defaults_preserve_limits() {
+    let db = TestDb::new();
+    let path = db.path();
+    assert!(SqliteStore::open_existing(&path).is_err());
+    assert!(files_in(&db).is_empty());
+    drop(rusqlite::Connection::open(&path).unwrap());
+    let blank = files_in(&db);
+    assert!(matches!(
+        SqliteStore::open_existing(&path),
+        Err(StoreError::UnsupportedSchema)
+    ));
+    assert_eq!(files_in(&db), blank);
+    let store = SqliteStore::initialize(&path, limits()).unwrap();
+    assert_eq!(store.limits(), limits());
+    drop(store);
+    assert!(matches!(
+        SqliteStore::initialize(&path, limits()),
+        Err(StoreError::Conflict)
+    ));
+    assert_eq!(SqliteStore::open_existing(&path).unwrap().limits(), limits());
+    assert_eq!(SqliteStore::open_persisted(&path).unwrap().limits(), limits());
+
+    let new_db = TestDb::new();
+    let store = SqliteStore::open_persisted(new_db.path()).unwrap();
+    assert_eq!(store.limits(), StoreLimits::default());
+    drop(store);
+    assert_eq!(
+        SqliteStore::open_existing(new_db.path()).unwrap().limits(),
+        StoreLimits::default()
+    );
+}
+
+#[test]
+fn rejected_unversioned_foreign_database_preserves_bytes_and_journal() {
+    let db = TestDb::new();
+    let raw = rusqlite::Connection::open(db.path()).unwrap();
+    raw.execute_batch("CREATE TABLE foreign_data(value TEXT); INSERT INTO foreign_data VALUES('preserve');")
+        .unwrap();
+    assert_eq!(
+        raw.pragma_query_value(None, "journal_mode", |r| r.get::<_, String>(0))
+            .unwrap(),
+        "delete"
+    );
+    drop(raw);
+    let before = files_in(&db);
+    assert!(matches!(
+        SqliteStore::open_persisted(db.path()),
+        Err(StoreError::UnsupportedSchema)
+    ));
+    assert_eq!(files_in(&db), before);
+    assert!(matches!(
+        SqliteStore::open(db.path(), limits()),
+        Err(StoreError::UnsupportedSchema)
+    ));
+    assert_eq!(files_in(&db), before);
+}
+
+#[test]
+fn version_one_with_only_limits_is_not_a_valid_store() {
+    let db = TestDb::new();
+    let raw = rusqlite::Connection::open(db.path()).unwrap();
+    raw.execute_batch(
+        "CREATE TABLE store_limits (
+            singleton INTEGER PRIMARY KEY, max_agents INTEGER, max_tasks INTEGER,
+            max_queued INTEGER, max_active INTEGER, max_reserved_cost INTEGER
+        );
+        INSERT INTO store_limits VALUES(1,4,32,8,2,100);
+        PRAGMA user_version=1;",
+    )
+    .unwrap();
+    drop(raw);
+    let before = files_in(&db);
+    assert!(matches!(
+        SqliteStore::open_existing(db.path()),
+        Err(StoreError::UnsupportedSchema)
+    ));
+    assert_eq!(files_in(&db), before);
+}
+
+#[test]
+fn missing_limits_row_and_extra_schema_objects_are_rejected() {
+    let db = TestDb::new();
+    drop(db.open());
+    let raw = rusqlite::Connection::open(db.path()).unwrap();
+    raw.query_row("PRAGMA journal_mode=DELETE", [], |r| r.get::<_, String>(0))
+        .unwrap();
+    raw.execute("DELETE FROM store_limits", []).unwrap();
+    drop(raw);
+    let before = files_in(&db);
+    assert!(matches!(
+        SqliteStore::open_persisted(db.path()),
+        Err(StoreError::CorruptData)
+    ));
+    assert_eq!(files_in(&db), before);
+
+    let db = TestDb::new();
+    drop(db.open());
+    let raw = rusqlite::Connection::open(db.path()).unwrap();
+    raw.query_row("PRAGMA journal_mode=DELETE", [], |r| r.get::<_, String>(0))
+        .unwrap();
+    raw.execute("CREATE TABLE unexpected_table(id INTEGER)", [])
+        .unwrap();
+    drop(raw);
+    let before = files_in(&db);
+    assert!(matches!(
+        SqliteStore::open_existing(db.path()),
+        Err(StoreError::UnsupportedSchema)
+    ));
+    assert_eq!(files_in(&db), before);
+}
+
+#[test]
+fn concurrent_explicit_initialization_leaves_one_consistent_schema() {
+    let db = TestDb::new();
+    let gate = Arc::new(Barrier::new(2));
+    let mut threads = Vec::new();
+    for _ in 0..2 {
+        let path = db.path();
+        let gate = Arc::clone(&gate);
+        threads.push(std::thread::spawn(move || {
+            gate.wait();
+            SqliteStore::initialize(path, limits()).map(|store| store.limits())
+        }));
+    }
+    let mut successes = 0;
+    for thread in threads {
+        match thread.join().unwrap() {
+            Ok(actual) => {
+                assert_eq!(actual, limits());
+                successes += 1;
+            }
+            Err(StoreError::Busy | StoreError::Conflict) => {}
+            Err(error) => panic!("unexpected initialization error: {error:?}"),
+        }
+    }
+    // WAL transition can contend after the schema transaction commits. Even
+    // if a caller must retry, the single committed schema is authoritative.
+    assert!(successes <= 1);
+    let store = SqliteStore::open_existing(db.path()).unwrap();
+    assert_eq!(store.limits(), limits());
+    drop(store);
+    let raw = rusqlite::Connection::open(db.path()).unwrap();
+    assert_eq!(
+        raw.query_row("SELECT COUNT(*) FROM store_limits", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+}
+
+#[test]
+fn bounded_read_only_snapshot_preserves_source_and_replays_records() {
+    let db = TestDb::new();
+    let mut store = db.open();
+    let owner = agent("snapshot-agent");
+    store.register_agent(&owner).unwrap();
+    let input = submission(&owner, "snapshot-task");
+    store.submit(input.clone()).unwrap();
+    let events = store.events_after(0, 200).unwrap();
+    let pending = store.pending_outbox(200).unwrap();
+    drop(store);
+    let snapshot = db.0.join("snapshot.sqlite3");
+    let raw = rusqlite::Connection::open(db.path()).unwrap();
+    raw.execute("VACUUM INTO ?1", [snapshot.to_str().unwrap()])
+        .unwrap();
+    drop(raw);
+
+    let before = files_in(&db);
+    let mut reader = SqliteStore::open_read_only(&snapshot, 1024 * 1024).unwrap();
+    assert_eq!(reader.limits(), limits());
+    assert_eq!(
+        reader.get(&input.task_id).unwrap().task.state(),
+        TaskState::Queued
+    );
+    assert_eq!(reader.events_after(0, 200).unwrap(), events);
+    assert_eq!(reader.pending_outbox(200).unwrap(), pending);
+    drop(reader);
+    assert_eq!(files_in(&db), before);
+    assert!(matches!(
+        SqliteStore::open_read_only(&snapshot, 100),
+        Err(StoreError::Capacity)
+    ));
+    assert!(matches!(
+        SqliteStore::open_read_only(db.0.join("missing.sqlite3"), 1024 * 1024),
+        Err(StoreError::NotFound)
+    ));
+    assert_eq!(files_in(&db), before);
+}
+
+#[test]
+fn strict_read_only_rejects_live_wal_and_snapshot_sidecars_without_writes() {
+    let db = TestDb::new();
+    let mut store = db.open();
+    store.register_agent(&agent("wal-agent")).unwrap();
+    let before = files_in(&db);
+    assert!(matches!(
+        SqliteStore::open_read_only(db.path(), 1024 * 1024),
+        Err(StoreError::UnsupportedSchema)
+    ));
+    assert_eq!(files_in(&db), before);
+    drop(store);
+
+    // A cleanly closed WAL-format file is still not a standalone rollback
+    // snapshot. Reject it even when SQLite has removed its WAL/SHM files.
+    let before = files_in(&db);
+    assert!(matches!(
+        SqliteStore::open_read_only(db.path(), 1024 * 1024),
+        Err(StoreError::UnsupportedSchema)
+    ));
+    assert_eq!(files_in(&db), before);
+    let snapshot = db.0.join("snapshot.sqlite3");
+    let raw = rusqlite::Connection::open(db.path()).unwrap();
+    raw.execute("VACUUM INTO ?1", [snapshot.to_str().unwrap()])
+        .unwrap();
+    drop(raw);
+    for suffix in ["-journal", "-wal", "-shm"] {
+        let sidecar = db.0.join(format!("snapshot.sqlite3{suffix}"));
+        std::fs::write(&sidecar, b"synthetic sidecar").unwrap();
+        let before = files_in(&db);
+        assert!(matches!(
+            SqliteStore::open_read_only(&snapshot, 1024 * 1024),
+            Err(StoreError::UnsupportedSchema)
+        ));
+        assert_eq!(files_in(&db), before);
+        std::fs::remove_file(sidecar).unwrap();
+    }
+}
