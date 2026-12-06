@@ -115,3 +115,9 @@ CI 的特权协议启动器现在只在 main 的 push 或 main 的手动运行�
 在本切片交付期间，主线于 2026-12-03 08:00:55（Asia/Hong_Kong）并行提交了 [8e40742e99c542c00063c9f36b796338c95d2479](https://github.com/bruceblink/personal-agent-platform/commit/8e40742e99c542c00063c9f36b796338c95d2479)，记录所有者确认正式名称，并关闭 Phase 0 命名项。本切片整合并完整保留该提交在八份文档中的名称、商标边界和 Phase 0 最终 CI 补充，同时保留 Phase 1 实现与验收记录。本文开头的原始开发基线、上述测试提交、源码树和 CI 运行仍是各自时点的真实记录，不替换成并行主线提交，也不把已有测试直接记为整合后提交的新测试结果。
 
 项目正式名称为 Personal Agent Platform（PAP），已由项目所有者于 2026-12-03 确认。商标清查和注册尚未完成；许可证保持 GPL-3.0-only。
+
+## 8. 2026-12-06 增量记录：CLI 与 Workspace
+
+PR #6–#10 合并 events、ack、get、cancel、submit 及相关修订，PR #11 完成 apps/cli 迁移与两项进程级回归，PR #12 整合历史。基线 [68bf2a4](https://github.com/bruceblink/personal-agent-platform/commit/68bf2a44b16fc79c83112010238455af9ba72c94) 的 [CI 47629727108](https://github.com/bruceblink/personal-agent-platform/actions/runs/47629727108) 四作业成功。本次只核对工作流与作业结论，未独立复跑；原 88 项测试记录保留。
+
+已合并不等于全面 CLI 验收。PR #7 P1 SQLite 初始化仍依赖丢失的错误文本；CLI 先打开可写可创建连接再校验参数；文件级只读及专项回归未关闭。查询任务状态不等于数据库文件无副作用。真实 Adapter、Capability Gateway/Tasks/System、REST/SSE、调度及完整 MVP 待验收。按 [开发计划](DEVELOPMENT_PLAN.md) 先关闭 Phase 0-G，再推进 Phase 1-S1/S2 及余下切片。不重复目录重构或历史整合。
