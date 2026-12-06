@@ -117,3 +117,17 @@ fn migrated_binary_preserves_synthetic_task_and_event_commands() {
     let mut store = SqliteStore::open(&path, limits).unwrap();
     assert_eq!(store.get(&task).unwrap().task.state(), TaskState::Cancelled);
 }
+
+#[test]
+fn command_does_not_implicitly_initialize_a_missing_store() {
+    let db = TestDb::new();
+    let path = db.path();
+    let output = Command::new(env!("CARGO_BIN_EXE_pap-storage"))
+        .arg("events")
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(!path.exists());
+    assert_eq!(fs::read_dir(&db.0).unwrap().count(), 0);
+}

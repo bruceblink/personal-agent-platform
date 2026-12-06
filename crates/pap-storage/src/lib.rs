@@ -8,7 +8,9 @@
 
 mod codec;
 mod data;
+mod opening;
 
+pub use opening::ReadOnlySqliteStore;
 pub use pap_runtime::durable::{StoreError, StoreLimits};
 
 use codec::*;
@@ -25,7 +27,7 @@ use pap_runtime::{
     MockExecution, RunOutcome,
 };
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
-use std::{collections::BTreeMap, path::Path, time::Duration};
+use std::collections::BTreeMap;
 
 pub type Result<T> = std::result::Result<T, StoreError>;
 
@@ -37,126 +39,6 @@ pub struct SqliteStore {
 }
 
 impl SqliteStore {
-    /// Opens or migrates a store, without changing execution outcomes.
-    /// The caller must stop the previous executor before `recover_interrupted`.
-    pub fn open(path: impl AsRef<Path>, limits: StoreLimits) -> Result<Self> {
-        let limits = limits.validate()?;
-        let path = path.as_ref();
-        let mut connection = Connection::open(path).map_err(sql_error)?;
-        connection
-            .busy_timeout(Duration::from_millis(250))
-            .map_err(sql_error)?;
-        let initial_version: i64 = connection
-            .pragma_query_value(None, "user_version", |r| r.get(0))
-            .map_err(sql_error)?;
-        if !matches!(initial_version, 0 | 1) {
-            return Err(StoreError::UnsupportedSchema);
-        }
-        connection
-            .pragma_update(None, "foreign_keys", true)
-            .map_err(sql_error)?;
-        let journal: String = connection
-            .query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))
-            .map_err(sql_error)?;
-        if journal != "wal" && !(path == Path::new(":memory:") && journal == "memory") {
-            return Err(StoreError::Storage("SQLite WAL mode unavailable".into()));
-        }
-        connection
-            .pragma_update(None, "synchronous", "FULL")
-            .map_err(sql_error)?;
-        connection
-            .pragma_update(None, "trusted_schema", false)
-            .map_err(sql_error)?;
-        let foreign_keys: i64 = connection
-            .pragma_query_value(None, "foreign_keys", |r| r.get(0))
-            .map_err(sql_error)?;
-        let synchronous: i64 = connection
-            .pragma_query_value(None, "synchronous", |r| r.get(0))
-            .map_err(sql_error)?;
-        if foreign_keys != 1 || synchronous != 2 {
-            return Err(StoreError::Storage(
-                "SQLite durability configuration unavailable".into(),
-            ));
-        }
-        {
-            let transaction = connection
-                .transaction_with_behavior(TransactionBehavior::Immediate)
-                .map_err(sql_error)?;
-            let version: i64 = transaction
-                .pragma_query_value(None, "user_version", |r| r.get(0))
-                .map_err(sql_error)?;
-            match version {
-                0 => {
-                    let tables: i64 = transaction
-                        .query_row(
-                            "SELECT COUNT(*) FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'",
-                            [],
-                            |r| r.get(0),
-                        )
-                        .map_err(sql_error)?;
-                    if tables != 0 {
-                        return Err(StoreError::UnsupportedSchema);
-                    }
-                    transaction
-                        .execute_batch(include_str!("schema.sql"))
-                        .map_err(sql_error)?;
-                    transaction
-                        .execute(
-                            "INSERT INTO store_limits VALUES(1,?1,?2,?3,?4,?5)",
-                            params![
-                                i64::from(limits.max_agents),
-                                i64::from(limits.max_tasks),
-                                i64::from(limits.max_queued),
-                                i64::from(limits.max_active),
-                                i64_value(limits.max_reserved_cost_microunits)?
-                            ],
-                        )
-                        .map_err(sql_error)?;
-                }
-                1 => {}
-                _ => return Err(StoreError::UnsupportedSchema),
-            }
-            let persisted = read_limits(&transaction)?;
-            if persisted != limits {
-                return Err(StoreError::ConfigurationMismatch);
-            }
-            let mut check = transaction
-                .prepare("PRAGMA foreign_key_check")
-                .map_err(sql_error)?;
-            if check
-                .query([])
-                .map_err(sql_error)?
-                .next()
-                .map_err(sql_error)?
-                .is_some()
-            {
-                return Err(StoreError::CorruptData);
-            }
-            drop(check);
-            transaction.commit().map_err(sql_error)?;
-        }
-        Ok(Self { connection, limits })
-    }
-
-    /// Opens a store using the limits persisted in its own SQLite metadata.
-    ///
-    /// This is intended for recovery and inspection tools. A new database has no
-    /// metadata yet and uses the default limits; an existing database must decode
-    /// and validate its persisted limits before opening the authoritative store.
-    pub fn open_persisted(path: impl AsRef<Path>) -> Result<Self> {
-        let path = path.as_ref();
-        let connection = Connection::open(path).map_err(sql_error)?;
-        let limits = match read_limits(&connection) {
-            Ok(limits) => limits,
-            Err(StoreError::Storage(message)) if message.contains("no such table") => {
-                StoreLimits::default()
-            }
-            Err(error) => return Err(error),
-        };
-        drop(connection);
-        Self::open(path, limits)
-    }
-
     /// Agent identities and configuration are immutable. Re-registration is
     /// idempotent only when the complete Agent matches, and never re-enables it.
     pub fn register_agent(&mut self, agent: &Agent) -> Result<()> {

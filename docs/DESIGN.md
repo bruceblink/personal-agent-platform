@@ -478,4 +478,4 @@ SuperBot 与岛仔声明 MIT，但代码复用仍需逐文件核对许可证、v
 
 尚未验证：依赖与 Harness 兼容性、上游代码复用成本、进程隔离强度、跨平台 Worker、真实 GUI 权限、性能、企业授权、商店审核及市场需求。本文不是安全认证或可用性承诺。
 
-实施顺序、当前阻断及阶段验收统一见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。Phase 0 历史技术验收不等于治理门禁关闭；保留现有 Phase 1 成果，按计划依次完善存储、CLI、Gateway、Harness、Manager/SSE、调度与 MVP。本文件不另建实施队列。
+实施顺序、当前阻断及阶段验收统一见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。Phase 0 历史技术验收保留；Phase 0-G 仓库治理按所有者单一 main 新政策关闭，不等于获得新的不可信代码隔离证据；保留现有 Phase 1 成果，按计划依次完善存储、CLI、Gateway、Harness、Manager/SSE、调度与 MVP。本文件不另建实施队列。
