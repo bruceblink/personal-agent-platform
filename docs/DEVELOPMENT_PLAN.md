@@ -2,7 +2,7 @@
 
 版本：v0.5
 日期：2026-12-06
-状态：Phase 0 历史技术验收与正式命名已完成；Phase 0-G 仓库治理按所有者新决策关闭，保留受授权维护者信任假设与残余风险。Phase 1 已有持久合成执行及 CLI；当前唯一切片 Phase 1-S1，新增实现须经实际验收后才进入 S2。
+状态：Phase 0 历史技术验收与正式命名已完成；Phase 0-G 仓库治理按所有者新决策关闭，保留受授权维护者信任假设与残余风险。Phase 1-S1 已完成并关闭；当前唯一切片为 Phase 1-S2，新增实现须经实际验收后才进入 S3。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -61,7 +61,11 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S1 — SQLite 初始化与打开合同
 
-状态：实现候选；Phase 0-G 治理前置条件按新政策关闭。S1 退出以最终 PR 普通审查、三平台实际 CI/专项回归及主线证据为准，不预先登记验收通过。
+状态：已完成。PR #14（合并提交 `8e85e797`）已合并；PR CI `47661824676` 与合并后 push CI `47670064562` 均成功。证据以 CI 为准；本地 Rust 测试未运行，不计为本地通过。
+
+- [x] 完成显式初始化、existing-only 打开、兼容打开和有界只读快照接口。
+- [x] 完成存储与 CLI 回归，并保留缺表、损坏、未知 schema、WAL/SHM 和只读边界的未验证项记录。
+- [x] 关闭 S1，推进唯一执行队列至 Phase 1-S2。
 
 - [ ] 修复 [PR #7 普通审查 P1](https://github.com/bruceblink/personal-agent-platform/pull/7#discussion_r4795245192)：open_persisted 以 sql_error 已丢弃的错误文本识别新库。改用结构化 schema 与元数据判定。
 - [ ] 明确初始化、已有库可写打开、只读打开。核验版本、持久 limits、完整性及单一打开/事务边界；已有库缺表、损坏、未知 schema 或配置不匹配须失败，不静默重建。
@@ -69,7 +73,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S2 — CLI 合同与完整回归
 
-状态：待实施；前置 Phase 1-S1。
+状态：当前实施；前置 Phase 1-S1 已完成。
 
 - [ ] 所有命令及参数在打开数据库前完成数量、类型、范围预检；补完整 usage 和稳定错误分类。
 - [ ] events/get 对已存在库文件级只读；ack/cancel/submit 显式受控写入，不隐式创建数据库。无法保障数据库和 sidecar 无持久副作用时拒绝读取，不使用不安全 immutable 假设绕过活动库锁。
@@ -214,7 +218,7 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
-唯一当前切片：Phase 1-S1；其余按第 3.2 节及 Phase 2–7 顺序等待。v0.5 主线基线为 2026-12-06 main 8ccc73aa750819b1928e60fd43a05b44ccffbddd，[CI 47651893210](https://github.com/bruceblink/personal-agent-platform/actions/runs/47651893210) 四作业成功。历史结果不计作 S1 新测试。
+唯一当前切片：Phase 1-S2；其余按第 3.2 节及 Phase 2–7 顺序等待。S1 合并基线为 `8e85e797`，[PR CI 47661824676](https://github.com/bruceblink/personal-agent-platform/actions/runs/47661824676) 与[合并后 CI 47670064562](https://github.com/bruceblink/personal-agent-platform/actions/runs/47670064562) 成功。Rust 本地测试未运行；该未验证项不阻塞文档推进，但不计为本地通过。
 
 - DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
 - AGENTS.md：执行规则及当前门禁摘要。
