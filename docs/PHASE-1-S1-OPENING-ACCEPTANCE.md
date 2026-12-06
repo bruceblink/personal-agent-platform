@@ -1,8 +1,8 @@
 # Phase 1-S1 — SQLite 初始化与打开合同及验收
 
-日期：2026-12-06。状态：实现候选，实际工程及普通审查验收以最终 PR 证据为准。
+日期：2026-12-06。状态：已完成并关闭。PR #14 合并提交为 `8e85e797`；适用 CI 已通过，本地 Rust 测试未运行。
 
-基线：main `8ccc73aa750819b1928e60fd43a05b44ccffbddd`。依据 [v0.5](DEVELOPMENT_PLAN.md) 及 [用户治理决定](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7458726074)、[S1 增量问题](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7458759342)。本次由所有者明确要求在当前会话实施这一切片，不建立永久并行功能研发者。
+基线：main `8e85e797`。依据 [v0.5](DEVELOPMENT_PLAN.md) 及 [用户治理决定](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7458726074)、[S1 增量问题](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7458759342)。本次由所有者明确要求在当前会话实施这一切片，不建立永久并行功能研发者。
 
 ## 合同
 
@@ -28,7 +28,15 @@ cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo test --workspace --locked --offline
 ```
 
-本会话本地容器没有 Rust 工具链，联网安装不可用；未独立复跑 Rust 测试。Python SQLite 3.46.1 临时库诊断确认 VACUUM INTO 从 WAL 库产生 header version 1/1 的 rollback-mode 快照；该诊断不代替固定 bundled SQLite 或三平台 Rust 验收。最终普通审查、PR CI、专项测试结果、合并与主线 CI 绑定实际提交记录，未运行不记为通过。
+本会话本地容器没有 Rust 工具链，联网安装不可用；未独立复跑 Rust 测试。Python SQLite 3.46.1 临时库诊断确认 VACUUM INTO 从 WAL 库产生 header version 1/1 的 rollback-mode 快照；该诊断不代替固定 bundled SQLite 或三平台 Rust 验收。最终普通审查、PR CI、专项测试结果、合并与主线 CI 绑定实际提交记录。PR CI `47661824676` 与合并后 push CI `47670064562` 成功；本地 Rust 测试未运行，不记为本地通过。
+
+## S1 关闭记录
+
+- 合并提交：`8e85e797`。
+- PR CI：[47661824676](https://github.com/bruceblink/personal-agent-platform/actions/runs/47661824676)。
+- 合并后 push CI：[47670064562](https://github.com/bruceblink/personal-agent-platform/actions/runs/47670064562)。
+- 证据范围：CI 已验证的实现与回归；本地 Rust 测试未运行；真实生产 Adapter、真实外部账户和跨平台原生运行仍未验证。
+- 下一切片：Phase 1-S2 CLI 合同与完整回归。
 
 ## 回滚与范围
 
