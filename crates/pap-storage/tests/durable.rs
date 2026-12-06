@@ -858,8 +858,14 @@ fn explicit_open_modes_and_legacy_defaults_preserve_limits() {
         SqliteStore::initialize(&path, limits()),
         Err(StoreError::Conflict)
     ));
-    assert_eq!(SqliteStore::open_existing(&path).unwrap().limits(), limits());
-    assert_eq!(SqliteStore::open_persisted(&path).unwrap().limits(), limits());
+    assert_eq!(
+        SqliteStore::open_existing(&path).unwrap().limits(),
+        limits()
+    );
+    assert_eq!(
+        SqliteStore::open_persisted(&path).unwrap().limits(),
+        limits()
+    );
 
     let new_db = TestDb::new();
     let store = SqliteStore::open_persisted(new_db.path()).unwrap();
@@ -875,8 +881,10 @@ fn explicit_open_modes_and_legacy_defaults_preserve_limits() {
 fn rejected_unversioned_foreign_database_preserves_bytes_and_journal() {
     let db = TestDb::new();
     let raw = rusqlite::Connection::open(db.path()).unwrap();
-    raw.execute_batch("CREATE TABLE foreign_data(value TEXT); INSERT INTO foreign_data VALUES('preserve');")
-        .unwrap();
+    raw.execute_batch(
+        "CREATE TABLE foreign_data(value TEXT); INSERT INTO foreign_data VALUES('preserve');",
+    )
+    .unwrap();
     assert_eq!(
         raw.pragma_query_value(None, "journal_mode", |r| r.get::<_, String>(0))
             .unwrap(),
@@ -982,7 +990,8 @@ fn concurrent_explicit_initialization_leaves_one_consistent_schema() {
     drop(store);
     let raw = rusqlite::Connection::open(db.path()).unwrap();
     assert_eq!(
-        raw.query_row("SELECT COUNT(*) FROM store_limits", [], |r| r.get::<_, i64>(0))
+        raw.query_row("SELECT COUNT(*) FROM store_limits", [], |r| r
+            .get::<_, i64>(0))
             .unwrap(),
         1
     );
