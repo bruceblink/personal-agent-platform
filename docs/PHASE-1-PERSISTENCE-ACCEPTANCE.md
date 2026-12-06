@@ -121,3 +121,7 @@ CI 的特权协议启动器现在只在 main 的 push 或 main 的手动运行�
 PR #6–#10 合并 events、ack、get、cancel、submit 及相关修订，PR #11 完成 apps/cli 迁移与两项进程级回归，PR #12 整合历史。基线 [68bf2a4](https://github.com/bruceblink/personal-agent-platform/commit/68bf2a44b16fc79c83112010238455af9ba72c94) 的 [CI 47629727108](https://github.com/bruceblink/personal-agent-platform/actions/runs/47629727108) 四作业成功。本次只核对工作流与作业结论，未独立复跑；原 88 项测试记录保留。
 
 已合并不等于全面 CLI 验收。PR #7 P1 SQLite 初始化仍依赖丢失的错误文本；CLI 先打开可写可创建连接再校验参数；文件级只读及专项回归未关闭。查询任务状态不等于数据库文件无副作用。真实 Adapter、Capability Gateway/Tasks/System、REST/SSE、调度及完整 MVP 待验收。按 [开发计划](DEVELOPMENT_PLAN.md) 先关闭 Phase 0-G，再推进 Phase 1-S1/S2 及余下切片。不重复目录重构或历史整合。
+
+## 9. 后续 Phase 1-S1
+
+原第 8 节记录历史未关闭事项。所有者随后变更单一 main 治理政策；Phase 0-G 不再作为分支保护阻断。S1 存储打开合同、候选实现边界及专项验收见 [Phase 1-S1 验收](PHASE-1-S1-OPENING-ACCEPTANCE.md)。完整 CLI 参数预检和严格只读命令接入仍属 S2；不将新增测试源码计作实际通过。
