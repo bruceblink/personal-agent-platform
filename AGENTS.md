@@ -19,10 +19,11 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 - 只提交聚焦改动，保留已有用户数据和代码。不擅自推送、合并、部署或发布未获授权的后续实现。
 - 保留普通代码审查、必要 CI、实际功能与安全回归、实质缺陷处理。2026-12-04 所有者取消 PAP 的 Codex 独立 Security Review 常规门禁，不改变产品 Harness 或实际安全验收。
 - DEVELOPMENT_PLAN.md 是唯一实施队列。不得将历史通过、已合并或 skipped 等同当前门禁关闭。
+- 只保留唯一长期 main，允许临时 PR 分支；按所有者明确授权在最终普通审查、适用 CI 与回归验收通过后自动合并，安全清理已合并分支。不要求分支保护或 Rulesets，不取消实际安全边界。
 
 ## 当前开发状态
 
-截至 2026-12-06，Phase 0 历史技术验收及正式命名已完成；可信主线治理门禁 Phase 0-G 尚未关闭。当前唯一实施切片为 Phase 0-G，关闭后按 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md) 从 Phase 1-S1 继续。已合并的 Phase 1 持久合成成果保留，完整 Phase 1 尚未验收。pap-domain 提供领域与授权证据；pap-runtime 提供合成执行及 TaskStore；pap-storage 实现 SQLite migration 1、可恢复队列与事务 Outbox；apps/cli 提供 pap-storage。固定 Rust 1.100.1 和 rusqlite 0.43.0 bundled。历史及当前证据见阶段验收文档和 [CI 47629727108](https://github.com/bruceblink/personal-agent-platform/actions/runs/47629727108)。
+截至 2026-12-06，Phase 0 历史技术验收与正式命名已完成；Phase 0-G 按所有者单一 main 治理决策关闭（非新增技术隔离证明）。按 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md) 推进 Phase 1-S1；完整 Phase 1 尚未验收。pap-domain 提供领域与授权证据；pap-runtime 提供合成执行及 TaskStore；pap-storage 实现 SQLite migration 1、可恢复队列与事务 Outbox；apps/cli 提供 pap-storage。Rust 1.100.1 和 rusqlite 0.43.0 保持固定。S1 合同与实际验收参见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。
 
 Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间。Policy 仍只授权 Sandbox 的 SyntheticRead。持久路径以 SQLite 为唯一权威记录，领取意图先提交再执行，ID 不复用；当前 Policy 在每次领取和开始前重新核验。授权 Context 不序列化。纯内存 dispatch_mock 保留 Phase 0 的可信 host 串行前提。
 
@@ -30,7 +31,7 @@ Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消
 
 固定 Codex 0.167.0 已在独立 Linux namespace 中通过真实协议验收，模型输入全部为本地合成数据。实测 interrupt 后工具进程仍然存在；关闭本次独占 App Server 并回收后才确认没有剩余进程。后续 Adapter 必须实现和验证完整取消边界，不能把 interrupted 当作 Cancelled 证据。共享 App Server 的取消隔离与其他操作系统 sandbox 尚未验收。见 ADR 0004 与协议证据。
 
-Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。SQLite 新库初始化、完整参数预检、文件级只读边界和全面 CLI 回归仍待处理。生产 Adapter、真实进程取消、Tasks/System 工具、REST/SSE 和定时任务尚待实现。后续按开发计划编号与门禁推进；Phase 0-G 关闭前不扩展 Phase 1。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
+Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。SQLite 新库初始化、完整参数预检、文件级只读边界和全面 CLI 回归仍待处理。生产 Adapter、真实进程取消、Tasks/System 工具、REST/SSE 和定时任务尚待实现。后续按开发计划编号与门禁推进；S1 实际验收关闭前不扩展 S2 功能。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
 
 ## 验收
 
