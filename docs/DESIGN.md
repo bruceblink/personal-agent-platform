@@ -410,49 +410,42 @@ Personal、Development、Office、Sandbox 独立约束身份、数据、文件�
 | 可观测性 | tracing、OpenTelemetry |
 | 系统/GUI | windows-rs、objc2、Playwright/agent-browser 候选 |
 
-不预设具体依赖版本、MSRV 或跨平台兼容性；实现时核对正式版本、Cargo.lock 和实测。长期模块结构：
+不预设具体依赖版本、MSRV 或跨平台兼容性；实现时核对正式版本、Cargo.lock 和实测。
+
+### 11.1 仓库组织与应用边界
+
+参考 [Kortix CompanyOS 固定提交](https://github.com/kortix-ai/CompanyOS/tree/a0b75dd4ce01835d6b4865aea078ae5e266dd6d9) 的 apps、packages、tests、infra 分区，PAP 保留 Rust Workspace 和 crates 命名。当前实际组件与未来布局如下（标注“计划”的目录尚不存在）：
 
 ```text
 personal-agent-platform/
 ├── apps/
-│   ├── agent-manager/
-│   ├── agent-worker/
-│   ├── agent-desktop/
-│   └── agent-cli/
+│   ├── cli/                    # pap-cli；现有 pap-storage 可执行文件
+│   ├── manager/                # 计划：控制平面组合入口
+│   ├── worker/                 # 计划：本地与远程执行节点
+│   └── desktop/                # 计划：GPUI Kit
 ├── crates/
-│   ├── agent-core/
-│   ├── agent-runtime/
-│   ├── agent-harness/
-│   ├── agent-scheduler/
-│   ├── agent-memory/
-│   ├── agent-events/
-│   ├── agent-policy/
-│   ├── agent-protocol/
-│   ├── agent-storage/
-│   ├── agent-transport/
-│   ├── agent-worker-runtime/
-│   ├── agent-capabilities/
-│   ├── agent-platform-macos/
-│   ├── agent-platform-windows/
-│   ├── agent-platform-linux/
-│   └── agent-computer-use/
-├── providers/
-│   ├── tasks/
-│   ├── system/
-│   ├── calendar/
-│   ├── quota/
-│   ├── mail/
-│   ├── documents/
-│   └── browser/
-├── tests/
-│   ├── integration/
-│   ├── recovery/
-│   ├── security/
-│   └── fixtures/
-└── docs/
+│   ├── pap-domain/             # 已有：领域、授权与证据合同
+│   ├── pap-runtime/            # 已有：运行时与持久化接口
+│   ├── pap-storage/            # 已有：SQLite 实现
+│   └── ...                     # 稳定职责出现时再拆库
+├── adapters/                   # 计划：独立 Harness/Provider/Computer Use 集成
+├── tests/                      # 计划：跨应用集成、合同、恢复与安全测试
+├── infra/                      # 计划：自托管与部署
+├── docs/                       # 权威设计、计划、ADR、原始证据
+├── scripts/
+├── .github/
+├── Cargo.toml
+└── Cargo.lock
 ```
 
-这是演进目标，不提前创建所有空 crate。领域层不依赖数据库、网络、GUI 和 OS API；应用层通过接口访问基础设施；组合入口注入实现。
+- 可执行组合入口依赖共享库；共享库不得反向依赖应用。领域层不依赖数据库、网络、GUI 或 OS API；应用层通过接口访问基础设施，组合入口注入实现。
+- 保持模块化单体。Manager 可在单一进程中组合 Runtime、Policy、Capability、Storage 和 Scheduler；目录边界不等于部署边界。独立模块达到稳定职责和接口后，才考虑 pap-api、pap-policy、pap-capability、pap-harness、pap-scheduler、pap-protocol 等 crate。
+- Adapter 按职责归属，先在相关 crate 内实现；确有独立构建或运行需求时才提升为 adapters 下的独立模块，避免与共享库重复。
+- 单应用测试放在应用包的 tests 下，库的测试和示例留在其所属 crate；跨应用测试及公共 fixture 出现后再创建根 tests，并由明确的 Workspace 测试目标执行。部署设施在对应阶段增加。
+- CLI 入口移至 apps/cli，包名 pap-cli，保留 pap-storage 二进制名称和现有命令合同。原 Cargo 包级运行入口迁移，数据库 Schema、执行行为、权限、安全域与许可证不变。完整验收缺口仍按开发计划关闭。
+- 不提前创建空 crate、空应用、生产部署或真实执行器。不复制 CompanyOS 代码、素材、品牌或许可证，不继承其多租户或云部署模型。
+
+详细决策、兼容性与验证范围见 [ADR 0006](adr/0006-workspace-application-boundaries.md)。
 
 持久化实体候选：agents、sessions、tasks、runs、actions、workers、routines、subscriptions、events、approvals、permissions、outbox、artifacts。迁移脚本管理 schema，唯一约束支持事件去重、幂等与租约。验证 SQLite 写入并发、事务边界及备份恢复。Worker 与 Manager 各自保存本地状态，通过协议协调。
 
@@ -474,6 +467,7 @@ Mac App Store 是可选分发渠道，不继承 Diskloom 的商店优先约束�
 - [Svix](https://github.com/svix/svix-webhooks)：事件可靠投递、幂等与重试。
 - [Unkernel](https://github.com/pithings/unkernel)：受约束执行环境研究候选，不作为 MVP 强制依赖。
 - [GPUI Kit](https://github.com/longbridge/gpui-kit)：原生客户端。
+- [Kortix CompanyOS a0b75dd](https://github.com/kortix-ai/CompanyOS/tree/a0b75dd4ce01835d6b4865aea078ae5e266dd6d9)：仅参考 Monorepo 的应用、共享库、测试与基础设施分区；不复用上游实现或产品部署模型。
 - [Codex App Server](https://developers.openai.com/codex/app-server/)、[MCP](https://modelcontextprotocol.io/)、[Windows Interactive Services](https://learn.microsoft.com/en-us/windows/win32/services/interactive-services)、[Apple ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit/)：实现前核对官方当前契约及授权条件。
 
 SuperBot 与岛仔声明 MIT，但代码复用仍需逐文件核对许可证、vendored 代码、素材、品牌、接口授权和兼容性。本文仅提交原创设计，不复制上游代码或资源。本项目自有代码和文档采用 GNU General Public License version 3 only（SPDX：GPL-3.0-only），完整许可见 [LICENSE](../LICENSE)。复用第三方代码时须保留原始版权和许可声明，并核对与 GPLv3 的兼容性。

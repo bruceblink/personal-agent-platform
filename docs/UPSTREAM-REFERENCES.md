@@ -94,3 +94,9 @@ PAP 自有代码与文档继续使用 GPL-3.0-only。本清单不授权改成 GP
 项目所有者于 2026-12-03 确认正式沿用 Personal Agent Platform（PAP）。本次未确定目标商标类别或发行市场，也未完成商标清查。来源研究、代码测试和许可证登记不构成商标许可或注册。
 
 本次第三方实现复制范围为 **无**。本次没有新增真实账户、远程 Worker、GUI、生产 Adapter 或跨安全域传输能力。后续阶段的参考价值不表示其实现已经纳入 Phase 0 验收。
+
+## 7. 2026-12-06 补充目录组织参考：Kortix CompanyOS
+
+固定来源：[kortix-ai/CompanyOS a0b75dd4ce01835d6b4865aea078ae5e266dd6d9](https://github.com/kortix-ai/CompanyOS/tree/a0b75dd4ce01835d6b4865aea078ae5e266dd6d9)。参考根目录的 apps、packages、tests、evals、infra、self-host 分区。PAP 独立设计为 apps 与 crates 的 Rust Workspace，按实际阶段补充测试、适配及部署设施。
+
+此次仅借鉴通用目录组织思想。未复制上游代码、素材、品牌、配置、依赖或许可证，不对 CompanyOS 的逐文件许可或 GPL 兼容性作结论。Phase 0 原始来源证据文件保持历史状态。若未来复用具体文件，必须另行完成逐文件来源与许可证审查。见 [ADR 0006](adr/0006-workspace-application-boundaries.md)。

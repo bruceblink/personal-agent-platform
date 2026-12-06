@@ -56,7 +56,14 @@ Phase 0 工程开发、技术验收与项目名称确认全部完成。详见 [�
 
 - Extends the bounded control-plane CLI with `get <db-path> <task-id>`, `cancel <db-path> <task-id> <expected-revision>`, and explicit synthetic `submit` of a queued TaskSubmission.
 - `get` is read-only. `cancel` is an explicit durable state mutation through the authoritative store and requires an exact optimistic revision. `submit` persists a synthetic request for an already registered Sandbox Agent; it does not authorize, claim, execute, or invoke capabilities.
-- CI and independent review accepted query/cancellation in PR #8. The submit extension is the next implementation slice. REST, SSE, scheduling, and real Harness execution remain outside this slice.
+- Query/cancellation entered main in PR #8; synthetic submit entered main in PR #10. Existing CI was green, but CLI-specific functional and permission regression coverage was incomplete. REST, SSE, scheduling, and real Harness execution remain outside this slice.
+
+### Phase 1 — Workspace 应用边界重构（2026-12-06）
+
+- 依据项目所有者本次明确要求，将唯一既有可执行入口从 `crates/pap-storage/src/bin/pap-storage.rs` 迁移至 `apps/cli/src/main.rs`，新增 `pap-cli` Workspace 包，保留二进制名称 `pap-storage`。
+- 保留原三个库、SQLite Schema、运行时行为、所有依赖版本、安全合同和历史验收证据；新增 CLI 进程级迁移回归，使用临时合成数据库覆盖既有五项命令。真实 CI 及审查结果以本次 PR 的最终提交和工作流记录为准；未运行的检查不得记为通过。
+- 将 [CompanyOS](https://github.com/kortix-ai/CompanyOS/tree/a0b75dd4ce01835d6b4865aea078ae5e266dd6d9) 组织方式登记为设计参考，见 [ADR 0006](adr/0006-workspace-application-boundaries.md)。不预建后续应用或空 crate，不改变 Phase 0–7 顺序，不视为 Phase 1 完整验收。
+- Phase 0 可信主线治理前提，以及 SQLite 新库初始化、完整参数预检、文件级只读边界、全面 CLI 回归仍待处理。迁移测试不关闭这些缺陷。原 Mock 实时时钟问题不重复实施。
 
 ## 4. Phase 2 — Personal Capabilities
 
@@ -162,6 +169,6 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 本轮已实施 Phase 1 的首个切片：持久化权威实体、状态与证据、事务 Outbox 和可恢复队列。实际完成文件数据库重开、子进程退出、并发领取、事务故障注入、授权撤销、取消竞争、损坏数据与未知结果占用验证。仍使用合成 Mock；没有扩大到真实执行器。
 
-下一个切片为 CLI 提交/查询/取消与持久事件恢复，并继续完成 Tasks/System 只读工具合同。生产 Codex Adapter 接入前，必须落实 ADR 0004 发现的完整取消和资源回收边界。REST/SSE、定时触发去重及其他 Phase 1 退出条件仍未完成。
+已有 CLI 提交/查询/取消及事件恢复切片进入主线；下一最小切片优先核实 Phase 0 CI 信任前提、修复 SQLite 初始化与 CLI 参数预检和文件级只读边界、完成专项回归并同步验收记录，然后再推进 Tasks/System 只读工具合同。生产 Codex Adapter 接入前，必须落实 ADR 0004 发现的完整取消和资源回收边界。REST/SSE、定时触发去重及其他 Phase 1 退出条件仍未完成。
 
 没有开展生产部署、发布、真实账户接入、Worker、GUI 或跨安全域传输。GitHub 交接 Issue 或周期核查存在，不代表 dot 已接收或持续执行，不能据此宣称 dot 内部状态。

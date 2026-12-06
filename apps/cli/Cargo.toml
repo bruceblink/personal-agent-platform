@@ -1,0 +1,19 @@
+[package]
+name = "pap-cli"
+autobins = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "pap-storage"
+path = "src/main.rs"
+
+[dependencies]
+pap-domain = { path = "../../crates/pap-domain" }
+pap-runtime = { path = "../../crates/pap-runtime" }
+pap-storage = { path = "../../crates/pap-storage" }
+
+[lints]
+workspace = true

@@ -6,7 +6,7 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 
 ## 工程约束
 
-- 保持领域层、应用层、基础设施层与组合入口之间的依赖方向。首期使用模块化单体，不预建大量空 crate。
+- 保持领域层、应用层、基础设施层与组合入口之间的依赖方向。首期使用模块化单体，不预建大量空 crate。可执行应用放在 `apps/`，共享 Rust 库放在 `crates/`；应用依赖库，库不依赖应用。CLI 位于 `apps/cli`（包 `pap-cli`，可执行文件 `pap-storage`）；后续组件按阶段实际需要创建。目录决策见 [ADR 0006](docs/adr/0006-workspace-application-boundaries.md)。
 - 优先复用成熟 Harness；先用 Mock Harness 和合成数据验证确定性行为。固定版本，核对官方协议和第三方许可。
 - 自有代码和文档采用 GPL-3.0-only；初始化 Cargo workspace 时设置 workspace.package.license = "GPL-3.0-only"。第三方代码必须先核对 GPLv3 兼容性，并保留原始版权和许可。不得自动采用后续 GPL 版本或擅自切换为 AGPL、双许可或专有许可。
 - 区分 Task、Run、Action、Session。状态必须有持久化证据。进程退出不等于业务成功；超时不等于副作用未发生。
@@ -28,7 +28,7 @@ Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消
 
 固定 Codex 0.167.0 已在独立 Linux namespace 中通过真实协议验收，模型输入全部为本地合成数据。实测 interrupt 后工具进程仍然存在；关闭本次独占 App Server 并回收后才确认没有剩余进程。后续 Adapter 必须实现和验证完整取消边界，不能把 interrupted 当作 Cancelled 证据。共享 App Server 的取消隔离与其他操作系统 sandbox 尚未验收。见 ADR 0004 与协议证据。
 
-Phase 1 的生产 Adapter、真实进程取消、Tasks/System 工具、CLI/REST/SSE 和定时任务尚待实现。后续仍按最早未完成的可验收切片推进。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
+Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。SQLite 新库初始化、完整参数预检、文件级只读边界和全面 CLI 回归仍待处理。生产 Adapter、真实进程取消、Tasks/System 工具、REST/SSE 和定时任务尚待实现。后续仍按最早未完成的可验收切片推进。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
 
 ## 验收
 
