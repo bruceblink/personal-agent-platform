@@ -1,13 +1,19 @@
 # Personal Agent Platform — 主线开发计划
 
-版本：v0.4
-日期：2026-12-03
-状态：Phase 0 开发与验收全部完成；Phase 1 首个持久化切片通过本地与三平台 CI 验收；正式项目名称已确认。
+版本：v0.5
+日期：2026-12-06
+状态：Phase 0 历史技术验收及正式命名已完成，可信主线治理门禁未关闭；Phase 1 持久合成执行与部分 CLI 已交付，完整 MVP 尚未验收。当前唯一执行切片：Phase 0-G。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
 
 以端到端、可验证的功能切片推进。每个切片记录范围、变更、实际测试命令、结果、未验证项和回滚方法。优先保障权限、资源预算、取消、故障恢复和数据一致性。重大决策记录 ADR。按 Phase 0 至 Phase 7 推进，可提前研究后续技术，但不视为授权扩大实施范围。
+
+本文件为唯一权威实施队列。严格按编号顺序推进，每次仅实施最早未完成且获准实施的切片。可提前研究，不并行实施后续功能。已合并成果保留，不回退、不重复实施。
+
+分别登记已实现、已合并、历史验收通过和当前门禁关闭。切片关闭需记录最终提交、普通代码审查及实质缺陷处置、适用 CI、实际功能和负向回归、未运行项及回滚条件。2026-12-04 所有者取消 Codex 独立 Security Review 常规门禁；保留普通审查、实际安全回归及缺陷处理，不移除产品 Harness。
+
+dot 是唯一长期功能研发责任主体；周期核查只核验与增量交接。不以本次计划文档更新和合并授权扩大代码、设置、真实账户、部署或发布权限。不以 Issue 评论代表 dot 已接收或启动。
 
 ## 2. Phase 0 — 架构初始化
 
@@ -24,46 +30,90 @@
 - [x] ADR 0001 至 0004，失败记录、源码指纹、原始结果与阶段交接。
 - [x] 项目所有者于 2026-12-03 确认正式沿用 Personal Agent Platform（PAP）。商标清查尚未完成。
 
-Phase 0 工程开发、技术验收与项目名称确认全部完成。详见 [验收记录](PHASE-0-ACCEPTANCE.md)、[领域合同](DOMAIN-CONTRACTS.md)、[威胁模型](THREAT-MODEL.md)、[来源清单](UPSTREAM-REFERENCES.md) 与 [协议基线](CODEX-PROTOCOL-BASELINE.md)。
+以上是历史技术验收与正式名称确认成果，不等于当前完整阶段门禁关闭。详见 [验收记录](PHASE-0-ACCEPTANCE.md)、[领域合同](DOMAIN-CONTRACTS.md)、[威胁模型](THREAT-MODEL.md)、[来源清单](UPSTREAM-REFERENCES.md) 与 [协议基线](CODEX-PROTOCOL-BASELINE.md)。
 
 实测 Codex 的 interrupted 事件之后，工具父子进程仍可存在。本次在关闭独占 App Server 并回收后确认没有剩余进程。后续 Adapter 必须实现完整取消边界；不得把 interrupt 响应当作资源回收证据。当前不启用生产 Harness，也不把有界内存合同当作持久化 Runtime。
 
+### Phase 0-G — 可信主线治理（当前阻断）
+
+- [ ] 核验维护者、直接 push、工作流和特权启动器变更权限，建立可执行且可验证的可信主线或独立可信验收入口。
+- [ ] 证明未经信任的 PR 内容不能控制特权准备或伪造可信验收证据。保留固定二进制摘要、最小权限、namespace 隔离、合成数据与负向回归。
+- [ ] 同步 ADR 0004、威胁模型和验收附录；记录最终普通代码审查、真实 CI 与 10 项协议验收。
+
+2026-12-06 [main 68bf2a4](https://github.com/bruceblink/personal-agent-platform/commit/68bf2a44b16fc79c83112010238455af9ba72c94) 分支 API 返回 protected=false，rulesets 查询返回 403（私有仓库功能限制）。现有 main-only 特权 probe 是触发约束，并非对不可信 PR 的强制隔离证明。原 P1 未关闭。无法建立可信条件时保留阻断，不公开仓库、不改变账户订阅、不削弱隔离、不跳过协议验收。设置变更需要另行明确授权。Phase 0-G 关闭前不启动新的 Phase 1 功能；已合并成果与历史证据保留。
+
 ## 3. Phase 1 — Agent Runtime MVP
 
-- [x] 最小 Agent 注册、持久身份、名称/安全域配置与启用状态；合成 Mock 路径。
-- [x] SQLite migration 1、Task/Run/Action、受校验历史、持久队列、事务 Outbox、事件游标与单事件 ACK。
-- [x] 每 Agent 串行、全局并发、队列硬上限、持久成本预留；Mock 时长与输出预算。
+### 3.1 已交付基线（不重复实施）
+
+- [x] Agent 注册、持久身份、名称/安全域配置和启用状态，合成 Mock 路径。
+- [x] SQLite migration 1、Task/Run/Action、受校验历史、持久队列、事务 Outbox、事件游标和单事件 ACK。
+- [x] 每 Agent 串行、全局并发、队列硬上限、持久成本预留、Mock 时长及输出预算。
 - [x] 合成路径取消、OutcomeUnknown、显式恢复、迟到写拒绝、结果与回收证据核验。
-- [ ] 生产 Codex Adapter、实际执行时长/输出/成本约束与完整 Agent Harness 配置。
-- [ ] 真实执行路径的取消传播、进程树回收、失败与 OutcomeUnknown 状态。
-- [ ] Capability Gateway、最小权限、实际执行隔离与有界审计。
-- [ ] Tasks、System 只读工具，REST/CLI 提交/查询/取消和 SSE 状态恢复。
-- [ ] 一个可恢复定时任务；原子触发去重，模拟时钟验证。
+- [x] CLI 的 events、ack、get、cancel、submit 已合并；不代表参数、权限、文件级只读和完整 CLI 验收已经关闭。
+- [x] Workspace 应用入口迁移至 apps/cli（pap-cli 包，保留 pap-storage 二进制），共享库仍为 pap-domain、pap-runtime、pap-storage；CompanyOS 仅为组织参考。ADR 0006 记录边界和分支历史整合。
 
-首个闭环：根据合成待办与允许的本机系统指标生成工作准备报告；如需额度字段，使用明确标注的测试数据。真实 AI Quota 在 Phase 2 加入。结果关联结构化工具输出，不将 Mock 结果冒充真实数据。
+持久化首切片的历史本地与三平台各 88 项测试见 [验收记录](PHASE-1-PERSISTENCE-ACCEPTANCE.md)、[ADR 0005](adr/0005-durable-mock-runtime.md)。PR #6–#10 合并现有 CLI，PR #11 完成迁移与两项进程级回归，PR #12 整合历史。2026-12-06 基线 [CI 47629727108](https://github.com/bruceblink/personal-agent-platform/actions/runs/47629727108) 四作业成功。Rust 1.100.1、rusqlite 0.43.0 bundled 及 Cargo.lock 固定。历史结果不能代替新增切片验收。Mock 实时时钟、零工作量取消和 PR #10 已关闭的编译缺陷不重复实施。
 
-验收：可提交、执行、查询、取消并核验任务；重启后恢复等待任务；未知副作用不自动重复执行；无授权调用无副作用；超时、取消、重启和有界输出均有测试。真实 Harness 只有在隔离和权限验收完成后启用。
+### 3.2 剩余线性执行队列
 
-首个持久化切片的实际命令、每平台 88 项测试、独立审阅及恢复示例见 [验收记录](PHASE-1-PERSISTENCE-ACCEPTANCE.md) 和 [ADR 0005](adr/0005-durable-mock-runtime.md)。上述已完成项只覆盖合成执行，不表示完整 Agent Runtime MVP 已完成。
+严格依赖：Phase 0-G → Phase 1-S1 → Phase 1-S2 → Phase 1-S3 → Phase 1-S4 → Phase 1-S5 → Phase 1-S6 → Phase 1-S7。
 
-### Phase 1 CLI / event recovery slice
+#### Phase 1-S1 — SQLite 初始化与打开合同
 
-- Added a minimal pap-storage control-plane CLI with two explicit commands: `events <db-path> [cursor] [limit]` for bounded event replay inspection and `ack <db-path> <event-id>` for idempotent Outbox acknowledgement.
-- Event inspection and Outbox ACK do not submit tasks, execute Mock work, invoke capabilities, or mutate task state. ACK only removes the matching durable Outbox entry; the event journal remains replayable.
-- This slice does not claim REST, SSE, task submission, or full Phase 1 completion.
+状态：待实施；前置 Phase 0-G。
 
-### Phase 1 CLI task control slice
+- [ ] 修复 [PR #7 普通审查 P1](https://github.com/bruceblink/personal-agent-platform/pull/7#discussion_r4795245192)：open_persisted 以 sql_error 已丢弃的错误文本识别新库。改用结构化 schema 与元数据判定。
+- [ ] 明确初始化、已有库可写打开、只读打开。核验版本、持久 limits、完整性及单一打开/事务边界；已有库缺表、损坏、未知 schema 或配置不匹配须失败，不静默重建。
+- [ ] 验收新库、非默认 limits 重开、损坏/缺表、未知 schema、并发、失败恢复、只读无持久副作用（含 journal/WAL/SHM）。保留现有 migration 1、历史数据、队列和 Outbox。
 
-- Extends the bounded control-plane CLI with `get <db-path> <task-id>`, `cancel <db-path> <task-id> <expected-revision>`, and explicit synthetic `submit` of a queued TaskSubmission.
-- `get` is read-only. `cancel` is an explicit durable state mutation through the authoritative store and requires an exact optimistic revision. `submit` persists a synthetic request for an already registered Sandbox Agent; it does not authorize, claim, execute, or invoke capabilities.
-- Query/cancellation entered main in PR #8; synthetic submit entered main in PR #10. Existing CI was green, but CLI-specific functional and permission regression coverage was incomplete. REST, SSE, scheduling, and real Harness execution remain outside this slice.
+#### Phase 1-S2 — CLI 合同与完整回归
 
-### Phase 1 — Workspace 应用边界重构（2026-12-06）
+状态：待实施；前置 Phase 1-S1。
 
-- 依据项目所有者本次明确要求，将唯一既有可执行入口从 `crates/pap-storage/src/bin/pap-storage.rs` 迁移至 `apps/cli/src/main.rs`，新增 `pap-cli` Workspace 包，保留二进制名称 `pap-storage`。
-- 保留原三个库、SQLite Schema、运行时行为、所有依赖版本、安全合同和历史验收证据；新增 CLI 进程级迁移回归，使用临时合成数据库覆盖既有五项命令。真实 CI 及审查结果以本次 PR 的最终提交和工作流记录为准；未运行的检查不得记为通过。
-- 将 [CompanyOS](https://github.com/kortix-ai/CompanyOS/tree/a0b75dd4ce01835d6b4865aea078ae5e266dd6d9) 组织方式登记为设计参考，见 [ADR 0006](adr/0006-workspace-application-boundaries.md)。不预建后续应用或空 crate，不改变 Phase 0–7 顺序，不视为 Phase 1 完整验收。
-- Phase 0 可信主线治理前提，以及 SQLite 新库初始化、完整参数预检、文件级只读边界、全面 CLI 回归仍待处理。迁移测试不关闭这些缺陷。原 Mock 实时时钟问题不重复实施。
+- [ ] 所有命令及参数在打开数据库前完成数量、类型、范围预检；补完整 usage 和稳定错误分类。
+- [ ] events/get 对已存在库文件级只读；ack/cancel/submit 显式受控写入，不隐式创建数据库。无法保障数据库和 sidecar 无持久副作用时拒绝读取，不使用不安全 immutable 假设绕过活动库锁。
+- [ ] 保留二进制名称、事件游标、ACK 幂等、取消 revision、合成提交契约。提交不授权或执行，取消意图不证明资源回收，成本输入由可信 host 提供。
+- [ ] 五项命令进程级验收：成功、拒绝、重启、无效参数与缺失库无持久副作用、陈旧 revision、排队/运行取消、幂等/冲突、未登记或禁用 Agent、非 Sandbox/非合成资源、队列及成本上限。处理 PR #7 P1 与 [PR #8 P2](https://github.com/bruceblink/personal-agent-platform/pull/8#discussion_r4795426312) 实质内容；迁移测试不代替全面回归。
+
+#### Phase 1-S3 — Capability Gateway 与 Tasks/System
+
+状态：待实施；前置 Phase 1-S2。
+
+- [ ] 最小 Capability Gateway、Provider 接口、细粒度授权、撤销、主体/参数/资源绑定、默认拒绝、隔离要求和有界审计。
+- [ ] Tasks/System 只读合成工具及结构化有界输出；不接入真实私人账户。
+- [ ] 验收正向调用、越权、撤销、过期、重放、篡改、超时、字节及并发预算、审计增长边界；拒绝无外部副作用。
+
+#### Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期
+
+状态：待实施；前置 Phase 1-S3。
+
+- [ ] 固定 Codex 0.167.0 Harness Adapter 和 Agent Harness 配置；复用 ADR 0004 的协议，在已授权隔离环境连接合成模型服务；限制真实时长、输出、进程资源和成本。
+- [ ] 独占 App Server 的关联 interrupt、等待终态、关闭、回收进程树与核验；拒绝迟到结果。无回收证据保持 Cancelling/OutcomeUnknown；不自动重试未知副作用。
+- [ ] 验收真实执行、审批拒绝、故障、超时、取消、进程树回收、进程崩溃和预算。Linux 探针不是产品 Adapter 证据；共享 App Server 及其他操作系统 sandbox 单独验证。不访问真实账户或办公环境。
+
+#### Phase 1-S5 — Manager、REST/CLI 与 SSE
+
+状态：待实施；前置 Phase 1-S4。
+
+- [ ] 按需创建 apps/manager，组合既有 Runtime/Gateway/Storage；最小 Agent 管理、任务提交/查询/取消 REST 及兼容 CLI。
+- [ ] SSE 权威事件日志、游标/快照恢复、Outbox 至少一次投递与确认、断线、背压、慢消费者和有界队列。
+- [ ] 采用受控阻塞执行边界隔离同步 rusqlite I/O，不默认换驱动。
+- [ ] 验收提交至执行、查询、取消及结果核验；权限拒绝、并发、断线、重复/乱序事件和慢消费者。复用持久化合同，不提前创建 Worker 或 Desktop。
+
+#### Phase 1-S6 — 持久化调度器
+
+状态：待实施；前置 Phase 1-S5。
+
+- [ ] 单个可恢复定时任务、模拟时钟、事务触发、原子去重、重启恢复、准入及预算。
+- [ ] 验收时钟变化、重启、重复触发、事务失败均无重复副作用，输出与结构化工具证据关联。
+
+#### Phase 1-S7 — 完整 MVP 验收
+
+状态：待实施；前置 Phase 1-S6。
+
+- [ ] 创建 Agent → 配置授权 → 定时触发 → 持久化队列 → Runtime → Capability Gateway → 查询合成待办与允许的系统指标 → 工作准备报告 → 持久化结果与证据 → CLI/REST/SSE。额度字段若需要则标记测试数据；真实 AI Quota 在 Phase 2。
+- [ ] 完成第 10 节退出条件及全部适用门禁、实际命令、普通审查、CI、未验证平台和回滚记录。Mock 只作为中间里程碑，不替代真实隔离 Adapter 验收。全部关闭后进入 Phase 2。
 
 ## 4. Phase 2 — Personal Capabilities
 
@@ -126,13 +176,14 @@ Phase 0 工程开发、技术验收与项目名称确认全部完成。详见 [�
 
 ## 10. MVP 退出条件
 
-1. 可创建长期 Agent，验证一个 Harness 的真实执行或明确标注的 Mock 路径。
+1. 可创建长期 Agent，在已授权的隔离合成环境验证一个真实 Harness Adapter；Mock 路径仅为中间里程碑。
 2. 持久任务和执行记录，严格状态机，支持可靠取消和重启恢复。
 3. Tasks/System 只读能力有真实授权检查和有界结果。
 4. 执行环境和工具权限不可由模型绕过；缺少隔离时拒绝真实敏感操作。
 5. 一个定时任务具备可验证的原子触发与去重。
 6. REST/CLI 与实时事件闭环，不依赖完整 GUI。
 7. 具备确定性测试和可验证工作准备报告。
+8. Phase 0-G 和 Phase 1-S1 至 S7 全部适用门禁关闭；未验证平台真实执行能力默认不启用。
 
 首期不做插件市场、多租户、通用远程 Shell、企业生产环境操作、任意高风险写入、完整 Computer Use 或全部跨平台集成。
 
@@ -161,14 +212,15 @@ Phase 0 工程开发、技术验收与项目名称确认全部完成。详见 [�
 
 ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目。许可证为 GPL-3.0-only；正式名称已确认为 Personal Agent Platform（PAP）；商标清查、商业模式及商店分发仍待后续处理。
 
-## 13. 当前执行队列
+## 13. 当前执行队列与文档职责
 
-2026-12-03，用户要求完成 PAP 的 Phase 0 开发与验收。本次在最新 main 基础上完成全部工程项，并在 PR #4 留存代码与真实结果。此前工作区和检查点保留。项目所有者随后于 2026-12-03 确认正式沿用 Personal Agent Platform（PAP），原 Phase 0 命名待决项据此关闭。
+唯一当前切片：Phase 0-G。其余按第 3.2 节及 Phase 2–7 顺序等待。计划修订前的 2026-12-06 基线为 main 68bf2a44b16fc79c83112010238455af9ba72c94，PR #2–#12 已合并、无开放 PR、仅 main；[CI 47629727108](https://github.com/bruceblink/personal-agent-platform/actions/runs/47629727108) 四作业成功，不计作本次修订提交的新测试。
 
-已完成技术验收的结果包括：48 项单元测试、2 项编译约束文档测试的三平台原生运行，以及固定 Codex 的 10 组 Linux 协议与回收检查。参考来源、威胁模型、领域合同和 ADR 已交付。准确提交及 CI 运行见验收记录。
+- DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
+- AGENTS.md：执行规则及当前门禁摘要。
+- DESIGN.md：产品与架构；ADR 0005 固定当前数据库驱动，ADR 0006 固定 Workspace 边界。
+- DOMAIN-CONTRACTS.md、THREAT-MODEL.md：合同、威胁及验收边界。
+- ADR 与阶段验收文档：实际决策、历史证据及增量记录，不改写原测试提交或数据。
+- [Issue #1](https://github.com/bruceblink/personal-agent-platform/issues/1)：长期交接入口，保留历史评论；以现行计划与实际 main 为准，交接不代表 dot 已接收。
 
-本轮已实施 Phase 1 的首个切片：持久化权威实体、状态与证据、事务 Outbox 和可恢复队列。实际完成文件数据库重开、子进程退出、并发领取、事务故障注入、授权撤销、取消竞争、损坏数据与未知结果占用验证。仍使用合成 Mock；没有扩大到真实执行器。
-
-已有 CLI 提交/查询/取消及事件恢复切片进入主线；下一最小切片优先核实 Phase 0 CI 信任前提、修复 SQLite 初始化与 CLI 参数预检和文件级只读边界、完成专项回归并同步验收记录，然后再推进 Tasks/System 只读工具合同。生产 Codex Adapter 接入前，必须落实 ADR 0004 发现的完整取消和资源回收边界。REST/SSE、定时触发去重及其他 Phase 1 退出条件仍未完成。
-
-没有开展生产部署、发布、真实账户接入、Worker、GUI 或跨安全域传输。GitHub 交接 Issue 或周期核查存在，不代表 dot 已接收或持续执行，不能据此宣称 dot 内部状态。
+关闭切片时同步本文件的状态和下一指针、相关合同、ADR、AGENTS 及验收记录。保持 PAP 独立、私有和 GPL-3.0-only。不授权真实账户、办公系统、生产部署或其他项目操作。
