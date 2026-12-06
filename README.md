@@ -6,12 +6,12 @@
 
 ## 当前状态
 
-2026-12-03：Phase 0 开发与验收全部完成；Phase 1 首个持久化切片已通过本地与三平台 CI 验收。项目所有者于 2026-12-03 确认正式沿用 Personal Agent Platform（PAP）。当前可以持久提交、领取、执行、查询和取消合成任务，并在中断后核验恢复。
+2026-12-06：Phase 0 历史技术验收及正式命名已完成，可信主线治理门禁 Phase 0-G 尚未关闭。Phase 1 首个持久化切片通过历史本地与三平台 CI 验收，现有 CLI 和 Workspace 迁移已合并，完整 Phase 1 尚未验收。当前可以持久提交、领取、执行、查询和取消合成任务，并在中断后核验恢复。当前唯一切片及后续严格顺序以 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md) 为准。
 
 - Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
 - Workspace 按 `apps/`（可执行应用）与 `crates/`（可复用库）组织。`apps/cli` 的 `pap-cli` 包提供既有 `pap-storage` 命令；库仍为 `pap-domain`（实体、历史重放、证据与进程内授权）、`pap-runtime`（合成执行与持久存储接口）和 `pap-storage`（SQLite、队列、预算预留、事件与事务 Outbox）。
 - Mock 通过相对逻辑时间模拟完成、超时和取消；不依赖线程休眠，不代表真实执行或进程取消。
-- Rust 固定为 `1.100.1`；rusqlite 固定为 `0.43.0`，使用 bundled SQLite。当前本地 Linux 通过 65 项单元测试、21 项集成测试和 2 项编译约束文档测试。三平台 CI 的实际提交与结果见阶段验收记录。
+- Rust 固定为 `1.100.1`；rusqlite 固定为 `0.43.0`，使用 bundled SQLite。历史本地 Linux 通过 65 项单元测试、21 项集成测试和 2 项编译约束文档测试。后续 CLI 迁移增加两项进程级回归，2026-12-06 计划修订前的主线 CI 47629727108 成功；各次实际提交和结果见阶段验收记录。
 - 排队任务重启后可以恢复。已领取但缺失结果的任务，由可信 host 在停止旧执行器后显式恢复为 `OutcomeUnknown`，保留 Agent、并发与成本占用，直到明确核验结果和资源回收。不会自动重放未知执行。
 - Codex `0.167.0` 在隔离 Linux 中通过 10 组真实协议检查，使用本地合成模型。取消验收依赖 interrupt、关闭独占 App Server 和后代回收的完整流程。仅收到 interrupted 事件不能确认资源已释放。
 - 单用户、本地优先、模块化单体，逐步扩展至远程 Worker。
@@ -78,7 +78,7 @@ cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo test --workspace --locked --offline
 ```
 
-首次检查前需要获取锁定依赖；获取后可执行离线检查。CI 覆盖 Linux、macOS 和 Windows。特权 Codex 协议设施只在已审阅的 main 上运行，PR 检查脚本语法；PR 的协议跳过不计为协议通过。
+首次检查前需要获取锁定依赖；获取后可执行离线检查。CI 覆盖 Linux、macOS 和 Windows。现行特权 Codex 协议作业限制为 main push/dispatch；PR 检查脚本语法，协议 skipped 不计为通过。该触发约束不证明可信主线，Phase 0-G 仍需完成治理及负向验收。
 
 ## 合成恢复示例
 
