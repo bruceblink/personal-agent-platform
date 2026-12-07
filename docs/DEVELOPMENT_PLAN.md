@@ -1,7 +1,7 @@
 # Personal Agent Platform — 主线开发计划
 
 版本：v0.5
-日期：2026-12-06
+日期：2026-12-07
 状态：Phase 0 历史技术验收与正式命名已完成；Phase 0-G 仓库治理按所有者新决策关闭，保留受授权维护者信任假设与残余风险。Phase 1-S1 已完成并关闭；当前唯一切片为 Phase 1-S2，新增实现须经实际验收后才进入 S3。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
@@ -61,22 +61,20 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S1 — SQLite 初始化与打开合同
 
-状态：已完成。PR #14（合并提交 `8e85e797`）已合并；PR CI `47661824676` 与合并后 push CI `47670064562` 均成功。证据以 CI 为准；本地 Rust 测试未运行，不计为本地通过。
+状态：已完成。[PR #14](https://github.com/bruceblink/personal-agent-platform/pull/14) 已合并（`8e85e797a7b6409c12c753dcf7aabc5a5a66423d`），[PR #15](https://github.com/bruceblink/personal-agent-platform/pull/15) 完成阶段收口。最终普通审查与 PR/主线实际 CI 证据见 [S1 验收记录](PHASE-1-S1-OPENING-ACCEPTANCE.md)。
 
-- [x] 完成显式初始化、existing-only 打开、兼容打开和有界只读快照接口。
-- [x] 完成存储与 CLI 回归，并保留缺表、损坏、未知 schema、WAL/SHM 和只读边界的未验证项记录。
-- [x] 关闭 S1，推进唯一执行队列至 Phase 1-S2。
+- [x] 修复 PR #7 P1：不再依赖被丢弃的 SQLite 错误文本；结构化版本、migration 1 schema 与持久 limits 判定。
+- [x] 显式初始化、已有库可写打开、兼容打开与有界只读快照接口；不静默重建损坏库或未知 schema。
+- [x] CI 三平台各 98 项、8 项新增专项回归通过，覆盖新库、非默认 limits、缺表、缺失元数据、并发、拒绝干净外部库前不切换 WAL、只读快照与辅助文件拒绝；既有持久任务和 Outbox 回归保留。
 
-- [ ] 修复 [PR #7 普通审查 P1](https://github.com/bruceblink/personal-agent-platform/pull/7#discussion_r4795245192)：open_persisted 以 sql_error 已丢弃的错误文本识别新库。改用结构化 schema 与元数据判定。
-- [ ] 明确初始化、已有库可写打开、只读打开。核验版本、持久 limits、完整性及单一打开/事务边界；已有库缺表、损坏、未知 schema 或配置不匹配须失败，不静默重建。
-- [ ] 验收新库、非默认 limits 重开、损坏/缺表、未知 schema、并发、失败恢复、只读无持久副作用（含 journal/WAL/SHM）。保留现有 migration 1、历史数据、队列和 Outbox。严格只读入口仅接受由可信 host 提供的稳定独立回滚模式快照，拒绝直接打开 WAL/带辅助文件的源库；不得以 immutable/nolock 绕过锁。详见 [S1 合同与验收](PHASE-1-S1-OPENING-ACCEPTANCE.md)。
+验收范围：严格只读仅支持可信 host 提供的稳定独立 rollback-mode 快照；直接读取活动 WAL、任意脏库的字节不变、跨平台生产隔离及独立本地 Rust 复跑未获验收。S1 关闭不改变这些条件；S2 复用已验收快照入口，不重复 S1。
 
 #### Phase 1-S2 — CLI 合同与完整回归
 
-状态：当前实施；前置 Phase 1-S1 已完成。
+状态：实现候选；前置 Phase 1-S1 已完成。当前会话实施 CLI 合同；最终普通审查、实际三平台 CI 与主线验收完成后才关闭 S2。见 [S2 合同与验收](PHASE-1-S2-CLI-ACCEPTANCE.md)。
 
 - [ ] 所有命令及参数在打开数据库前完成数量、类型、范围预检；补完整 usage 和稳定错误分类。
-- [ ] events/get 对已存在库文件级只读；ack/cancel/submit 显式受控写入，不隐式创建数据库。无法保障数据库和 sidecar 无持久副作用时拒绝读取，不使用不安全 immutable 假设绕过活动库锁。
+- [ ] events/get 复用 S1 有界只读入口，仅接受可信稳定独立 rollback-mode 快照（CLI 固定 64 MiB 输入上限）；ack/cancel/submit 显式受控写入已存在的权威数据库，不隐式创建。拒绝 WAL 格式及 sidecar，不使用 immutable/nolock；查询结果代表快照而非实时状态。
 - [ ] 保留二进制名称、事件游标、ACK 幂等、取消 revision、合成提交契约。提交不授权或执行，取消意图不证明资源回收，成本输入由可信 host 提供。
 - [ ] 五项命令进程级验收：成功、拒绝、重启、无效参数与缺失库无持久副作用、陈旧 revision、排队/运行取消、幂等/冲突、未登记或禁用 Agent、非 Sandbox/非合成资源、队列及成本上限。处理 PR #7 P1 与 [PR #8 P2](https://github.com/bruceblink/personal-agent-platform/pull/8#discussion_r4795426312) 实质内容；迁移测试不代替全面回归。
 
