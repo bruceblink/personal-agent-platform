@@ -71,7 +71,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S2 — CLI 合同与完整回归
 
-状态：已完成并关闭。PR #16 已以 Rebase 合并为 `689f2168a5908765c6cfa0c27feb5a051d3bcf01`。PR CI [47723173481](https://github.com/bruceblink/personal-agent-platform/actions/runs/47723173481)、合并后主线 CI [47732553535](https://github.com/bruceblink/personal-agent-platform/actions/runs/47732553535) 成功；最终普通代码审查无重大问题。详见 [S2 合同与验收](PHASE-1-S2-CLI-ACCEPTANCE.md)。本地 Rust 测试未运行。
+状态：已完成并关闭。PR #16 已合并为 `689f2168a5908765c6cfa0c27feb5a051d3bcf01`。PR CI [47723173481](https://github.com/bruceblink/personal-agent-platform/actions/runs/47723173481)、合并后主线 CI [47732553535](https://github.com/bruceblink/personal-agent-platform/actions/runs/47732553535) 成功；最终普通代码审查无重大问题。详见 [S2 合同与验收](PHASE-1-S2-CLI-ACCEPTANCE.md)。本地 Rust 测试未运行。
 
 - [x] 所有命令及参数在打开数据库前完成数量、类型、范围预检；补完整 usage 和稳定错误分类。
 - [x] events/get 复用 S1 有界只读入口，仅接受可信稳定独立 rollback-mode 快照（CLI 固定 64 MiB 输入上限）；ack/cancel/submit 显式受控写入已存在的权威数据库，不隐式创建。拒绝 WAL 格式及 sidecar，不使用 immutable/nolock；查询结果代表快照而非实时状态。
