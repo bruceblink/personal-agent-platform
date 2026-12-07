@@ -125,3 +125,7 @@ PR #6–#10 合并 events、ack、get、cancel、submit 及相关修订，PR #11
 ## 9. 后续 Phase 1-S1
 
 原第 8 节记录历史未关闭事项。所有者随后变更单一 main 治理政策；Phase 0-G 不再作为分支保护阻断。S1 存储打开合同、候选实现边界及专项验收见 [Phase 1-S1 验收](PHASE-1-S1-OPENING-ACCEPTANCE.md)。完整 CLI 参数预检和严格只读命令接入仍属 S2；不将新增测试源码计作实际通过。
+
+## 10. Phase 1-S2
+
+S1 已由 PR #14 合并，并经 PR #15 关闭。当前 CLI 参数预检和只读快照/写入合同候选见 [Phase 1-S2 合同与验收](PHASE-1-S2-CLI-ACCEPTANCE.md)。原第 8、9 节是对应历史时点记录，不重新计作当前验收；不改变现有 migration 1、Runtime 和 Outbox 语义。

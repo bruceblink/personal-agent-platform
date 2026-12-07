@@ -54,6 +54,7 @@ dependencies = [
  "pap-domain",
  "pap-runtime",
  "pap-storage",
+ "rusqlite",
 ]
 
 [[package]]

@@ -31,7 +31,7 @@ Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消
 
 固定 Codex 0.167.0 已在独立 Linux namespace 中通过真实协议验收，模型输入全部为本地合成数据。实测 interrupt 后工具进程仍然存在；关闭本次独占 App Server 并回收后才确认没有剩余进程。后续 Adapter 必须实现和验证完整取消边界，不能把 interrupted 当作 Cancelled 证据。共享 App Server 的取消隔离与其他操作系统 sandbox 尚未验收。见 ADR 0004 与协议证据。
 
-Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。S1 已完成显式初始化、existing-only 打开、兼容打开和有界只读快照合同，证据见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。完整参数预检、全面 CLI 回归、生产 Adapter、真实进程取消、Tasks/System 工具、REST/SSE 和定时任务尚待实现。后续按开发计划推进 Phase 1-S2。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
+Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。S1 已完成显式初始化、existing-only 打开、兼容打开和有界只读快照合同，证据见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。S2 候选实现完整参数预检、events/get 有界只读快照及受控写入；实际验收见 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)。生产 Adapter、真实进程取消、Tasks/System 工具、REST/SSE 和定时任务尚待实现。后续按开发计划关闭 Phase 1-S2 实际验收后再进入 S3。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
 
 ## 验收
 

@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-2026-12-06：Phase 0 历史技术验收及正式命名已完成；所有者决定只保留唯一长期 main，Phase 0-G 仓库治理要求按新政策关闭，不证明任意不可信 PR 的强制隔离。Phase 1 已合并持久合成运行时、CLI 与 Workspace 迁移，完整 MVP 尚未验收；当前 S1 SQLite 打开合同的实现与验收见 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md) 和 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。
+2026-12-07：Phase 0 历史技术验收及正式命名完成；所有者采用唯一长期 main 分支，保留可信维护者假设及实际隔离要求。Phase 1-S1 已合并验收，当前实施 Phase 1-S2 CLI 合同；完整 MVP 尚未验收。以 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md)、[S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md) 和 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md) 为准。
 
 - Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
 - Workspace 按 `apps/`（可执行应用）与 `crates/`（可复用库）组织。`apps/cli` 的 `pap-cli` 包提供既有 `pap-storage` 命令；库仍为 `pap-domain`（实体、历史重放、证据与进程内授权）、`pap-runtime`（合成执行与持久存储接口）和 `pap-storage`（SQLite、队列、预算预留、事件与事务 Outbox）。
@@ -41,13 +41,15 @@ personal-agent-platform/
 
 ## CLI
 
-已初始化的合成数据库可通过新包入口使用原有命令：
+`pap-storage` 仅用于可信本地 host 的合成控制平面。五项命令保留原位置参数；查询与变更必须使用不同的目标路径。
 
-```text
-cargo run -p pap-cli --bin pap-storage --locked --offline -- events /path/to/state.sqlite3
+```sh
+cargo run -p pap-cli --bin pap-storage --locked --offline -- --help
+cargo run -p pap-cli --bin pap-storage --locked --offline -- events /path/to/snapshot.sqlite3 0 100
+cargo run -p pap-cli --bin pap-storage --locked --offline -- get /path/to/snapshot.sqlite3 task-id
 ```
 
-可执行文件名 `pap-storage` 及 events、ack、get、cancel、submit 参数合同保持不变。原 `cargo run -p pap-storage --bin pap-storage` 改为上述包入口；库的 recovery 示例命令不变。当前 CLI 仅用于可信本地 host 的合成数据；打开新数据库、完整参数预检及文件级只读边界仍待专项修复。禁止将迁移回归视为权限或完整功能验收。
+events/get 仅接受可信 host 提供的稳定独立 rollback-mode 快照，最大 64 MiB；查询为历史快照，不是实时 WAL 查询。由有权限的 host 另行生成一致快照，例如使用 SQLite 的 VACUUM INTO 创建尚不存在的输出文件；完成后保持该快照稳定，禁止直接复制活动数据库。生成快照属于独立受控操作，不计作 CLI 只读查询。不得将快照作为权威数据库提交任务或取消。ack/cancel/submit 写入已有权威数据库，不创建库。完整命令、错误分类、边界与验收见 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)。
 
 ## 文档
 
@@ -57,6 +59,7 @@ cargo run -p pap-cli --bin pap-storage --locked --offline -- events /path/to/sta
 - [Phase 0 验收与证据](docs/PHASE-0-ACCEPTANCE.md)
 - [Phase 1 持久化切片验收](docs/PHASE-1-PERSISTENCE-ACCEPTANCE.md)
 - [Phase 1-S1 SQLite 初始化与打开合同](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)
+- [Phase 1-S2 CLI 合同与完整回归](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)
 - [持久 Runtime 决策 ADR 0005](docs/adr/0005-durable-mock-runtime.md)
 - [领域与授权合同](docs/DOMAIN-CONTRACTS.md)
 - [威胁模型](docs/THREAT-MODEL.md)
