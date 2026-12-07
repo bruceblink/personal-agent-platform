@@ -32,10 +32,12 @@ cargo test --workspace --locked --offline
 
 ## S1 关闭记录
 
-- 合并提交：`8e85e797`。
+- 实施基线：`8ccc73aa750819b1928e60fd43a05b44ccffbddd`；PR #14 最终候选：`676090168c05f8e230775f515828e37bcc524535`。
+- 合并提交：`8e85e797a7b6409c12c753dcf7aabc5a5a66423d`。
+- [最终普通代码审查回执](https://github.com/bruceblink/personal-agent-platform/pull/14#issuecomment-7459710527)：通过，无实质意见或未关闭线程。
 - PR CI：[47661824676](https://github.com/bruceblink/personal-agent-platform/actions/runs/47661824676)。
 - 合并后 push CI：[47670064562](https://github.com/bruceblink/personal-agent-platform/actions/runs/47670064562)。
-- 证据范围：CI 已验证的实现与回归；本地 Rust 测试未运行；真实生产 Adapter、真实外部账户和跨平台原生运行仍未验证。
+- PR 和合并后 CI 均为 Linux、macOS、Windows 每平台 98/98，8 项新增回归通过，零失败/忽略。合并后限定 Linux 合成协议 10 项通过；PR 协议跳过不计通过。证据范围和历史记录见 [S1 合并核查](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7460330553)。本地 Rust 未独立复跑；任意脏库字节不变、活动 WAL 直接只读、生产 Adapter、真实外部账户和跨平台原生隔离均未验收。
 - 下一切片：Phase 1-S2 CLI 合同与完整回归。
 
 ## 回滚与范围
