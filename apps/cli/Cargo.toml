@@ -15,5 +15,8 @@ pap-domain = { path = "../../crates/pap-domain" }
 pap-runtime = { path = "../../crates/pap-runtime" }
 pap-storage = { path = "../../crates/pap-storage" }
 
+[dev-dependencies]
+rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled"] }
+
 [lints]
 workspace = true
