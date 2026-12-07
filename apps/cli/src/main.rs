@@ -83,29 +83,34 @@ fn number_arg(
 }
 
 fn parse_submit(args: &mut impl Iterator<Item = OsString>) -> ParseResult<TaskSubmission> {
-    let agent_id = AgentId::new(text_arg(args, "invalid agent-id")?)
-        .map_err(|_| "invalid agent-id")?;
+    let agent_id =
+        AgentId::new(text_arg(args, "invalid agent-id")?).map_err(|_| "invalid agent-id")?;
     let task_id = TaskId::new(text_arg(args, "invalid task-id")?).map_err(|_| "invalid task-id")?;
-    let session_id = SessionId::new(text_arg(args, "invalid session-id")?)
-        .map_err(|_| "invalid session-id")?;
+    let session_id =
+        SessionId::new(text_arg(args, "invalid session-id")?).map_err(|_| "invalid session-id")?;
     let run_id = RunId::new(text_arg(args, "invalid run-id")?).map_err(|_| "invalid run-id")?;
-    let action_id = ActionId::new(text_arg(args, "invalid action-id")?)
-        .map_err(|_| "invalid action-id")?;
-    let grant_id = GrantId::new(text_arg(args, "invalid grant-id")?).map_err(|_| "invalid grant-id")?;
+    let action_id =
+        ActionId::new(text_arg(args, "invalid action-id")?).map_err(|_| "invalid action-id")?;
+    let grant_id =
+        GrantId::new(text_arg(args, "invalid grant-id")?).map_err(|_| "invalid grant-id")?;
     let capability = CapabilityId::new(text_arg(args, "invalid capability")?)
         .map_err(|_| "invalid capability")?;
-    let capability_version = number_arg(args, 1, u64::from(u32::MAX), "invalid capability-version")?
-        as u32;
-    let resource = ResourceId::new(text_arg(args, "invalid resource")?)
-        .map_err(|_| "invalid resource")?;
+    let capability_version =
+        number_arg(args, 1, u64::from(u32::MAX), "invalid capability-version")? as u32;
+    let resource =
+        ResourceId::new(text_arg(args, "invalid resource")?).map_err(|_| "invalid resource")?;
     if !resource.as_str().starts_with("synthetic:") {
         return Err("resource must be synthetic");
     }
     let input = text_arg(args, "invalid input")?;
     let work_ms = number_arg(args, 0, MAX_SQL_INTEGER, "invalid work-ms")?;
     let output = text_arg(args, "invalid output")?;
-    let estimated_cost_microunits =
-        number_arg(args, 0, MAX_SQL_INTEGER, "invalid estimated-cost-microunits")?;
+    let estimated_cost_microunits = number_arg(
+        args,
+        0,
+        MAX_SQL_INTEGER,
+        "invalid estimated-cost-microunits",
+    )?;
     let request = MockRequest {
         capability,
         input,
@@ -155,8 +160,7 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> ParseResult<Invocation> {
             Operation::Events { cursor, limit }
         }
         "get" => Operation::Get(
-            TaskId::new(text_arg(&mut args, "invalid task-id")?)
-                .map_err(|_| "invalid task-id")?,
+            TaskId::new(text_arg(&mut args, "invalid task-id")?).map_err(|_| "invalid task-id")?,
         ),
         "ack" => Operation::Ack(number_arg(
             &mut args,
@@ -236,7 +240,10 @@ fn error_kind(error: &StoreError) -> &'static str {
 
 fn main() -> ExitCode {
     let mut args = env::args_os().skip(1).peekable();
-    if args.peek().is_some_and(|arg| arg == "--help" || arg == "-h") {
+    if args
+        .peek()
+        .is_some_and(|arg| arg == "--help" || arg == "-h")
+    {
         let _ = args.next();
         if args.next().is_none() {
             println!("{USAGE}");
