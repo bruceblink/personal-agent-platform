@@ -158,7 +158,11 @@ fn all_five_commands_preserve_durable_control_plane_contract() {
     let revision = queued.task.revision().to_string();
     let events = store.events_after(0, 200).unwrap();
     let first_id = events.first().unwrap().id;
-    assert!(store.pending_outbox(200).unwrap().iter().any(|e| e.id == first_id));
+    assert!(store
+        .pending_outbox(200)
+        .unwrap()
+        .iter()
+        .any(|e| e.id == first_id));
     drop(store);
 
     let snapshot = db.snapshot("queued.sqlite3");
@@ -175,7 +179,11 @@ fn all_five_commands_preserve_durable_control_plane_contract() {
 
     ok(invoke("ack", &path, &[&first_id.to_string()]));
     ok(invoke("ack", &path, &[&first_id.to_string()]));
-    error(invoke("ack", &path, &["9223372036854775807"]), 1, "ack failed: not_found");
+    error(
+        invoke("ack", &path, &["9223372036854775807"]),
+        1,
+        "ack failed: not_found",
+    );
     let mut store = SqliteStore::open_existing(&path).unwrap();
     assert_eq!(store.events_after(0, 200).unwrap(), events);
     assert!(store
@@ -185,7 +193,11 @@ fn all_five_commands_preserve_durable_control_plane_contract() {
         .all(|event| event.id != first_id));
     drop(store);
 
-    error(invoke("cancel", &path, &["cli-task", "0"]), 1, "cancel failed: stale_revision");
+    error(
+        invoke("cancel", &path, &["cli-task", "0"]),
+        1,
+        "cancel failed: stale_revision",
+    );
     assert!(ok(invoke("cancel", &path, &["cli-task", &revision])).contains("Cancelled"));
     let mut store = SqliteStore::open_existing(&path).unwrap();
     assert_eq!(store.get(&task).unwrap().task.state(), TaskState::Cancelled);
@@ -194,7 +206,11 @@ fn all_five_commands_preserve_durable_control_plane_contract() {
     assert!(ok(invoke("get", &snapshot, &["cli-task"])).contains("Queued"));
     let latest = db.snapshot("cancelled.sqlite3");
     assert!(ok(invoke("get", &latest, &["cli-task"])).contains("Cancelled"));
-    error(invoke("get", &latest, &["absent-task"]), 1, "get failed: not_found");
+    error(
+        invoke("get", &latest, &["absent-task"]),
+        1,
+        "get failed: not_found",
+    );
 }
 
 #[test]
@@ -305,15 +321,27 @@ fn snapshot_queries_reject_wal_and_sidecars_without_modification() {
     drop(store);
 
     let before = db.files();
-    error(invoke("events", &db.path(), &[]), 1, "events failed: unsupported_schema");
+    error(
+        invoke("events", &db.path(), &[]),
+        1,
+        "events failed: unsupported_schema",
+    );
     assert_eq!(db.files(), before);
     let snapshot = db.snapshot("snapshot.sqlite3");
     for suffix in ["-journal", "-wal", "-shm"] {
         let sidecar = db.0.join(format!("snapshot.sqlite3{suffix}"));
         fs::write(&sidecar, b"synthetic sidecar").unwrap();
         let before = db.files();
-        error(invoke("events", &snapshot, &[]), 1, "events failed: unsupported_schema");
-        error(invoke("get", &snapshot, &["task"]), 1, "get failed: unsupported_schema");
+        error(
+            invoke("events", &snapshot, &[]),
+            1,
+            "events failed: unsupported_schema",
+        );
+        error(
+            invoke("get", &snapshot, &["task"]),
+            1,
+            "get failed: unsupported_schema",
+        );
         assert_eq!(db.files(), before);
         fs::remove_file(sidecar).unwrap();
     }
@@ -339,9 +367,15 @@ fn submission_rejects_unregistered_disabled_and_non_sandbox_agents() {
     let disabled = agent("disabled", SecurityDomain::Sandbox);
     store.register_agent(&disabled).unwrap();
     store.set_agent_enabled(disabled.id(), false).unwrap();
-    store.register_agent(&agent("personal", SecurityDomain::Personal)).unwrap();
+    store
+        .register_agent(&agent("personal", SecurityDomain::Personal))
+        .unwrap();
     drop(store);
-    error(submit(&path, &submit_args("missing", "one")), 1, "submit failed: not_found");
+    error(
+        submit(&path, &submit_args("missing", "one")),
+        1,
+        "submit failed: not_found",
+    );
     error(
         submit(&path, &submit_args("disabled", "two")),
         1,
@@ -359,10 +393,7 @@ fn submission_rejects_unregistered_disabled_and_non_sandbox_agents() {
 
 #[test]
 fn queue_and_cost_budgets_reject_new_work_but_preserve_idempotency() {
-    let cases = [
-        (1, 100),
-        (2, 5),
-    ];
+    let cases = [(1, 100), (2, 5)];
     for (max_queued, max_cost) in cases {
         let db = TestDb::new();
         let path = db.path();
@@ -385,7 +416,11 @@ fn queue_and_cost_budgets_reject_new_work_but_preserve_idempotency() {
         let mut conflict = args.clone();
         conflict[9] = "different request".into();
         error(submit(&path, &conflict), 1, "submit failed: conflict");
-        error(submit(&path, &submit_args("agent", "second")), 1, "submit failed: capacity");
+        error(
+            submit(&path, &submit_args("agent", "second")),
+            1,
+            "submit failed: capacity",
+        );
         let mut store = SqliteStore::open_existing(&path).unwrap();
         assert_eq!(store.events_after(0, 200).unwrap(), events);
         assert_eq!(store.pending_outbox(200).unwrap(), pending);
