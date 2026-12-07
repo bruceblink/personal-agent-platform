@@ -1,8 +1,8 @@
 # Phase 1-S2 — CLI 合同与完整回归
 
-日期：2026-12-07。状态：实现候选，尚待实际三平台 CI、最终普通代码审查及合并后主线验收。
+日期：2026-12-07。状态：已完成并关闭。PR #16 已以 Rebase 合并为 `689f2168a5908765c6cfa0c27feb5a051d3bcf01`。PR CI 47723173481、合并后主线 CI 47732553535 成功；最终普通代码审查无重大问题。
 
-实施基线：main `77232626fa9d386798dade2e904ae24120856ca7`。PR #14 已完成 S1，PR #15 已关闭该阶段，主线 [CI 47720678863](https://github.com/bruceblink/personal-agent-platform/actions/runs/47720678863) 成功。用户要求在当前会话继续，不另建长期写入者。
+实施基线：main `77232626fa9d386798dade2e904ae24120856ca7`；合并结果：main `689f2168a5908765c6cfa0c27feb5a051d3bcf01`。PR #14 已完成 S1，PR #15 已关闭该阶段，PR #16 完成 S2 实现。PR CI [47723173481](https://github.com/bruceblink/personal-agent-platform/actions/runs/47723173481) 与合并后主线 CI [47732553535](https://github.com/bruceblink/personal-agent-platform/actions/runs/47732553535) 成功。用户要求在当前会话继续，不另建长期写入者。
 
 ## 1. 命令合同
 
@@ -45,4 +45,4 @@ cargo test --workspace --locked --offline
 
 ## 5. 限制与回滚
 
-不支持实时活动 WAL 的严格文件级只读查询，不提供自动快照、生产 Adapter、真实账户、REST/SSE 或 Capability Gateway。未修改 migration 1、存储实现、Runtime、工作流、工具链版本、许可或仓库设置；仅增加已锁定依赖的 CLI 测试引用。回滚代码与 CLI 文档时保留所有数据库及备份，不删除数据。S2 关闭后才进入 S3。
+不支持实时活动 WAL 的严格文件级只读查询，不提供自动快照、生产 Adapter、真实账户、REST/SSE 或 Capability Gateway。未修改 migration 1、存储实现、Runtime、工作流、工具链版本、许可或仓库设置；仅增加已锁定依赖的 CLI 测试引用。回滚代码与 CLI 文档时保留所有数据库及备份，不删除数据。S2 已关闭，下一执行切片为 S3。
