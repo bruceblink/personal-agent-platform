@@ -71,12 +71,12 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S2 — CLI 合同与完整回归
 
-状态：实现候选；前置 Phase 1-S1 已完成。当前会话实施 CLI 合同；最终普通审查、实际三平台 CI 与主线验收完成后才关闭 S2。见 [S2 合同与验收](PHASE-1-S2-CLI-ACCEPTANCE.md)。
+状态：已完成并关闭。PR #16 已以 Rebase 合并为 `689f2168a5908765c6cfa0c27feb5a051d3bcf01`。PR CI [47723173481](https://github.com/bruceblink/personal-agent-platform/actions/runs/47723173481)、合并后主线 CI [47732553535](https://github.com/bruceblink/personal-agent-platform/actions/runs/47732553535) 成功；最终普通代码审查无重大问题。详见 [S2 合同与验收](PHASE-1-S2-CLI-ACCEPTANCE.md)。本地 Rust 测试未运行。
 
-- [ ] 所有命令及参数在打开数据库前完成数量、类型、范围预检；补完整 usage 和稳定错误分类。
-- [ ] events/get 复用 S1 有界只读入口，仅接受可信稳定独立 rollback-mode 快照（CLI 固定 64 MiB 输入上限）；ack/cancel/submit 显式受控写入已存在的权威数据库，不隐式创建。拒绝 WAL 格式及 sidecar，不使用 immutable/nolock；查询结果代表快照而非实时状态。
-- [ ] 保留二进制名称、事件游标、ACK 幂等、取消 revision、合成提交契约。提交不授权或执行，取消意图不证明资源回收，成本输入由可信 host 提供。
-- [ ] 五项命令进程级验收：成功、拒绝、重启、无效参数与缺失库无持久副作用、陈旧 revision、排队/运行取消、幂等/冲突、未登记或禁用 Agent、非 Sandbox/非合成资源、队列及成本上限。处理 PR #7 P1 与 [PR #8 P2](https://github.com/bruceblink/personal-agent-platform/pull/8#discussion_r4795426312) 实质内容；迁移测试不代替全面回归。
+- [x] 所有命令及参数在打开数据库前完成数量、类型、范围预检；补完整 usage 和稳定错误分类。
+- [x] events/get 复用 S1 有界只读入口，仅接受可信稳定独立 rollback-mode 快照（CLI 固定 64 MiB 输入上限）；ack/cancel/submit 显式受控写入已存在的权威数据库，不隐式创建。拒绝 WAL 格式及 sidecar，不使用 immutable/nolock；查询结果代表快照而非实时状态。
+- [x] 保留二进制名称、事件游标、ACK 幂等、取消 revision、合成提交契约。提交不授权或执行，取消意图不证明资源回收，成本输入由可信 host 提供。
+- [x] 五项命令进程级验收：成功、拒绝、重启、无效参数与缺失库无持久副作用、陈旧 revision、排队/运行取消、幂等/冲突、未登记或禁用 Agent、非 Sandbox/非合成资源、队列及成本上限。处理 PR #7 P1 与 [PR #8 P2](https://github.com/bruceblink/personal-agent-platform/pull/8#discussion_r4795426312) 实质内容；迁移测试不代替全面回归。
 
 #### Phase 1-S3 — Capability Gateway 与 Tasks/System
 
@@ -216,7 +216,7 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
-唯一当前切片：Phase 1-S2；其余按第 3.2 节及 Phase 2–7 顺序等待。S1 合并基线为 `8e85e797`，[PR CI 47661824676](https://github.com/bruceblink/personal-agent-platform/actions/runs/47661824676) 与[合并后 CI 47670064562](https://github.com/bruceblink/personal-agent-platform/actions/runs/47670064562) 成功。Rust 本地测试未运行；该未验证项不阻塞文档推进，但不计为本地通过。
+唯一当前切片：Phase 1-S3；S2 已完成并关闭，其余按第 3.2 节及 Phase 2–7 顺序等待。S2 合并提交为 `689f2168a5908765c6cfa0c27feb5a051d3bcf01`；[PR CI 47723173481](https://github.com/bruceblink/personal-agent-platform/actions/runs/47723173481) 与[合并后 CI 47732553535](https://github.com/bruceblink/personal-agent-platform/actions/runs/47732553535) 成功，普通代码审查无重大问题。Rust 本地测试未运行；该未验证项不计为本地通过。
 
 - DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
 - AGENTS.md：执行规则及当前门禁摘要。
