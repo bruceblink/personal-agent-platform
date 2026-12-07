@@ -128,3 +128,7 @@ Outbox 与生命周期事件同事务写入。`pending_outbox` 返回有界待�
 ## 2026-12-06 Phase 1-S1：明确数据库打开合同
 
 保留 migration 1、固定 rusqlite 0.43.0、同步事务与已有数据。开启该固定依赖的 serialize feature，以安全的 deserialize_read_exact 实现有字节预算的只读内存快照（不引入 PAP unsafe 代码）。详细 API、信任前提、并发及失败语义见 [Phase 1-S1 合同及验收](../PHASE-1-S1-OPENING-ACCEPTANCE.md)。保留原 ADR 正文对应的历史实现与证据，不把候选实现视作已经通过验收。
+
+## 2026-12-07 Phase 1-S2：CLI 查询与变更边界
+
+复用 S1 的 ReadOnlySqliteStore 与 open_existing。events/get 只读稳定独立快照，固定 64 MiB 输入预算；ack/cancel/submit 是可信 host 对已有权威库的明确变更。先完成全部静态参数和范围校验，后访问路径；不使用 URI/immutable/nolock，不自动初始化或生成快照。详情见 [S2 合同与验收](../PHASE-1-S2-CLI-ACCEPTANCE.md)。此边界不授权真实账户或执行能力。
