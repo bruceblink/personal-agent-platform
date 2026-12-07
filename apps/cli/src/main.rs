@@ -237,7 +237,7 @@ fn error_kind(error: &StoreError) -> &'static str {
 fn main() -> ExitCode {
     let mut args = env::args_os().skip(1).peekable();
     if args.peek().is_some_and(|arg| arg == "--help" || arg == "-h") {
-        args.next();
+        let _ = args.next();
         if args.next().is_none() {
             println!("{USAGE}");
             return ExitCode::SUCCESS;
