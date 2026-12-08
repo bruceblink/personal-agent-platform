@@ -41,8 +41,30 @@ cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo test --workspace --locked --offline
 ```
 
-本会话容器未检测到 rustc/cargo/rustfmt，未独立执行 Rust 测试。最终 CI 和普通审查绑定实际提交，测试源码不等于已通过。合并后需核对主线 CI 及清理临时分支。不使用独立 Security Review 作为常规门禁。
+本会话容器未检测到 rustc/cargo/rustfmt，未独立执行 Rust 测试。最终 CI 和普通审查绑定实际提交，测试源码不等于已通过。PR #16 合并后的主线 CI 与源分支清理均已核验。见下列验收补记。不使用独立 Security Review 作为常规门禁。
 
 ## 5. 限制与回滚
 
 不支持实时活动 WAL 的严格文件级只读查询，不提供自动快照、生产 Adapter、真实账户、REST/SSE 或 Capability Gateway。未修改 migration 1、存储实现、Runtime、工作流、工具链版本、许可或仓库设置；仅增加已锁定依赖的 CLI 测试引用。回滚代码与 CLI 文档时保留所有数据库及备份，不删除数据。S2 已关闭，下一执行切片为 S3。
+
+## 6. 2026-12-08 主线恢复与竞争回归
+
+### S2 历史验收证据
+
+- [PR #16 最终普通代码审查](https://github.com/bruceblink/personal-agent-platform/pull/16#issuecomment-7469205194) 绑定 `33014e1077b366e894922e3acdc3b5deafb3091d`，无实质意见与未解决线程。
+- [PR CI 47723173481](https://github.com/bruceblink/personal-agent-platform/actions/runs/47723173481) 与 [合并后 CI 47732553535](https://github.com/bruceblink/personal-agent-platform/actions/runs/47732553535)：此前核查记录为三个平台各 104/104，包含 9 项 CLI 进程级回归，主线限定 Linux 合成协议 10 项通过，详见 [实际日志核查记录](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7470398741)。本地 Rust 未独立复跑。源分支已清理，PR #17 收口文档、PR #18 修正历史合并措辞。S2 功能不重复实施。
+
+### 本轮最新主线阻断
+
+- [CI 47776085813](https://github.com/bruceblink/personal-agent-platform/actions/runs/47776085813)：Windows durable 测试 `two_connections_cannot_claim_the_same_task` 在 claim_next 返回 Busy 时 unwrap panic；27/28 通过。该 run 对应合并文档的 main `9fdae66e9c7a4f8f4ca9d4a9f038a429f3b2f56d`。
+- 当前开发基线 main `d0d466b1e2d788683815d0fcb99cb6286cc71359` 的 [CI 47889027727](https://github.com/bruceblink/personal-agent-platform/actions/runs/47889027727) 为 failure：Linux、Windows、限定 Linux 协议成功，macOS 作业 cancelled。macOS 原始日志端点返回 BlobNotFound/404，无法判定取消原因。不得以此前绿灯替代当前基线。
+
+### 恢复候选范围
+
+ADR 0005 与既有实现允许 SQLite IMMEDIATE 事务在 250 ms busy timeout 后返回 Busy。原竞争测试误将返回 Busy 当作必定不可能发生的错误；另一处取消竞争测试使用 is_ok，无法区分陈旧 revision 与其他异常。现有日志不能证明实际发生重复领取或事务一致性损坏。
+
+本候选只修改存储测试及相关状态文档，不修改生产存储、busy timeout、Runtime、schema、依赖、工作流或仓库设置。测试专用重试仅针对合成数据、尚未执行外部操作的 Busy 事务竞争，最多 8 次尝试，前 7 次 Busy 间隔 10 ms；耗尽仍失败，不吞掉 Busy 或将其当作空队列。其他错误直接失败，取消竞争仅将明确 StaleRevision 视为合法落败。生产调用者不得从测试重试推导外部未知结果可重试。
+
+新增持有独立写锁的确定性测试：领取返回 Busy，释放锁后核对队列、claims、spent_actions、预留成本、generation、任务状态、revision、事件与 Outbox 无部分变更，随后确认唯一领取。原两连接竞争测试执行 4 轮独立临时数据库，并保留唯一领取、generation、预留、事件增量、Outbox 与取消互斥断言。不增加生产等待预算，不降低断言。
+
+状态：恢复候选，尚待最终普通代码审查、三平台实际 CI、合并及主线 CI。只有实际结果通过才进入 S3。容器无 Rust 工具链，本轮未在本地独立执行 Rust 测试；保留上述失败记录。
