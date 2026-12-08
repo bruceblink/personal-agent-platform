@@ -235,42 +235,132 @@ fn interrupted_claim_is_quarantined_fenced_and_reconciled_before_next_agent_task
     assert!(store.recover_interrupted(200).unwrap().is_empty());
 }
 
+// Only these synthetic, pre-execution transaction races may retry Busy.
+// Every attempt uses the existing 250 ms storage timeout. Exhaustion and
+// non-Busy errors fail the test; Busy is never interpreted as an empty queue.
+fn retry_busy<T>(mut operation: impl FnMut() -> Result<T, StoreError>) -> Result<T, StoreError> {
+    for _ in 0..7 {
+        match operation() {
+            Err(StoreError::Busy) => std::thread::sleep(std::time::Duration::from_millis(10)),
+            result => return result,
+        }
+    }
+    operation()
+}
+
+// Inspect the isolated test fixture directly, independently of task loading.
+// queue, claims, spent actions, reservations, reserved cost, task generation.
+fn claim_ledger(db: &TestDb) -> (i64, i64, i64, i64, i64, i64) {
+    let connection = rusqlite::Connection::open(db.path()).unwrap();
+    connection
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM queue),
+                    (SELECT COUNT(*) FROM claims),
+                    (SELECT COUNT(*) FROM spent_actions),
+                    (SELECT COUNT(*) FROM reservations),
+                    (SELECT COALESCE(SUM(cost),0) FROM reservations),
+                    (SELECT generation FROM tasks)",
+            [],
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                ))
+            },
+        )
+        .unwrap()
+}
+
 #[test]
-fn two_connections_cannot_claim_the_same_task() {
+fn held_writer_lock_returns_busy_without_partial_claim() {
     let db = TestDb::new();
     let owner = agent("one");
-    let input = submission(&owner, "race");
-    {
-        let mut s = db.open();
-        s.register_agent(&owner).unwrap();
-        s.submit(input.clone()).unwrap();
-    }
-    let gate = Arc::new(Barrier::new(2));
-    let mut threads = Vec::new();
-    for _ in 0..2 {
-        let path = db.path();
-        let gate = gate.clone();
-        let owner = owner.clone();
-        let input = input.clone();
-        threads.push(std::thread::spawn(move || {
-            let mut store = SqliteStore::open(path, limits()).unwrap();
-            let auth = policy(&[owner], &[input]);
-            gate.wait();
-            store.claim_next(&auth, 0).unwrap().is_some()
-        }));
-    }
-    assert_eq!(
-        threads
-            .into_iter()
-            .map(|t| usize::from(t.join().unwrap()))
-            .sum::<usize>(),
-        1
-    );
+    let input = submission(&owner, "held-lock");
+    let auth = policy(std::slice::from_ref(&owner), std::slice::from_ref(&input));
     let mut store = db.open();
-    assert_eq!(
-        store.get(&input.task_id).unwrap().task.state(),
-        TaskState::Running
-    );
+    store.register_agent(&owner).unwrap();
+    store.submit(input.clone()).unwrap();
+    let before = store.get(&input.task_id).unwrap();
+    let events = store.events_after(0, 200).unwrap();
+    let pending = store.pending_outbox(200).unwrap();
+    assert_eq!(claim_ledger(&db), (1, 0, 0, 1, 5, 0));
+
+    let mut blocker = rusqlite::Connection::open(db.path()).unwrap();
+    let lock = blocker
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .unwrap();
+    assert!(matches!(store.claim_next(&auth, 0), Err(StoreError::Busy)));
+    lock.rollback().unwrap();
+    drop(blocker);
+
+    let unchanged = store.get(&input.task_id).unwrap();
+    assert_eq!(unchanged.task.state(), TaskState::Queued);
+    assert_eq!(unchanged.task.revision(), before.task.revision());
+    assert_eq!(claim_ledger(&db), (1, 0, 0, 1, 5, 0));
+    assert_eq!(store.events_after(0, 200).unwrap(), events);
+    assert_eq!(store.pending_outbox(200).unwrap(), pending);
+
+    let claim = store.claim_next(&auth, 0).unwrap().unwrap();
+    assert_eq!(claim.ticket.task_id, input.task_id);
+    assert_eq!(claim.ticket.generation, 1);
+    assert!(store.claim_next(&auth, 0).unwrap().is_none());
+    assert_eq!(claim_ledger(&db), (0, 1, 1, 1, 5, 1));
+}
+
+#[test]
+fn two_connections_cannot_claim_the_same_task() {
+    // Repeat on independent databases without masking errors or weakening
+    // the exactly-one-claim assertion. Open both connections before spawning
+    // to avoid coupling the test barrier to an opening failure.
+    for _ in 0..4 {
+        let db = TestDb::new();
+        let owner = agent("one");
+        let input = submission(&owner, "race");
+        let events = {
+            let mut store = db.open();
+            store.register_agent(&owner).unwrap();
+            store.submit(input.clone()).unwrap();
+            store.events_after(0, 200).unwrap()
+        };
+        let connections = [db.open(), db.open()];
+        let gate = Arc::new(Barrier::new(2));
+        let mut threads = Vec::new();
+        for mut store in connections {
+            let gate = gate.clone();
+            let owner = owner.clone();
+            let input = input.clone();
+            threads.push(std::thread::spawn(move || {
+                let auth = policy(&[owner], &[input]);
+                gate.wait();
+                retry_busy(|| store.claim_next(&auth, 0))
+                    .unwrap()
+                    .map(|claim| claim.ticket)
+            }));
+        }
+        let claims: Vec<_> = threads
+            .into_iter()
+            .filter_map(|thread| thread.join().unwrap())
+            .collect();
+        assert_eq!(claims.len(), 1);
+        assert_eq!(claims[0].task_id, input.task_id);
+        assert_eq!(claims[0].generation, 1);
+
+        let mut store = db.open();
+        assert_eq!(
+            store.get(&input.task_id).unwrap().task.state(),
+            TaskState::Running
+        );
+        assert_eq!(claim_ledger(&db), (0, 1, 1, 1, 5, 1));
+        let committed = store.events_after(0, 200).unwrap();
+        assert!(committed.starts_with(&events));
+        // Task and Run each start once; Action admits, queues and starts.
+        assert_eq!(committed.len(), events.len() + 5);
+        assert_eq!(store.pending_outbox(200).unwrap(), committed);
+    }
 }
 
 #[test]
@@ -322,19 +412,25 @@ fn queued_cancellation_and_claim_compete_atomically() {
         store.register_agent(&owner).unwrap();
         store.submit(input.clone()).unwrap();
     }
+    let mut cancelling_store = db.open();
+    let mut store = db.open();
     let gate = Arc::new(Barrier::new(2));
     let g = gate.clone();
-    let path = db.path();
     let id = input.task_id.clone();
     let cancelling = std::thread::spawn(move || {
-        let mut s = SqliteStore::open(path, limits()).unwrap();
         g.wait();
-        s.cancel(&id, 2).is_ok()
+        match retry_busy(|| cancelling_store.cancel(&id, 2)) {
+            Ok(record) => {
+                assert_eq!(record.task.state(), TaskState::Cancelled);
+                true
+            }
+            Err(StoreError::Domain(DomainError::StaleRevision)) => false,
+            Err(error) => panic!("unexpected cancellation error: {error:?}"),
+        }
     });
-    let mut store = db.open();
     let auth = policy(&[owner], std::slice::from_ref(&input));
     gate.wait();
-    let claimed = store.claim_next(&auth, 0).unwrap().is_some();
+    let claimed = retry_busy(|| store.claim_next(&auth, 0)).unwrap().is_some();
     let cancelled = cancelling.join().unwrap();
     assert_ne!(claimed, cancelled);
     assert_eq!(
@@ -344,6 +440,18 @@ fn queued_cancellation_and_claim_compete_atomically() {
         } else {
             TaskState::Running
         }
+    );
+    assert_eq!(
+        claim_ledger(&db),
+        if cancelled {
+            (0, 0, 0, 0, 0, 0)
+        } else {
+            (0, 1, 1, 1, 5, 1)
+        }
+    );
+    assert_eq!(
+        store.pending_outbox(200).unwrap(),
+        store.events_after(0, 200).unwrap()
     );
 }
 

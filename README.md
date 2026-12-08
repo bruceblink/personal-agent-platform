@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-2026-12-07：Phase 0 历史技术验收及正式命名完成；所有者采用唯一长期 main 分支，保留可信维护者假设及实际隔离要求。Phase 1-S1 已合并验收，当前实施 Phase 1-S2 CLI 合同；完整 MVP 尚未验收。以 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md)、[S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md) 和 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md) 为准。
+2026-12-08：Phase 0 历史技术验收及正式命名完成；所有者采用唯一长期 main 分支，保留可信维护者假设及实际隔离要求。Phase 1-S1、Phase 1-S2 已合并验收。下一功能切片为 Phase 1-S3 Capability Gateway 与 Tasks/System，先恢复当前主线 CI；完整 MVP 尚未验收。以 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md)、[S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md) 和 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md) 为准。
 
 - Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
 - Workspace 按 `apps/`（可执行应用）与 `crates/`（可复用库）组织。`apps/cli` 的 `pap-cli` 包提供既有 `pap-storage` 命令；库仍为 `pap-domain`（实体、历史重放、证据与进程内授权）、`pap-runtime`（合成执行与持久存储接口）和 `pap-storage`（SQLite、队列、预算预留、事件与事务 Outbox）。
