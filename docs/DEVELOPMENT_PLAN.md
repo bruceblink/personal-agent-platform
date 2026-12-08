@@ -15,6 +15,8 @@
 
 dot 是唯一长期功能研发责任主体；周期核查只核验与增量交接。不以本次计划文档更新和合并授权扩大代码、设置、真实账户、部署或发布权限。不以 Issue 评论代表 dot 已接收或启动。
 
+2026-12-08 所有者决定：纯文档与已知非执行文件变更不触发 GitHub Actions Rust CI。push/main 和 pull_request 均以 .github/workflows/ci.yml 的 paths-ignore 为唯一过滤配置；仅当完整 diff 全部匹配过滤规则时才不启动工作流。范围为根目录 Markdown/MDX、各级 README.md/AGENTS.md、docs 内 Markdown/MDX 与静态图片、docs/evidence 内 JSON/TXT 历史证据以及根目录 LICENSE/NOTICE（含扩展名）。不使用 docs/** 或全部 JSON/YAML/TXT 的宽泛排除。任意代码、测试、脚本、Schema、依赖、锁文件、构建/工具链、工作流及未知路径变更均保留适用 CI；混合变更必须运行。workflow_dispatch 保留，特权协议仍限定 main push/dispatch。纯文档 PR 保留最终普通审查、完整 diff、链接/格式与事实一致性验收；不要求新 Rust CI，不将未触发记作通过，也不阻塞合并。若存在影响构建/运行的文档输入、实质缺陷或证据疑问，必须执行相关专项验证，必要时手动 CI。此规则仅适用于 PAP，不改写历史失败记录或取消实际功能、安全隔离验收。
+
 ## 2. Phase 0 — 架构初始化
 
 - [x] GPL-3.0-only 完整许可、Cargo workspace 许可声明与两个聚焦 crate。
