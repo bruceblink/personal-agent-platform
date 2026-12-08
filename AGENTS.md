@@ -23,7 +23,7 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 
 ## 当前开发状态
 
-截至 2026-12-06，Phase 0 历史技术验收与正式命名已完成；Phase 0-G 按所有者单一 main 治理决策关闭（非新增技术隔离证明）。Phase 1-S1 已由 PR #14 合并并通过适用 CI，下一切片为 Phase 1-S2；完整 Phase 1 尚未验收。pap-domain 提供领域与授权证据；pap-runtime 提供合成执行及 TaskStore；pap-storage 实现 SQLite migration 1、可恢复队列与事务 Outbox；apps/cli 提供 pap-storage。Rust 1.100.1 和 rusqlite 0.43.0 保持固定。S1 合同与实际验收参见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。
+截至 2026-12-08，Phase 0 历史技术验收和正式命名完成，Phase 0-G 按所有者单一 main 治理政策关闭（非新增技术隔离证明）。Phase 1-S1、Phase 1-S2 已分别由 PR #14、#16 合并并通过适用 CI；完整 Phase 1 尚未验收。下一功能切片为 Phase 1-S3，先关闭当前主线 CI 竞争回归恢复门禁。以 [开发计划](docs/DEVELOPMENT_PLAN.md) 及 [S2 验收记录](docs/PHASE-1-S2-CLI-ACCEPTANCE.md) 为准。Rust 1.100.1、rusqlite 0.43.0、SQLite migration 1 及现有 Workspace 边界保持固定。
 
 Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间。Policy 仍只授权 Sandbox 的 SyntheticRead。持久路径以 SQLite 为唯一权威记录，领取意图先提交再执行，ID 不复用；当前 Policy 在每次领取和开始前重新核验。授权 Context 不序列化。纯内存 dispatch_mock 保留 Phase 0 的可信 host 串行前提。
 
@@ -31,7 +31,7 @@ Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消
 
 固定 Codex 0.167.0 已在独立 Linux namespace 中通过真实协议验收，模型输入全部为本地合成数据。实测 interrupt 后工具进程仍然存在；关闭本次独占 App Server 并回收后才确认没有剩余进程。后续 Adapter 必须实现和验证完整取消边界，不能把 interrupted 当作 Cancelled 证据。共享 App Server 的取消隔离与其他操作系统 sandbox 尚未验收。见 ADR 0004 与协议证据。
 
-Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。S1 已完成显式初始化、existing-only 打开、兼容打开和有界只读快照合同，证据见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。S2 候选实现完整参数预检、events/get 有界只读快照及受控写入；实际验收见 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)。生产 Adapter、真实进程取消、Tasks/System 工具、REST/SSE 和定时任务尚待实现。后续按开发计划关闭 Phase 1-S2 实际验收后再进入 S3。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
+Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。S1 已完成显式初始化、existing-only 打开、兼容打开和有界只读快照合同，证据见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。S2 已合并验收完整参数预检、events/get 有界只读快照及受控写入；实际验收和后续主线恢复状态见 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)。生产 Adapter、真实进程取消、Tasks/System 工具、REST/SSE 和定时任务尚待实现。后续先恢复当前主线 CI，再按开发计划进入 Phase 1-S3；不重复 S1/S2。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
 
 ## 验收
 
