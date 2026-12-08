@@ -1,8 +1,8 @@
 # Personal Agent Platform — 主线开发计划
 
 版本：v0.5
-日期：2026-12-07
-状态：Phase 0 历史技术验收与正式命名已完成；Phase 0-G 仓库治理按所有者新决策关闭，保留受授权维护者信任假设与残余风险。Phase 1-S1 已完成并关闭；当前唯一切片为 Phase 1-S2，新增实现须经实际验收后才进入 S3。
+日期：2026-12-08
+状态：Phase 0 历史技术验收与正式命名已完成；Phase 0-G 按所有者单一 main 治理政策关闭，保留可信维护者假设与残余风险。Phase 1-S1、Phase 1-S2 已验收关闭。下一功能切片为 Phase 1-S3；先完成当前主线 CI 恢复与竞争回归，不重复已验收功能。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -80,7 +80,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S3 — Capability Gateway 与 Tasks/System
 
-状态：待实施；前置 Phase 1-S2。
+状态：下一功能切片；Phase 1-S2 已关闭。当前主线 CI 恢复候选须先通过最终普通审查、适用三平台 CI、合并和主线 CI。最新竞争回归及验收限制见 [S2 验收补记](PHASE-1-S2-CLI-ACCEPTANCE.md#6-2026-12-08-主线恢复与竞争回归)。在恢复门禁关闭前不启动 S3 功能代码。
 
 - [ ] 最小 Capability Gateway、Provider 接口、细粒度授权、撤销、主体/参数/资源绑定、默认拒绝、隔离要求和有界审计。
 - [ ] Tasks/System 只读合成工具及结构化有界输出；不接入真实私人账户。
@@ -216,7 +216,7 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
-唯一当前切片：Phase 1-S3；S2 已完成并关闭，其余按第 3.2 节及 Phase 2–7 顺序等待。S2 合并提交为 `689f2168a5908765c6cfa0c27feb5a051d3bcf01`；[PR CI 47723173481](https://github.com/bruceblink/personal-agent-platform/actions/runs/47723173481) 与[合并后 CI 47732553535](https://github.com/bruceblink/personal-agent-platform/actions/runs/47732553535) 成功，普通代码审查无重大问题。Rust 本地测试未运行；该未验证项不计为本地通过。
+唯一下一功能切片：Phase 1-S3；S1/S2 的历史技术验收保留。当前先恢复主线 CI（见 [S2 验收补记](PHASE-1-S2-CLI-ACCEPTANCE.md#6-2026-12-08-主线恢复与竞争回归)），通过后按第 3.2 节及 Phase 2–7 顺序推进。S2 合并提交 `689f2168a5908765c6cfa0c27feb5a051d3bcf01` 的 [PR CI 47723173481](https://github.com/bruceblink/personal-agent-platform/actions/runs/47723173481)、[主线 CI 47732553535](https://github.com/bruceblink/personal-agent-platform/actions/runs/47732553535) 及最终普通审查均通过；本地 Rust 未独立复跑。
 
 - DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
 - AGENTS.md：执行规则及当前门禁摘要。
