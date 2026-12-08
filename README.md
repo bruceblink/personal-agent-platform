@@ -6,19 +6,103 @@
 
 ## 当前状态
 
-2026-12-08：Phase 0 历史技术验收及正式命名完成；所有者采用唯一长期 main 分支，保留可信维护者假设及实际隔离要求。Phase 1-S1、Phase 1-S2 已合并验收。下一功能切片为 Phase 1-S3 Capability Gateway 与 Tasks/System，先恢复当前主线 CI；完整 MVP 尚未验收。以 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md)、[S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md) 和 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md) 为准。
+截至 2026-12-08，PAP 处于 **Agent 基础设施原型阶段**。Phase 0、Phase 1-S1 和 Phase 1-S2 已完成验收；[PR #19](https://github.com/bruceblink/personal-agent-platform/pull/19) 已合并并通过主线恢复验收。下一实施切片为 **Phase 1-S3 — Capability Gateway 与 Tasks/System**。完整 Runtime MVP 尚未验收，当前执行路径仅支持合成 Mock，并非可执行真实办公任务的产品。
 
-- Rust 为主要语言，GPUI Kit 为原生桌面客户端的优先技术选型。
-- Workspace 按 `apps/`（可执行应用）与 `crates/`（可复用库）组织。`apps/cli` 的 `pap-cli` 包提供既有 `pap-storage` 命令；库仍为 `pap-domain`（实体、历史重放、证据与进程内授权）、`pap-runtime`（合成执行与持久存储接口）和 `pap-storage`（SQLite、队列、预算预留、事件与事务 Outbox）。
-- Mock 通过相对逻辑时间模拟完成、超时和取消；不依赖线程休眠，不代表真实执行或进程取消。
-- Rust 固定为 `1.100.1`；rusqlite 固定为 `0.43.0`，使用 bundled SQLite。历史本地 Linux 通过 65 项单元测试、21 项集成测试和 2 项编译约束文档测试。后续 CLI 迁移增加两项进程级回归，2026-12-06 计划修订前的主线 CI 47629727108 成功；各次实际提交和结果见阶段验收记录。
-- 排队任务重启后可以恢复。已领取但缺失结果的任务，由可信 host 在停止旧执行器后显式恢复为 `OutcomeUnknown`，保留 Agent、并发与成本占用，直到明确核验结果和资源回收。不会自动重放未知执行。
-- Codex `0.167.0` 在隔离 Linux 中通过 10 组真实协议检查，使用本地合成模型。取消验收依赖 interrupt、关闭独占 App Server 和后代回收的完整流程。仅收到 interrupted 事件不能确认资源已释放。
-- 单用户、本地优先、模块化单体，逐步扩展至远程 Worker。
-- 首期仅允许明确授权的有界只读能力；安全隔离从第一阶段开始。
-- 独立于 Ramag Platform、Diskloom 和 ForgeLab。
-- 项目许可证：GNU General Public License v3.0 only（`GPL-3.0-only`）。
-- 正式项目名称已确认；商标清查、商业化及分发策略待确定。
+- 技术基线：Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体；桌面端优先 GPUI Kit。
+- 最近已验收主线提交：[51991e8026502671840f198eac2ca509f1f5998b](https://github.com/bruceblink/personal-agent-platform/commit/51991e8026502671840f198eac2ca509f1f5998b)。
+- [主线 CI 48046520796](https://github.com/bruceblink/personal-agent-platform/actions/runs/48046520796)：Linux、macOS、Windows 各 105 项测试通过，零失败、零忽略；限定 Linux 的真实 Codex 0.167.0 隔离协议检查 10 项通过。315 为跨平台累计测试通过次数，不是不同测试的数量。未独立复跑本地 Rust。
+- 唯一长期分支为 main；临时 PR 分支通过普通审查和 CI 后合并并清理。已合并的 PR #19 源分支尚待清理。不要求 GitHub 分支保护或 Rulesets，不取消实际隔离、权限和证据要求。
+- 独立于 Ramag Platform、Diskloom 和 ForgeLab；自有代码采用 GPL-3.0-only。正式名称已确认，商标清查、商业化及分发策略待确定。
+
+阶段顺序以 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md) 为准。该计划中此前的主线恢复候选状态已由 [PR #19 合并后验收证据](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7514988197) 补齐，后续随实施切片同步，不重复建设恢复机制。
+
+## 产品架构与实现范围
+
+下图为目标产品架构及当前实现范围，不表示所有模块均已存在于代码库。绿色实线框为已实现的基础能力，蓝色框为下一实施切片，灰色虚线框为待开发模块。
+
+```mermaid
+flowchart TB
+    Desktop["GPUI Desktop"]
+    Mobile["移动端 Mobile"]
+    Web["Web 客户端"]
+    Manager["Manager / REST API / SSE"]
+    Scheduler["Event Engine / 持久化调度"]
+    Memory["长期记忆"]
+    CLI["CLI 控制平面"]
+    subgraph Core["Agent Runtime 基础内核"]
+        Runtime["pap-runtime：Mock Harness 与持久执行"]
+        Domain["pap-domain：领域模型与授权"]
+        Storage["pap-storage：SQLite / 队列 / Outbox"]
+        Runtime --> Domain
+        Storage --> Runtime
+        Storage --> Domain
+    end
+    Gateway["Capability Gateway"]
+    Adapter["真实 Harness Adapter"]
+    Providers["Tasks / System 与个人能力"]
+    Worker["Remote Worker / Computer Use"]
+
+    Desktop -.-> Manager
+    Mobile -.-> Manager
+    Web -.-> Manager
+    Manager -.-> Runtime
+    Manager -.-> Scheduler
+    Manager -.-> Memory
+    Scheduler -.-> Runtime
+    CLI --> Storage
+    Runtime -.-> Gateway
+    Runtime -.-> Adapter
+    Gateway -.-> Providers
+    Adapter -.-> Worker
+
+    classDef implemented fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px
+    classDef next fill:#dbeafe,stroke:#2563eb,color:#1e3a8a,stroke-width:2px
+    classDef planned fill:#f3f4f6,stroke:#6b7280,color:#374151,stroke-dasharray:5 3
+    class CLI,Runtime,Domain,Storage implemented
+    class Gateway next
+    class Desktop,Mobile,Web,Manager,Scheduler,Memory,Adapter,Providers,Worker planned
+```
+
+当前仅有三个 Rust 库和一个 CLI 应用。实际代码依赖为 CLI 依赖 storage、runtime 和 domain；storage 依赖 runtime 与 domain；runtime 依赖 domain。图中待开发的客户端及服务连接表示规划关系，不是现有运行路径。Tasks/System 的合成只读提供器属于 S3；真实个人能力、远程设备与办公操作在后续阶段实施。
+
+## 已实现功能
+
+- **领域模型（pap-domain）：** Agent、Session、Task、Run、Action、Capability、Grant 与 Evidence；强类型标识、关联校验、独立生命周期、revision、历史重放和终态保护。
+- **授权系统：** Policy 与私有 AuthorizedContext，绑定签发者、策略版本、主体、能力版本、资源、参数及预算；支持授权撤销、过期拒绝、一次性消费、防重放及执行前复核。目前仅 Sandbox 的 SyntheticRead 可授权执行；Personal、Development、Office、System 安全域尚不开放真实执行。
+- **合成执行（pap-runtime）：** 确定性 Mock Harness，单 Task、单 Run、单 Action 闭环；逻辑时间、成功/失败/超时/取消/输出超限；并发、队列、输入输出字节、时长与成本准入。逻辑预算不等于 OS 资源隔离，成本预留不等于实际账单。
+- **持久队列与 SQLite（pap-storage）：** migration 1、WAL、FULL 同步、外键、完整性与 Schema 校验、持久配置恢复、显式初始化、已有库打开、严格只读快照、幂等提交、每 Agent 串行、全局并发、队列及成本预留。默认配置为 64 个 Agent、10,000 个保留任务、256 个排队任务、4 个全局活动任务；可由 StoreLimits 配置，不是产品固定容量。
+- **恢复与一致性：** 原子记录执行意图；显式恢复中断任务为 OutcomeUnknown，保持资源占用直到核验结果和回收证据；generation 拒绝迟到写入。排队取消可以终结，运行中 Cancelling 只是取消意图。未知结果不自动重放。并发写锁冲突通过 Busy 回归验证，不吞掉错误或增加生产超时。
+- **事件与事务 Outbox：** 事件、状态和资源变更同事务提交；稳定事件 ID、游标分页、重放、单事件幂等 ACK。尚无外部事件投递器，不承诺外部副作用 exactly-once。
+- **CLI 控制平面（apps/cli）：** submit、get、events、ack、cancel；参数预检、稳定错误分类、完整 usage、缺失库不隐式创建。get/events 只读稳定独立快照，最大 64 MiB 输入镜像；其余三项显式写入已有权威库。
+- **真实协议验证：** 固定 Codex 0.167.0 在隔离 Linux 环境与本地合成模型进行 10 项真实协议检查，包括握手、流事件、审批拒绝、只读和网络限制、中断及独占 App Server 关闭后进程回收。interrupted 不等于后代进程已退出。该探针不是已经接入 Runtime 的生产 Harness Adapter。
+
+[领域与授权合同](docs/DOMAIN-CONTRACTS.md) · [持久化验收](docs/PHASE-1-PERSISTENCE-ACCEPTANCE.md) · [S1 验收](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md) · [S2 验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)
+
+## 开发进度
+
+### Phase 0 与 Phase 1 — Agent Runtime MVP
+
+- [x] Phase 0 — 架构初始化、领域模型、授权 Mock 与限定 Linux 真实协议验证。
+- [x] Phase 0-G — 单一主线治理（按所有者政策变更关闭，不代表新增不可信代码隔离证明）。
+- [x] Phase 1-S1 — SQLite 初始化与打开合同（PR #14、#15）。
+- [x] Phase 1-S2 — CLI 合同与完整回归（PR #16、#17、#18）。
+- [x] 主线并发竞争回归修复与验收（PR #19）。
+- [ ] **下一切片：Phase 1-S3 — Capability Gateway 与 Tasks/System。**
+- [ ] Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期。
+- [ ] Phase 1-S5 — Manager、REST/CLI 与 SSE。
+- [ ] Phase 1-S6 — 持久化调度器。
+- [ ] Phase 1-S7 — 完整 MVP 验收。
+
+### 后续产品阶段
+
+- [ ] Phase 2 — Personal Capabilities：真实个人能力及相关授权。
+- [ ] Phase 3 — Event-driven Automation：事件引擎与自动化。
+- [ ] Phase 4 — Remote Worker：远程设备、身份与可靠执行。
+- [ ] Phase 5 — Computer Use：受控计算机及办公操作。
+- [ ] Phase 6 — GPUI Desktop：原生桌面客户端。
+- [ ] Phase 7 — Productization：产品化及交付。
+
+长期记忆、真实大模型 Provider、多 Action 编排、多 Agent 协作和移动端等尚未实现；不将设计图或协议探针视为实际产品交付。后续各阶段的详细范围与退出条件见 [开发计划](docs/DEVELOPMENT_PLAN.md)。
 
 ## 仓库结构
 
