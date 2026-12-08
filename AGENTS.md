@@ -21,6 +21,8 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 - DEVELOPMENT_PLAN.md 是唯一实施队列。不得将历史通过、已合并或 skipped 等同当前门禁关闭。
 - 只保留唯一长期 main，允许临时 PR 分支；按所有者明确授权在最终普通审查、适用 CI 与回归验收通过后自动合并，安全清理已合并分支。不要求分支保护或 Rulesets，不取消实际安全边界。
 
+- 2026-12-08 所有者决定：纯文档与已知非执行文件变更不触发 GitHub Actions Rust CI。push/main 和 pull_request 均以 .github/workflows/ci.yml 的 paths-ignore 为唯一过滤配置；仅当完整 diff 全部匹配过滤规则时才不启动工作流。范围为根目录 Markdown/MDX、各级 README.md/AGENTS.md、docs 内 Markdown/MDX 与静态图片、docs/evidence 内 JSON/TXT 历史证据以及根目录 LICENSE/NOTICE（含扩展名）。不使用 docs/** 或全部 JSON/YAML/TXT 的宽泛排除。任意代码、测试、脚本、Schema、依赖、锁文件、构建/工具链、工作流及未知路径变更均保留适用 CI；混合变更必须运行。workflow_dispatch 保留，特权协议仍限定 main push/dispatch。纯文档 PR 保留最终普通审查、完整 diff、链接/格式与事实一致性验收；不要求新 Rust CI，不将未触发记作通过，也不阻塞合并。若存在影响构建/运行的文档输入、实质缺陷或证据疑问，必须执行相关专项验证，必要时手动 CI。此规则仅适用于 PAP，不改写历史失败记录或取消实际功能、安全隔离验收。
+
 ## 当前开发状态
 
 截至 2026-12-08，Phase 0 历史技术验收和正式命名完成，Phase 0-G 按所有者单一 main 治理政策关闭（非新增技术隔离证明）。Phase 1-S1、Phase 1-S2 已分别由 PR #14、#16 合并并通过适用 CI；完整 Phase 1 尚未验收。下一功能切片为 Phase 1-S3，先关闭当前主线 CI 竞争回归恢复门禁。以 [开发计划](docs/DEVELOPMENT_PLAN.md) 及 [S2 验收记录](docs/PHASE-1-S2-CLI-ACCEPTANCE.md) 为准。Rust 1.100.1、rusqlite 0.43.0、SQLite migration 1 及现有 Workspace 边界保持固定。
