@@ -249,3 +249,9 @@ Outbox 和对应事件同事务写入。重复读取可返回同一个稳定 eve
 核心验证包括事务失败回滚、两连接领取竞争、容量与成本预留、精确幂等、授权撤销、取消竞争、进程中断后的未知状态、领取代次、完整核验、损坏历史、未知 schema、Outbox 重放与单事件 ACK。测试实现与实际通过结果分别记录，不能相互替代。
 
 源码：[持久应用合同](../crates/pap-runtime/src/durable.rs)、[SQLite 实现](../crates/pap-storage/src/lib.rs)、[数据恢复](../crates/pap-storage/src/data.rs)、[集成测试](../crates/pap-storage/tests/durable.rs)。
+
+## 12. Phase 1-S3 合成 Capability Gateway（实现候选）
+
+`pap_runtime::gateway` 新增固定 tasks.list / system.get_metrics 只读合成路由。请求采用与既有 Mock 不同的 version 2 规范字节；能力版本仍为 1。Gateway 复用 Policy、AuthorizedContext 和现有单 Action 生命周期，在执行前核对实体、路由、资源、版本与完整参数并消费授权；仅封闭内置 Provider，输出明确标注 synthetic。进程内有界尝试审计达到容量后拒绝，不保存原始输入或结果。原持久 Mock 合同不变，不能将其结果冒充 Gateway 或真实 Provider。可信 host 串行前提、Sandbox/SyntheticRead、逻辑预算与非序列化授权边界保持不变。
+
+完整请求与结果、拒绝和审计语义、实际测试与未验收范围见 [S3 网关合同及验收](PHASE-1-S3-GATEWAY-ACCEPTANCE.md)。该实现候选不代表持久 Gateway、真实 Harness 或完整 S3 已关闭；以实际最终 PR 和主线验收为准。

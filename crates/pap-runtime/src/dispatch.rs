@@ -79,6 +79,29 @@ pub fn dispatch_mock(
         return Err(DispatchError::RequestMismatch);
     }
 
+    let capability = invocation.capability().clone();
+    dispatch_authorized(policy, context, entities, control, |budget| {
+        MockHarness::new(vec![capability], budget.execution_budget()).run_with_completion(
+            request,
+            control.timeline,
+            control.completion,
+        )
+    })
+}
+
+// The callback is crate-private and only called by trusted synthetic dispatchers.
+pub(crate) fn dispatch_authorized(
+    policy: &mut Policy,
+    context: AuthorizedContext,
+    entities: ExecutionEntities<'_>,
+    control: DispatchControl,
+    execute: impl FnOnce(pap_domain::ResourceBudget) -> MockExecution,
+) -> Result<DispatchReport, DispatchError> {
+    entities
+        .action
+        .validate_ready(entities.task, entities.run, entities.session)?;
+    let invocation = entities.action.invocation();
+
     // Stage state changes so rejected admission never partially changes records.
     let mut task = entities.task.clone();
     let mut run = entities.run.clone();
@@ -90,11 +113,7 @@ pub fn dispatch_mock(
     }
 
     let budget = policy.consume(context, invocation, control.now_ms, control.load)?;
-    let execution = MockHarness::new(
-        vec![invocation.capability().clone()],
-        budget.execution_budget(),
-    )
-    .run_with_completion(request, control.timeline, control.completion);
+    let execution = execute(budget);
     let state = match execution.outcome {
         RunOutcome::Succeeded { .. } => TaskState::Succeeded,
         RunOutcome::TimedOut => TaskState::TimedOut,
