@@ -2,7 +2,7 @@
 
 ## 项目目标
 
-Personal Agent Platform 是独立的个人智能代理平台，不是通用桌面工具集合。主要语言为 Rust，桌面客户端优先 GPUI Kit。实现前阅读 [产品与系统架构设计](docs/DESIGN.md) 和 [主线开发计划](docs/DEVELOPMENT_PLAN.md)。以开发计划中最早未完成且获准实施的切片为唯一实施范围。dot 是唯一长期功能研发责任主体；周期核查不启动并行写入者。
+Personal Agent Platform 是独立的个人智能代理平台，不是通用桌面工具集合。主要语言为 Rust，桌面客户端优先 GPUI Kit。实现前阅读 [产品与系统架构设计](docs/DESIGN.md) 和 [主线开发计划](docs/DEVELOPMENT_PLAN.md)。按开发计划 v0.6 两条有序轨道实施，每轨只处理最早满足依赖且获准的切片。dot 是唯一长期功能研发责任主体；所有者明确授权的当前会话可实施指定切片，需先核查在途工作。周期核查不启动并行写入者。
 
 ## 工程约束
 
@@ -19,11 +19,14 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 - 只提交聚焦改动，保留已有用户数据和代码。不擅自推送、合并、部署或发布未获授权的后续实现。
 - 保留普通代码审查、必要 CI、实际功能与安全回归、实质缺陷处理。2026-12-04 所有者取消 PAP 的 Codex 独立 Security Review 常规门禁，不改变产品 Harness 或实际安全验收。
 - DEVELOPMENT_PLAN.md 是唯一实施队列。不得将历史通过、已合并或 skipped 等同当前门禁关闭。
+- 桌面 D1–D4 可与服务端 S3–S7 并行推进，优先交付 D1 可见原生窗口；共享接口、workspace/lockfile 与 main 由唯一责任主体协调。客户端不承载权威任务状态或绕过授权；Mock 明确标注合成，快照只读，真实写入必须通过已验收 Manager。实际窗口验证与 headless/编译证据分别记录。参见 [ADR 0007](docs/adr/0007-desktop-first-dual-track.md)。
 - 只保留唯一长期 main，允许临时 PR 分支；按所有者明确授权在最终普通审查、适用 CI 与回归验收通过后自动合并，安全清理已合并分支。不要求分支保护或 Rulesets，不取消实际安全边界。
+
+- 2026-12-08 所有者决定：纯文档与已知非执行文件变更不触发 GitHub Actions Rust CI。push/main 和 pull_request 均以 .github/workflows/ci.yml 的 paths-ignore 为唯一过滤配置；仅当完整 diff 全部匹配过滤规则时才不启动工作流。范围为根目录 Markdown/MDX、各级 README.md/AGENTS.md、docs 内 Markdown/MDX 与静态图片、docs/evidence 内 JSON/TXT 历史证据以及根目录 LICENSE/NOTICE（含扩展名）。不使用 docs/** 或全部 JSON/YAML/TXT 的宽泛排除。任意代码、测试、脚本、Schema、依赖、锁文件、构建/工具链、工作流及未知路径变更均保留适用 CI；混合变更必须运行。workflow_dispatch 保留，特权协议仍限定 main push/dispatch。纯文档 PR 保留最终普通审查、完整 diff、链接/格式与事实一致性验收；不要求新 Rust CI，不将未触发记作通过，也不阻塞合并。若存在影响构建/运行的文档输入、实质缺陷或证据疑问，必须执行相关专项验证，必要时手动 CI。此规则仅适用于 PAP，不改写历史失败记录或取消实际功能、安全隔离验收。
 
 ## 当前开发状态
 
-截至 2026-12-08，Phase 0 历史技术验收和正式命名完成，Phase 0-G 按所有者单一 main 治理政策关闭（非新增技术隔离证明）。Phase 1-S1、Phase 1-S2 已分别由 PR #14、#16 合并并通过适用 CI；完整 Phase 1 尚未验收。下一功能切片为 Phase 1-S3，先关闭当前主线 CI 竞争回归恢复门禁。以 [开发计划](docs/DEVELOPMENT_PLAN.md) 及 [S2 验收记录](docs/PHASE-1-S2-CLI-ACCEPTANCE.md) 为准。Rust 1.100.1、rusqlite 0.43.0、SQLite migration 1 及现有 Workspace 边界保持固定。
+截至 2026-12-09，Phase 0、Phase 0-G、Phase 1-S1、Phase 1-S2 已验收关闭；[PR #19](https://github.com/bruceblink/personal-agent-platform/pull/19) 与 [主线 CI 48046520796](https://github.com/bruceblink/personal-agent-platform/actions/runs/48046520796) 确认主线恢复完成。下一可见交付 D1，下一服务端切片 S3；完整 Phase 1 和 Phase 6 尚未验收。按 [开发计划 v0.6](docs/DEVELOPMENT_PLAN.md) 及 [ADR 0007](docs/adr/0007-desktop-first-dual-track.md) 推进。Rust 1.100.1、rusqlite 0.43.0、SQLite migration 1 及现有 Workspace 边界保持固定。
 
 Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间。Policy 仍只授权 Sandbox 的 SyntheticRead。持久路径以 SQLite 为唯一权威记录，领取意图先提交再执行，ID 不复用；当前 Policy 在每次领取和开始前重新核验。授权 Context 不序列化。纯内存 dispatch_mock 保留 Phase 0 的可信 host 串行前提。
 
@@ -31,7 +34,7 @@ Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消
 
 固定 Codex 0.167.0 已在独立 Linux namespace 中通过真实协议验收，模型输入全部为本地合成数据。实测 interrupt 后工具进程仍然存在；关闭本次独占 App Server 并回收后才确认没有剩余进程。后续 Adapter 必须实现和验证完整取消边界，不能把 interrupted 当作 Cancelled 证据。共享 App Server 的取消隔离与其他操作系统 sandbox 尚未验收。见 ADR 0004 与协议证据。
 
-Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。S1 已完成显式初始化、existing-only 打开、兼容打开和有界只读快照合同，证据见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。S2 已合并验收完整参数预检、events/get 有界只读快照及受控写入；实际验收和后续主线恢复状态见 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)。生产 Adapter、真实进程取消、Tasks/System 工具、REST/SSE 和定时任务尚待实现。后续先恢复当前主线 CI，再按开发计划进入 Phase 1-S3；不重复 S1/S2。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
+Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。S1 已完成显式初始化、existing-only 打开、兼容打开和有界只读快照合同，证据见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。S2 已合并验收完整参数预检、events/get 有界只读快照及受控写入；实际验收和后续主线恢复状态见 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)。生产 Adapter、真实进程取消、Tasks/System 工具、REST/SSE 和定时任务尚待实现。下一步按开发计划双轨推进 D1 与 S3；不重复 S1/S2 或主线恢复。不将桌面演示视为服务端真实执行。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
 
 ## 验收
 

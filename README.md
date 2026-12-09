@@ -6,23 +6,26 @@
 
 ## 当前状态
 
-截至 2026-12-08，PAP 处于 **Agent 基础设施原型阶段**。Phase 0、Phase 1-S1 和 Phase 1-S2 已完成验收；[PR #19](https://github.com/bruceblink/personal-agent-platform/pull/19) 已合并并通过主线恢复验收。下一实施切片为 **Phase 1-S3 — Capability Gateway 与 Tasks/System**。完整 Runtime MVP 尚未验收，当前执行路径仅支持合成 Mock，并非可执行真实办公任务的产品。
+截至 2026-12-09，PAP 处于 **Agent 基础设施原型阶段**。Phase 0、Phase 1-S1、Phase 1-S2 及 PR #19 主线恢复已验收。采用桌面优先、服务端双轨开发计划 v0.6：**Phase 1-D1 原生桌面工作台** 为第一可见交付，**Phase 1-S3 Capability Gateway 与 Tasks/System** 为下一服务端切片。两者均尚未实现；完整 Runtime MVP 尚未验收，当前执行路径仅支持合成 Mock，并非可执行真实办公任务的产品。
 
 - 技术基线：Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体；桌面端优先 GPUI Kit。
 - 最近已验收主线提交：[51991e8026502671840f198eac2ca509f1f5998b](https://github.com/bruceblink/personal-agent-platform/commit/51991e8026502671840f198eac2ca509f1f5998b)。
 - [主线 CI 48046520796](https://github.com/bruceblink/personal-agent-platform/actions/runs/48046520796)：Linux、macOS、Windows 各 105 项测试通过，零失败、零忽略；限定 Linux 的真实 Codex 0.167.0 隔离协议检查 10 项通过。315 为跨平台累计测试通过次数，不是不同测试的数量。未独立复跑本地 Rust。
-- 唯一长期分支为 main；临时 PR 分支通过普通审查和 CI 后合并并清理。已合并的 PR #19 源分支尚待清理。不要求 GitHub 分支保护或 Rulesets，不取消实际隔离、权限和证据要求。
+- 唯一长期分支为 main；临时 PR 分支通过普通审查和 CI 后合并并清理。PR #19 已合并源分支不再出现在 2026-12-09 的分支核查中。不要求 GitHub 分支保护或 Rulesets，不取消实际隔离、权限和证据要求。
 - 独立于 Ramag Platform、Diskloom 和 ForgeLab；自有代码采用 GPL-3.0-only。正式名称已确认，商标清查、商业化及分发策略待确定。
 
-阶段顺序以 [主线开发计划 v0.5](docs/DEVELOPMENT_PLAN.md) 为准。该计划中此前的主线恢复候选状态已由 [PR #19 合并后验收证据](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7514988197) 补齐，后续随实施切片同步，不重复建设恢复机制。
+实施以 [主线开发计划 v0.6](docs/DEVELOPMENT_PLAN.md) 与 [ADR 0007](docs/adr/0007-desktop-first-dual-track.md) 为准。主线恢复已在 [S2 验收记录](docs/PHASE-1-S2-CLI-ACCEPTANCE.md) 收口；桌面提前开发不改变原服务端依赖、安全和 CI 门禁。
 
 ## 产品架构与实现范围
 
-下图为目标产品架构及当前实现范围，不表示所有模块均已存在于代码库。绿色实线框为已实现的基础能力，蓝色框为下一实施切片，灰色虚线框为待开发模块。
+下图为目标产品架构及当前实现范围，不表示所有模块均已存在于代码库。绿色实线框为已实现的基础能力，蓝色框为两个下一实施切片，灰色虚线框为待开发模块。
 
 ```mermaid
 flowchart TB
-    Desktop["GPUI Desktop"]
+    Desktop["GPUI Desktop — D1 优先"]
+    Client["统一客户端接口"]
+    Mock["Mock Backend：合成演示"]
+    Snapshot["只读历史快照适配器"]
     Mobile["移动端 Mobile"]
     Web["Web 客户端"]
     Manager["Manager / REST API / SSE"]
@@ -42,7 +45,11 @@ flowchart TB
     Providers["Tasks / System 与个人能力"]
     Worker["Remote Worker / Computer Use"]
 
-    Desktop -.-> Manager
+    Desktop -.-> Client
+    Client -.-> Mock
+    Client -.-> Snapshot
+    Snapshot -.-> Storage
+    Client -.-> Manager
     Mobile -.-> Manager
     Web -.-> Manager
     Manager -.-> Runtime
@@ -59,8 +66,8 @@ flowchart TB
     classDef next fill:#dbeafe,stroke:#2563eb,color:#1e3a8a,stroke-width:2px
     classDef planned fill:#f3f4f6,stroke:#6b7280,color:#374151,stroke-dasharray:5 3
     class CLI,Runtime,Domain,Storage implemented
-    class Gateway next
-    class Desktop,Mobile,Web,Manager,Scheduler,Memory,Adapter,Providers,Worker planned
+    class Desktop,Gateway next
+    class Client,Mock,Snapshot,Mobile,Web,Manager,Scheduler,Memory,Adapter,Providers,Worker planned
 ```
 
 当前仅有三个 Rust 库和一个 CLI 应用。实际代码依赖为 CLI 依赖 storage、runtime 和 domain；storage 依赖 runtime 与 domain；runtime 依赖 domain。图中待开发的客户端及服务连接表示规划关系，不是现有运行路径。Tasks/System 的合成只读提供器属于 S3；真实个人能力、远程设备与办公操作在后续阶段实施。
@@ -87,11 +94,20 @@ flowchart TB
 - [x] Phase 1-S1 — SQLite 初始化与打开合同（PR #14、#15）。
 - [x] Phase 1-S2 — CLI 合同与完整回归（PR #16、#17、#18）。
 - [x] 主线并发竞争回归修复与验收（PR #19）。
-- [ ] **下一切片：Phase 1-S3 — Capability Gateway 与 Tasks/System。**
+- [ ] **下一服务端切片：Phase 1-S3 — Capability Gateway 与 Tasks/System。**
 - [ ] Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期。
 - [ ] Phase 1-S5 — Manager、REST/CLI 与 SSE。
 - [ ] Phase 1-S6 — 持久化调度器。
 - [ ] Phase 1-S7 — 完整 MVP 验收。
+
+### 桌面端提前实施轨
+
+- [ ] **第一可见交付：Phase 1-D1 — 最小原生桌面工作台。**
+- [ ] Phase 1-D2 — 合成交互与客户端合同。
+- [ ] Phase 1-D3 — 接入现有只读快照能力。
+- [ ] Phase 1-D4 — Manager REST/SSE 联调（依赖 S5 对应服务端验收）。
+
+D1–D3 不等待完整 Runtime MVP；真实 Manager 集成依赖实际服务端合同及授权。优先 macOS 原生窗口效果，Sprite 用于 Linux 开发验证。展示数据必须标明来源，未接入的真实操作保持不可用。
 
 ### 后续产品阶段
 
@@ -99,7 +115,7 @@ flowchart TB
 - [ ] Phase 3 — Event-driven Automation：事件引擎与自动化。
 - [ ] Phase 4 — Remote Worker：远程设备、身份与可靠执行。
 - [ ] Phase 5 — Computer Use：受控计算机及办公操作。
-- [ ] Phase 6 — GPUI Desktop：原生桌面客户端。
+- [ ] Phase 6 — GPUI Desktop：在提前交付的 D1–D4 基础上完善完整桌面产品。
 - [ ] Phase 7 — Productization：产品化及交付。
 
 长期记忆、真实大模型 Provider、多 Action 编排、多 Agent 协作和移动端等尚未实现；不将设计图或协议探针视为实际产品交付。后续各阶段的详细范围与退出条件见 [开发计划](docs/DEVELOPMENT_PLAN.md)。
@@ -145,6 +161,7 @@ events/get 仅接受可信 host 提供的稳定独立 rollback-mode 快照，最
 - [Phase 1-S1 SQLite 初始化与打开合同](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)
 - [Phase 1-S2 CLI 合同与完整回归](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)
 - [持久 Runtime 决策 ADR 0005](docs/adr/0005-durable-mock-runtime.md)
+- [桌面优先双轨决策 ADR 0007](docs/adr/0007-desktop-first-dual-track.md)
 - [领域与授权合同](docs/DOMAIN-CONTRACTS.md)
 - [威胁模型](docs/THREAT-MODEL.md)
 - [固定上游来源与许可边界](docs/UPSTREAM-REFERENCES.md)

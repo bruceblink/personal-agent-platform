@@ -67,4 +67,4 @@ ADR 0005 与既有实现允许 SQLite IMMEDIATE 事务在 250 ms busy timeout �
 
 新增持有独立写锁的确定性测试：领取返回 Busy，释放锁后核对队列、claims、spent_actions、预留成本、generation、任务状态、revision、事件与 Outbox 无部分变更，随后确认唯一领取。原两连接竞争测试执行 4 轮独立临时数据库，并保留唯一领取、generation、预留、事件增量、Outbox 与取消互斥断言。不增加生产等待预算，不降低断言。
 
-状态：恢复候选，尚待最终普通代码审查、三平台实际 CI、合并及主线 CI。只有实际结果通过才进入 S3。容器无 Rust 工具链，本轮未在本地独立执行 Rust 测试；保留上述失败记录。
+状态：恢复验收已完成。PR #19 最终候选 `73cbd695ad92ffcc4e82e9767038c36dce7a4e73` 的[普通审查](https://github.com/bruceblink/personal-agent-platform/pull/19#issuecomment-7507797541) 完成且无未解决意见，[PR CI 47999448560](https://github.com/bruceblink/personal-agent-platform/actions/runs/47999448560) 三平台各 105 项通过。合并提交 `51991e8026502671840f198eac2ca509f1f5998b` 的 [main CI 48046520796](https://github.com/bruceblink/personal-agent-platform/actions/runs/48046520796) 四作业成功；已核验三平台各 105/105、零失败/忽略、三项竞争回归及限定 Linux 协议 10/10。见[实际验收记录](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7514988197)。当时未独立复跑本地 Rust，保留历史失败记录；当前主线恢复不再阻塞下一切片。后续按 [开发计划 v0.6](DEVELOPMENT_PLAN.md) 的桌面 D1 与服务端 S3 双轨推进。

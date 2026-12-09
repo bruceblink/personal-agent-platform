@@ -1,9 +1,49 @@
 name: Rust CI
 
+# Skip only known documentation/legal paths. Mixed or unknown paths run CI.
+# Keep push/pull_request filters identical; manual dispatch remains available.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '*.md'
+      - '*.mdx'
+      - '**/README.md'
+      - '**/AGENTS.md'
+      - 'docs/**/*.md'
+      - 'docs/**/*.mdx'
+      - 'docs/**/*.png'
+      - 'docs/**/*.jpg'
+      - 'docs/**/*.jpeg'
+      - 'docs/**/*.svg'
+      - 'docs/**/*.webp'
+      - 'docs/**/*.gif'
+      - 'docs/evidence/**/*.json'
+      - 'docs/evidence/**/*.txt'
+      - 'LICENSE'
+      - 'LICENSE.*'
+      - 'NOTICE'
+      - 'NOTICE.*'
   pull_request:
+    paths-ignore:
+      - '*.md'
+      - '*.mdx'
+      - '**/README.md'
+      - '**/AGENTS.md'
+      - 'docs/**/*.md'
+      - 'docs/**/*.mdx'
+      - 'docs/**/*.png'
+      - 'docs/**/*.jpg'
+      - 'docs/**/*.jpeg'
+      - 'docs/**/*.svg'
+      - 'docs/**/*.webp'
+      - 'docs/**/*.gif'
+      - 'docs/evidence/**/*.json'
+      - 'docs/evidence/**/*.txt'
+      - 'LICENSE'
+      - 'LICENSE.*'
+      - 'NOTICE'
+      - 'NOTICE.*'
   workflow_dispatch:
 
 permissions:
