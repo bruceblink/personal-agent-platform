@@ -1,6 +1,6 @@
 # ADR 0007：桌面优先与服务端双轨推进
 
-日期：2026-12-09。状态：计划修订候选；随本次文档 PR 合并生效，不表示桌面代码已实现。
+日期：2026-12-09。状态：双轨计划已由 [PR #20](https://github.com/bruceblink/personal-agent-platform/pull/20) 合并生效；D1 实现候选的工程与窗口证据见 [D1 验收记录](../PHASE-1-D1-DESKTOP-ACCEPTANCE.md)，不代表完整桌面产品验收。
 
 ## 背景
 
@@ -23,3 +23,7 @@
 ## 取舍与回滚
 
 提前展示有助于确认产品交互与数据契约，但 Mock 与真实服务之间可能产生契约漂移。使用最小有版本的客户端视图合同、明确数据来源和联调回归减小返工。若 GUI 依赖不兼容，暂停该桌面切片并保留服务端顺序；不降低固定工具链或改写业务数据。回滚仅撤销对应 UI/计划代码，保留已验收 Runtime、数据库和历史证据。
+
+## D1 实现增量
+
+固定 GPUI Kit 0.13.0，采用 gpui-pre、component、assets 和 x11 特性。`apps/desktop` 是独立 Cargo Workspace，独立 Cargo.lock；根 Workspace 明确 exclude，保持服务端锁、四个成员、工具链与现有 CI 不变。新增仅针对桌面和相关构建变更的 Desktop CI（Linux/macOS），Linux 使用独立 Xvfb 与软件 Vulkan 实际运行窗口。桌面目前仅通过有限合成 fixture 展示数据，不读取或修改权威存储。未来跨 Workspace 共享领域库依赖时须同步对应 CI 触发边界，不假设当前 CI 覆盖尚未接入的合同。

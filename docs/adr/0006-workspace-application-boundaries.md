@@ -44,3 +44,7 @@ PAP 原有 pap-domain、pap-runtime、pap-storage 三个 Rust crate；唯一可�
 - 整合提交以当前 main 为第一父提交，另外两个分支的原始 head 为父提交。除本段决策记录外，文件树与整合前 main 完全一致。PR 必须以保留提交历史的 merge commit 方式合并；不得 squash 或 rebase 丢弃归档父提交。合并后核对原始分支 head 均为 main 的祖先、最终树与审查候选一致，再删除对应远程分支。未完成这些检查不得宣称已清理。
 
 本次仅做仓库历史和分支治理，不改变 GPL-3.0-only、私有仓库、现有测试及运行时合同，不宣告已关闭任何既有功能或安全缺陷。
+
+## 2026-12-09 桌面提前实施增量
+
+[ADR 0007](0007-desktop-first-dual-track.md) 明确桌面优先双轨。为隔离大型原生 GUI 依赖，D1 在 `apps/desktop` 创建有实际应用的独立 Cargo Workspace 和锁文件；根 Workspace 仅增加 exclude，原有四成员、根 Cargo.lock、CLI 路径及所有服务端检查保持不变。此增量不是恢复已经取代的另一套 CLI，也不创建第二套 Runtime、Storage 或权限系统。实际验收与未验证平台见 [D1 验收记录](../PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。

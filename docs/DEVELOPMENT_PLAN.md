@@ -2,7 +2,7 @@
 
 版本：v0.6
 日期：2026-12-09
-状态：Phase 0、Phase 0-G、Phase 1-S1、Phase 1-S2 已关闭；PR #19 主线恢复已验收。2026-12-09 调整为桌面优先、服务端双轨推进：Desktop 的 Phase 1-D1 为第一可见交付，服务端 Phase 1-S3 为下一切片。原 S3–S7 的技术依赖、授权和隔离门禁保留；完整 MVP 尚未验收。
+状态：Phase 0、Phase 0-G、Phase 1-S1、Phase 1-S2 与主线恢复已关闭；PR #20 的 v0.6 双轨计划已合并。D1 原生桌面工作台实现候选已通过 Sprite Linux 工程与实际窗口验收，待最终普通审查、适用 CI 与合并后验收；S3 为下一服务端切片。原 S3–S7 技术依赖及安全门禁保留；完整 MVP 尚未验收。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -82,7 +82,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S3 — Capability Gateway 与 Tasks/System
 
-状态：服务端下一切片。S2 已关闭；[PR #19](https://github.com/bruceblink/personal-agent-platform/pull/19) 与 [主线 CI 48046520796](https://github.com/bruceblink/personal-agent-platform/actions/runs/48046520796) 已完成恢复验收，三平台各 105 项测试与限定 Linux 协议 10 项通过。详见 [S2 验收补记](PHASE-1-S2-CLI-ACCEPTANCE.md#6-2026-12-08-主线恢复与竞争回归)。本次计划合并且最新适用主线 CI 验收通过后，可与桌面 D1 同轨协调推进。
+状态：服务端下一切片。S2 已关闭；[PR #19](https://github.com/bruceblink/personal-agent-platform/pull/19) 与 [主线 CI 48046520796](https://github.com/bruceblink/personal-agent-platform/actions/runs/48046520796) 已完成恢复验收，三平台各 105 项测试、限定 Linux 协议 10 项通过。PR #21 配置变更后的 [main CI 48202317095](https://github.com/bruceblink/personal-agent-platform/actions/runs/48202317095) 成功；PR #20 为纯文档变更，已合并且未触发新的 CI。可在 v0.6 约束下协调 S3 与桌面轨，S3 尚未实现。
 
 - [ ] 最小 Capability Gateway、Provider 接口、细粒度授权、撤销、主体/参数/资源绑定、默认拒绝、隔离要求和有界审计。
 - [ ] Tasks/System 只读合成工具及结构化有界输出；不接入真实私人账户。
@@ -125,7 +125,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-D1 — 最小原生桌面工作台（第一可见交付）
 
-状态：下一桌面切片；前置为本计划合并与适用主线 CI 通过，不依赖 S3/S4/S5 完成。
+状态：实现候选，已完成 Sprite Linux 原生窗口、六页导航、桌面 3 项测试及服务端 105 项复跑。固定 GPUI Kit 0.13.0、独立桌面 Workspace 与锁文件；最终普通审查、适用 Desktop/Server CI 及合并后验收未完成，不提前勾选关闭。证据与限制见 [D1 验收记录](PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。
 
 - [ ] 核对 GPUI Kit 的当前可用版本、上游许可、固定 Rust 1.100.1 兼容性及平台构建依赖；固定通过验证的版本，不引入整个上游应用。
 - [ ] 按实际使用创建 apps/desktop（pap-desktop），建立可启动原生主窗口、应用导航、总览和 Agent/任务/系统页面入口。优先 macOS 实际窗口效果；Linux Sprite 用于编译、测试及具备图形条件时的窗口烟测，Windows 兼容性按实际证据登记。
@@ -255,7 +255,7 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
-下一可见交付：Phase 1-D1 原生桌面工作台；服务端下一切片：Phase 1-S3 Capability Gateway 与 Tasks/System。当前先完成本计划合并、适用 CI 及在途工作核对，再由唯一责任主体协调两轨；不要求 D1 等待 S3–S7，不允许提前真实执行。PR #19 恢复门禁已关闭（[PR #19](https://github.com/bruceblink/personal-agent-platform/pull/19) 与 [主线 CI 48046520796](https://github.com/bruceblink/personal-agent-platform/actions/runs/48046520796)）；保留 S1/S2 的实际历史证据。
+下一可见交付：完成 Phase 1-D1 候选的 PR、适用 CI 和主线验收，之后进入 D2；服务端下一切片为 Phase 1-S3。PR #19 恢复、PR #21 CI 过滤、PR #20 v0.6 计划均已合并。按各轨前置及唯一责任主体协调推进，不重复 S1/S2，不把桌面合成演示当作真实执行。
 
 - DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
 - AGENTS.md：执行规则及当前门禁摘要。

@@ -1,0 +1,55 @@
+# Phase 1-D1 — 最小原生桌面工作台
+
+日期：2026-12-09。状态：实现候选；Sprite Linux 原生窗口及工程验收通过，最终 PR 普通审查、适用 CI、合并后验收尚待完成。
+
+## 1. 基线与实现
+
+实施基线为 [main df692904ecb67a597539f8f571237ff6d3db0698](https://github.com/bruceblink/personal-agent-platform/commit/df692904ecb67a597539f8f571237ff6d3db0698)。PR #20 已合并 v0.6；PR #21 后的主线 CI [48202317095](https://github.com/bruceblink/personal-agent-platform/actions/runs/48202317095) 成功。PR #20 仅修改文档，没有新的 CI 运行，不将未触发计作测试通过。
+
+- 新建 apps/desktop，包和可执行文件均为 pap-desktop。原生主窗口 1100 × 760；总览、Agents、Tasks、System、Events、Settings 可切换，正文可滚动。显示固定合成 Agent、任务、资源与事件；所有页面标记 SYNTHETIC DEMO，Manager 未连接，真实操作不可用。当前为英文界面。
+- Rust 1.100.1，GPUI Kit =0.13.0，特性 gpui-pre/component/assets/x11；选择发布于 crates.io 的固定版本，不复制完整上游项目。独立 GUI Cargo.lock（blob a2c60cdf23471991f43ae6010c252d027129ceec）。根 Workspace 明确 exclude，四个原成员和根 Cargo.lock（blob 439391cf3f2bcc6f20c139b5e4916566fda6c8db）不变。
+- D1 不接入 pap-storage、Policy、真实账户、主机指标、真实 Harness、网络服务或 Manager。没有提交、取消、授权签发或执行入口。D2 才建立可替换客户端合同，D3 接入已验收的只读快照。
+
+## 2. Sprite 实际证据
+
+复用既有 Sprite pap-phase0（Ubuntu 26.04.1 LTS，x86_64，Rust 1.100.1）。旧工作树未配置私有 Git 远端且无认证；通过获授权 GitHub 接口复制 main 的 37 个构建及相关文档 blob 到独立工作目录，逐个核对 Git blob SHA，不修改旧工作树。根 Cargo.toml 是原基线 37 个 blob 中唯一代码/配置差异。检查点 v18 保存经实际验证的开发状态，工作目录 /workspace/personal-agent-platform-d1。
+
+| 检查 | 实际结果 |
+| --- | --- |
+| Desktop Rustfmt | 通过 |
+| Desktop Clippy（all-targets，-D warnings） | 通过 |
+| Desktop build（锁定依赖） | 通过 |
+| Desktop 单元测试 | 3/3，零失败、零忽略 |
+| 原生 Xvfb 窗口 | 1100 × 760，Mesa 软件 Vulkan，实际运行 |
+| 导航 | 六个页面正文像素各异，返回总览正文一致；原生输入与截图 |
+| Server 根 Workspace | 4 个原成员，fmt/Clippy、105/105 测试通过，零失败、零忽略 |
+
+初次 Sprite exec 安装/编译响应遇到 transport_error；后续读取实际进程和日志确认操作继续且编译成功，没有重启或重复安装。首次主题按钮与深色背景不一致，设置 GPUI Kit Dark theme 后重新编译并采集最终截图。原生窗口退出由烟测回收该次专用进程；不声明真实业务任务回收。macOS、Windows 原生窗口尚未实际验证；macOS 编译/测试等待适用 CI，Windows 本切片未纳入桌面矩阵。
+
+![D1 总览实际运行截图](screenshots/desktop-d1-overview.png)
+
+最终截图 SHA-256：`328a6c11bbc3a16e7aa4b858a437c44dff4b51930fff171e168ef6afe6bac852`。上图直接来自实际 Sprite 窗口，非合成设计图片；窗口中显示的是合成数据。烟测脚本保存各页 PNG、窗口几何和结果；CI 上传证据。实际页面交互在固定窗口几何下验收，不代表任意 DPI、字体与窗口大小已通过。
+
+## 3. 构建与复跑
+
+Linux 需要 clang/libclang、Fontconfig、FreeType、Wayland/X11/XCB、xkbcommon、OpenSSL、zstd 和 Vulkan 运行环境。烟测另需要 Xvfb、xauth、xdotool、X11 工具、ImageMagick、DejaVu 字体和 Mesa 软件驱动。安装命令以 [Desktop CI](../.github/workflows/desktop-ci.yml) 为准。macOS 需要平台开发工具，尚待实际构建验收。
+
+```sh
+cargo fetch --manifest-path apps/desktop/Cargo.toml --locked
+cargo fmt --manifest-path apps/desktop/Cargo.toml --all -- --check
+cargo clippy --manifest-path apps/desktop/Cargo.toml --all-targets --locked --offline -- -D warnings
+cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline
+cargo build --manifest-path apps/desktop/Cargo.toml --locked --offline
+bash apps/desktop/scripts/smoke.sh
+cargo run --manifest-path apps/desktop/Cargo.toml --locked
+```
+
+最后一个命令要求实际图形环境。无 GUI 环境只记录编译或单元测试。根 Workspace 继续执行既有 Rust CI 与 main-only 隔离协议检查，不删除旧作业或改变安全权限。Desktop CI 为单独 Linux/macOS 矩阵；只在桌面和相关构建配置变更或手动调度运行，README/AGENTS 等既有纯文档规则仍适用。Windows 服务端检查不受影响。
+
+## 4. 上游许可与边界
+
+[GPUI Kit 0.13.0](https://crates.io/crates/gpui-kit/0.13.0) 发布包声明 Apache-2.0；PAP 自有代码继续 GPL-3.0-only。实际 Linux normal/build 依赖树列出 514 个唯一条目（含 PAP），扫描锁定发布包许可证表达式；主要为 MIT、Apache-2.0、BSD、Unicode-3.0、ISC、Zlib、0BSD、CC0、BSL-1.0 等。双许可 self_cell 选择 Apache-2.0；option-ext 0.2.0 为 MPL-2.0，源码未发现 Incompatible With Secondary Licenses 声明。保留上游文件及许可证，未将依赖源码重新许可。此为当前 Linux 开发依赖的初步许可核对，不是完整跨平台分发审计；其他平台依赖、字体/素材、完整第三方通知及发布义务须在分发前复核。本次不发布或分发应用二进制。
+
+## 5. 关闭条件
+
+最终 head 普通审查与适用 Server/Desktop CI 全部通过、实质问题已解决、合并及 main 复验通过后关闭 D1，更新 README 和开发计划。D2 再增加客户端视图模型、筛选/刷新/详情与加载/错误状态；S3 继续既定服务端顺序。保持 GPL-3.0-only、Rust 1.100.1、SQLite migration 1 与安全域不变。回滚仅撤销本桌面候选与对应文档，不触及现有数据库、Runtime 或其他 Sprite。

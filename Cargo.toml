@@ -1,5 +1,6 @@
 [workspace]
 resolver = "2"
+exclude = ["apps/desktop"]
 members = [
     "apps/cli",
     "crates/pap-domain",

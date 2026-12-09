@@ -1,0 +1,75 @@
+name: Desktop CI
+
+# The desktop has its own lockfile and does not change the server test matrix.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/**'
+      - 'Cargo.toml'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/desktop-ci.yml'
+      - '!apps/desktop/**/README.md'
+      - '!apps/desktop/**/AGENTS.md'
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - 'Cargo.toml'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/desktop-ci.yml'
+      - '!apps/desktop/**/README.md'
+      - '!apps/desktop/**/AGENTS.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Desktop checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      CARGO_BUILD_JOBS: 4
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
+      - name: Install Linux GUI prerequisites
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang libclang-dev libfontconfig-dev libfreetype-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev libssl-dev libzstd-dev libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-utils imagemagick fonts-dejavu-core
+      - name: Formatting
+        run: cargo fmt --manifest-path apps/desktop/Cargo.toml --all -- --check
+      - name: Fetch locked dependencies
+        run: cargo fetch --manifest-path apps/desktop/Cargo.toml --locked
+      - name: Clippy
+        run: cargo clippy --manifest-path apps/desktop/Cargo.toml --all-targets --locked --offline -- -D warnings
+      - name: Test
+        run: cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline
+      - name: Build native application
+        run: cargo build --manifest-path apps/desktop/Cargo.toml --locked --offline
+      - name: Native Linux window and navigation
+        if: runner.os == 'Linux'
+        run: bash apps/desktop/scripts/smoke.sh
+      - name: Upload Linux window evidence
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pap-d1-window-evidence
+          path: apps/desktop/target/d1-evidence
+          if-no-files-found: warn
+          retention-days: 14
