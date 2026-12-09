@@ -53,3 +53,15 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked
 ## 5. 关闭条件
 
 最终 head 普通审查与适用 Server/Desktop CI 全部通过、实质问题已解决、合并及 main 复验通过后关闭 D1，更新 README 和开发计划。D2 再增加客户端视图模型、筛选/刷新/详情与加载/错误状态；S3 继续既定服务端顺序。保持 GPL-3.0-only、Rust 1.100.1、SQLite migration 1 与安全域不变。回滚仅撤销本桌面候选与对应文档，不触及现有数据库、Runtime 或其他 Sprite。
+
+## 6. 2026-12-09 Lavapipe ICD 兼容修复
+
+[PR #22 的 P1 普通审查意见](https://github.com/bruceblink/personal-agent-platform/pull/22#discussion_r4853021261) 指出 Linux 烟测固定使用 lvp_icd.json，不能覆盖 Ubuntu 的架构后缀布局 lvp_icd.x86_64.json。初始提交的 Desktop CI 和 Rust CI 已实际通过；该结果不能证明其他驱动安装布局兼容。
+
+新增 `apps/desktop/scripts/lavapipe.sh`：按当前 uname -m 优先选择可读的本机架构清单，其次选择架构中立清单；缺失时明确失败，不降级到其他架构或 GPU 驱动。烟测在启动 Xvfb 前执行五组文件名回归，并记录实际选中路径；子进程使用明确选中的 VK_DRIVER_FILES，不沿用外部 VK_ICD_FILENAMES。保留所有实际窗口、六页面及返回总览断言。
+
+在既有 pap-phase0 Sprite 的 D1 工作目录，最终版本 `bash -n` 两个脚本均通过，五组文件名回归通过（架构后缀、双文件优先级、通用文件、错误架构/驱动拒绝、空目录拒绝），并用实际安装的 /usr/share/vulkan/icd.d/lvp_icd.json 重新运行完整原生窗口烟测通过，七张截图均为 1100 × 760。架构后缀布局通过文件名 fixture 验证，未在另一台 Ubuntu 主机实际安装该布局。日志 /tmp/pap-d1-icd-fix-final.log，窗口证据 .pap-d1-evidence/icd-fix-final/。应用源码和两个 Cargo.lock 保持原 SHA。此次修改仅测试基础设施及验收记录；最终提交仍需重新取得适用 GitHub CI 和普通审查。
+
+受测脚本 blob：
+- smoke.sh：`f2f6eb5100606dbd2f0900ffed36d074bf9bb822`
+- lavapipe.sh：`9b55660ace633332bf39154f608fa15e8802b01b`

@@ -11,8 +11,15 @@ for tool in Xvfb xvfb-run xdotool import convert identify compare; do
     command -v "$tool" >/dev/null
 done
 
+# Test both supported package layouts before starting any window.
+# shellcheck source=lavapipe.sh
+source "$root/scripts/lavapipe.sh"
+test_lavapipe_resolution
+icd=$(resolve_lavapipe_icd /usr/share/vulkan/icd.d "$(uname -m)")
+printf '%s\n' "$icd" > "$evidence/lavapipe-icd.txt"
+
 # No external display, network listener, real account or service is used.
-xvfb-run -a -s '-screen 0 1440x1000x24 -nolisten tcp' bash -s -- "$binary" "$evidence" <<'SMOKE'
+xvfb-run -a -s '-screen 0 1440x1000x24 -nolisten tcp' bash -s -- "$binary" "$evidence" "$icd" <<'SMOKE'
 set -euo pipefail
 binary=$1
 evidence=$2
@@ -21,8 +28,9 @@ chmod 700 "$runtime"
 export XDG_RUNTIME_DIR="$runtime"
 unset WAYLAND_DISPLAY
 export WGPU_BACKEND=vulkan
-export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
-test -f "$VK_DRIVER_FILES"
+unset VK_ICD_FILENAMES
+export VK_DRIVER_FILES="$3"
+[[ -f "$VK_DRIVER_FILES" && -r "$VK_DRIVER_FILES" ]]
 "$binary" >"$evidence/window.log" 2>&1 &
 pid=$!
 cleanup() {
