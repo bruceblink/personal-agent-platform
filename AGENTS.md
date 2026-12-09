@@ -28,7 +28,7 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 
 ## 当前开发状态
 
-截至 2026-12-09，Phase 0、Phase 0-G、Phase 1-S1、Phase 1-S2 已验收关闭；[PR #19](https://github.com/bruceblink/personal-agent-platform/pull/19) 与 [主线 CI 48046520796](https://github.com/bruceblink/personal-agent-platform/actions/runs/48046520796) 确认主线恢复完成。D1 桌面实现候选已通过 Sprite Linux 工程与原生窗口验收，待最终审查及适用 CI 和合并后验收；服务端下一切片 S3；完整 Phase 1 和 Phase 6 尚未验收。按 [开发计划 v0.6](docs/DEVELOPMENT_PLAN.md) 及 [ADR 0007](docs/adr/0007-desktop-first-dual-track.md) 推进。Rust 1.100.1、rusqlite 0.43.0、SQLite migration 1 保持固定；根 Workspace 成员与根 Cargo.lock 不变，apps/desktop 为独立 Workspace，使用自己的固定依赖锁和 Desktop CI。
+截至 2026-12-09，Phase 0、Phase 0-G、Phase 1-S1、S2 与 S3 已验收关闭；[PR #23](https://github.com/bruceblink/personal-agent-platform/pull/23) 和 [主线 CI 48262297635](https://github.com/bruceblink/personal-agent-platform/actions/runs/48262297635) 确认 S3 合并后 120 项测试/平台及限定 Linux 协议 10 项通过。D1 原候选 CI 与复审已通过，组合候选待最终审查及适用 CI 和合并后验收；下一服务端切片 S4。完整 Phase 1 和 Phase 6 尚未验收。按 [开发计划 v0.6](docs/DEVELOPMENT_PLAN.md)、[S3 验收记录](docs/PHASE-1-S3-GATEWAY-ACCEPTANCE.md) 和 [ADR 0007](docs/adr/0007-desktop-first-dual-track.md) 推进。Rust 1.100.1、rusqlite 0.43.0、SQLite migration 1 保持固定；根 Workspace 成员及根 Cargo.lock 不变，apps/desktop 为独立 Workspace，使用独立依赖锁和 Desktop CI。
 
 Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间。Policy 仍只授权 Sandbox 的 SyntheticRead。持久路径以 SQLite 为唯一权威记录，领取意图先提交再执行，ID 不复用；当前 Policy 在每次领取和开始前重新核验。授权 Context 不序列化。纯内存 dispatch_mock 保留 Phase 0 的可信 host 串行前提。
 
@@ -36,7 +36,7 @@ Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消
 
 固定 Codex 0.167.0 已在独立 Linux namespace 中通过真实协议验收，模型输入全部为本地合成数据。实测 interrupt 后工具进程仍然存在；关闭本次独占 App Server 并回收后才确认没有剩余进程。后续 Adapter 必须实现和验证完整取消边界，不能把 interrupted 当作 Cancelled 证据。共享 App Server 的取消隔离与其他操作系统 sandbox 尚未验收。见 ADR 0004 与协议证据。
 
-Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。S1 已完成显式初始化、existing-only 打开、兼容打开和有界只读快照合同，证据见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。S2 已合并验收完整参数预检、events/get 有界只读快照及受控写入；实际验收和后续主线恢复状态见 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)。生产 Adapter、真实进程取消、Tasks/System 工具、REST/SSE 和定时任务尚待实现。下一步完成 D1 最终验收后推进 D2，同时按开发计划协调 S3；不重复 S1/S2 或主线恢复。不将桌面演示视为服务端真实执行。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
+Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。S1 已完成显式初始化、existing-only 打开、兼容打开和有界只读快照合同，证据见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。S2 已合并验收完整参数预检、events/get 有界只读快照及受控写入；实际验收和后续主线恢复状态见 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)。S3 固定合成 Tasks/System 网关已验收；生产 Adapter、真实进程取消、真实 Provider、REST/SSE 和定时任务尚待实现。D1 组合验收后推进 D2，服务端进入 S4；不重复 S1/S2/S3 或主线恢复。不将桌面演示视为服务端真实执行。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
 
 ## 验收
 

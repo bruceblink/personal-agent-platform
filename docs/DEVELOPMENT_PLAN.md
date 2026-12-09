@@ -2,7 +2,7 @@
 
 版本：v0.6
 日期：2026-12-09
-状态：Phase 0、Phase 0-G、Phase 1-S1、Phase 1-S2 与主线恢复已关闭；PR #20 的 v0.6 双轨计划已合并。D1 原生桌面工作台实现候选已通过 Sprite Linux 工程与实际窗口验收，待最终普通审查、适用 CI 与合并后验收；S3 为下一服务端切片。原 S3–S7 技术依赖及安全门禁保留；完整 MVP 尚未验收。
+状态：Phase 0、Phase 0-G、Phase 1-S1、S2、S3 与主线恢复已关闭；PR #20 的 v0.6 双轨计划已合并。D1 原候选已通过 Linux 实际窗口、适用 CI 和复审，当前同步已验收 S3 主线，等待组合候选最终审查、适用 CI 与合并后验收；下一服务端切片为 S4。原技术依赖及安全门禁保留，完整 MVP 尚未验收。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -82,15 +82,15 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S3 — Capability Gateway 与 Tasks/System
 
-状态：服务端下一切片。S2 已关闭；[PR #19](https://github.com/bruceblink/personal-agent-platform/pull/19) 与 [主线 CI 48046520796](https://github.com/bruceblink/personal-agent-platform/actions/runs/48046520796) 已完成恢复验收，三平台各 105 项测试、限定 Linux 协议 10 项通过。PR #21 配置变更后的 [main CI 48202317095](https://github.com/bruceblink/personal-agent-platform/actions/runs/48202317095) 成功；PR #20 为纯文档变更，已合并且未触发新的 CI。可在 v0.6 约束下协调 S3 与桌面轨，S3 尚未实现。
+状态：已完成并关闭。[PR #23](https://github.com/bruceblink/personal-agent-platform/pull/23) 最终候选 `8e0e3b71723b3d4c0aa41e12db3f99db28bc07c4` 普通审查无未解决问题，合并为 `834d2c55a79a04ebcbc3eb637df8503f3d93a16e`。PR CI [48246400929](https://github.com/bruceblink/personal-agent-platform/actions/runs/48246400929) 与 [主线 CI 48262297635](https://github.com/bruceblink/personal-agent-platform/actions/runs/48262297635) 均通过：三平台各 120 项（含 15 项网关回归），主线限定 Linux 协议 10 项通过。详见 [S3 验收记录](PHASE-1-S3-GATEWAY-ACCEPTANCE.md)。进程内合成合同已验收；持久能力审计、真实 Harness 和 Manager 联调仍在后续阶段。
 
-- [ ] 最小 Capability Gateway、Provider 接口、细粒度授权、撤销、主体/参数/资源绑定、默认拒绝、隔离要求和有界审计。
-- [ ] Tasks/System 只读合成工具及结构化有界输出；不接入真实私人账户。
-- [ ] 验收正向调用、越权、撤销、过期、重放、篡改、超时、字节及并发预算、审计增长边界；拒绝无外部副作用。
+- [x] 最小 Capability Gateway、Provider 接口、细粒度授权、撤销、主体/参数/资源绑定、默认拒绝、隔离要求和有界审计。
+- [x] Tasks/System 只读合成工具及结构化有界输出；不接入真实私人账户。
+- [x] 验收正向调用、越权、撤销、过期、重放、篡改、超时、字节及并发预算、审计增长边界；拒绝无外部副作用。
 
 #### Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期
 
-状态：待实施；前置 Phase 1-S3。
+状态：服务端下一切片；S3 主线验收通过。保持固定二进制、可信隔离 launcher、真实时钟、取消和资源回收证据边界。
 
 - [ ] 固定 Codex 0.167.0 Harness Adapter 和 Agent Harness 配置；复用 ADR 0004 的协议，在已授权隔离环境连接合成模型服务；限制真实时长、输出、进程资源和成本。
 - [ ] 独占 App Server 的关联 interrupt、等待终态、关闭、回收进程树与核验；拒绝迟到结果。无回收证据保持 Cancelling/OutcomeUnknown；不自动重试未知副作用。
@@ -255,7 +255,7 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
-下一可见交付：完成 Phase 1-D1 候选的 PR、适用 CI 和主线验收，之后进入 D2；服务端下一切片为 Phase 1-S3。PR #19 恢复、PR #21 CI 过滤、PR #20 v0.6 计划均已合并。按各轨前置及唯一责任主体协调推进，不重复 S1/S2，不把桌面合成演示当作真实执行。
+下一可见交付：完成 D1 组合候选的最终普通审查、适用 CI、合并和主线验收，之后进入 D2；服务端下一切片为 Phase 1-S4。PR #19、#20、#21、#23 均已完成相应验收，S3 不重复实施。按各轨前置及唯一责任主体协调推进，不把桌面合成演示或协议探针当作真实产品执行。
 
 - DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
 - AGENTS.md：执行规则及当前门禁摘要。
