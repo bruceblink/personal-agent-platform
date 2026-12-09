@@ -2,7 +2,7 @@
 
 版本：v0.6
 日期：2026-12-09
-状态：Phase 0、Phase 0-G、Phase 1-S1、S2、S3 与主线恢复已关闭；PR #20 的 v0.6 双轨计划已合并。D1 原候选已通过 Linux 实际窗口、适用 CI 和复审，当前同步已验收 S3 主线，等待组合候选最终审查、适用 CI 与合并后验收；下一服务端切片为 S4。原技术依赖及安全门禁保留，完整 MVP 尚未验收。
+状态：Phase 0、Phase 0-G、Phase 1-S1、S2、S3 与主线恢复已关闭；PR #20 的 v0.6 双轨计划已合并。S4-A 协议基础已通过最终普通审查和三平台各 137 项测试，由 [PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 合并为 `eb718b1ac78c132723462b7b64d1065a78f4dbda`。合并后验收以 [主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238) 实际完整成功结果为准，尚不提前关闭 S4-A；完整 S4 仍需实际进程、隔离和回收验收。 D1 已通过 Sprite Linux 实际窗口及两轨组合工程验收，当前同步 S4-A 主线，等待组合候选的最终普通审查、适用 CI 与合并后验收。原技术依赖和安全门禁保留，完整 MVP 尚未验收。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -90,7 +90,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期
 
-状态：服务端下一切片；S3 主线验收通过。保持固定二进制、可信隔离 launcher、真实时钟、取消和资源回收证据边界。
+状态：S4-A 已由 [PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 合并，PR CI 三平台各 137 项通过；主线验收见 [主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238)，尚不提前关闭子片。S4-B/C/D 依赖与完整退出条件见 [S4 Harness 验收记录](PHASE-1-S4-HARNESS-ACCEPTANCE.md)。下一服务端实现切片为 S4-B，须先完成 S4-A 主线验收。保持固定二进制、可信隔离 launcher、真实时钟、取消和资源回收证据边界。
 
 - [ ] 固定 Codex 0.167.0 Harness Adapter 和 Agent Harness 配置；复用 ADR 0004 的协议，在已授权隔离环境连接合成模型服务；限制真实时长、输出、进程资源和成本。
 - [ ] 独占 App Server 的关联 interrupt、等待终态、关闭、回收进程树与核验；拒绝迟到结果。无回收证据保持 Cancelling/OutcomeUnknown；不自动重试未知副作用。
@@ -125,7 +125,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-D1 — 最小原生桌面工作台（第一可见交付）
 
-状态：实现候选，已完成 Sprite Linux 原生窗口、六页导航、桌面 3 项测试及服务端 105 项复跑。固定 GPUI Kit 0.13.0、独立桌面 Workspace 与锁文件；最终普通审查、适用 Desktop/Server CI 及合并后验收未完成，不提前勾选关闭。证据与限制见 [D1 验收记录](PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。
+状态：实现候选，已完成 Sprite Linux 原生窗口、六页导航、桌面 3 项测试和两轨组合服务端 137 项测试，见 [组合工程验收](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7550496593)。固定 GPUI Kit 0.13.0、独立桌面 Workspace 与锁；当前合入 S4-A 主线，仍需精确组合候选普通审查、适用 Desktop/Server CI 和合并后验收，不提前关闭。证据与限制见 [D1 验收记录](PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。
 
 - [ ] 核对 GPUI Kit 的当前可用版本、上游许可、固定 Rust 1.100.1 兼容性及平台构建依赖；固定通过验证的版本，不引入整个上游应用。
 - [ ] 按实际使用创建 apps/desktop（pap-desktop），建立可启动原生主窗口、应用导航、总览和 Agent/任务/系统页面入口。优先 macOS 实际窗口效果；Linux Sprite 用于编译、测试及具备图形条件时的窗口烟测，Windows 兼容性按实际证据登记。
@@ -255,7 +255,7 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
-下一可见交付：完成 D1 组合候选的最终普通审查、适用 CI、合并和主线验收，之后进入 D2；服务端下一切片为 Phase 1-S4。PR #19、#20、#21、#23 均已完成相应验收，S3 不重复实施。按各轨前置及唯一责任主体协调推进，不把桌面合成演示或协议探针当作真实产品执行。
+下一可见交付：完成 D1 与 S4-A 最新主线组合候选的普通审查、适用 CI、合并及主线验收后进入 D2；服务端完成 S4-A 主线验收后进入 S4-B，S4-C/D 保留原依赖。S3 不重复实施。为优先交付 D1，避免其最终复审期间再次以其他新服务端功能刷新基线。按各轨前置和唯一责任主体协调推进，不把合成演示、协议基础或历史探针当作真实执行验收。
 
 - DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
 - AGENTS.md：执行规则及当前门禁摘要。

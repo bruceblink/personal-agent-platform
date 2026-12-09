@@ -65,3 +65,9 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked
 受测脚本 blob：
 - smoke.sh：`f2f6eb5100606dbd2f0900ffed36d074bf9bb822`
 - lavapipe.sh：`9b55660ace633332bf39154f608fa15e8802b01b`
+
+## 7. 2026-12-09 与 S4-A 主线组合验收
+
+[PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 已完成最终普通审查及 PR CI 后合并为 `eb718b1ac78c132723462b7b64d1065a78f4dbda`；合并树与该候选树一致，S4-A 远端源分支已清理。服务端主线验收见 [主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238)，不以合并替代主线验收。
+
+D1 原组合候选 `780e612b7c95497932115a090af6495f072936f9` 的 Rust CI 48294420520 三平台各 120 项、Desktop CI 48294420548 Linux/macOS 各 3 项均通过，Linux 窗口导航通过；原 P1 线程已关闭。两轨组合的 45 个代码、配置、锁文件及构建相关文件已在 pap-phase0 独立工作目录 `/workspace/personal-agent-platform-integration` 实测：根 Workspace 137 项、桌面 3 项、Lavapipe 五组回归、六页 Xvfb 导航和返回总览均通过。见 [组合工程验收](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7550496593)。本次重新核对该目录的 45 个 Git blob 与最新 main 和 D1 的组合内容一致。无交叠的功能变更；D1 应用及独立桌面锁不变，根锁变化只来自 S4-A 的固定解析依赖。该本地证据不替代最新组合 head 的普通审查、适用 CI 或合并后验收。macOS/Windows 原生窗口仍未实测，D2 尚未实施。

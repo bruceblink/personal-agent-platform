@@ -6,6 +6,7 @@
 mod dispatch;
 pub mod durable;
 pub mod gateway;
+pub mod harness;
 
 pub use dispatch::*;
 

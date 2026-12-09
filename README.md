@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-截至 2026-12-09，PAP 处于 **Agent 基础设施与原生工作台原型阶段**。Phase 0、Phase 1-S1、S2 与 S3 已验收；[PR #23](https://github.com/bruceblink/personal-agent-platform/pull/23) 已合并，[主线 CI 48262297635](https://github.com/bruceblink/personal-agent-platform/actions/runs/48262297635) 全部通过。**Phase 1-D1 原生桌面工作台已通过 Sprite Linux 窗口验收、独立 CI 和原候选普通复审**，现同步 S3 主线并等待组合候选的最终审查、适用 CI 和合并后验收。下一服务端切片为 Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期。完整 Runtime MVP 尚未验收；当前产品执行仍使用合成数据，不具备真实办公任务执行能力。
+截至 2026-12-09，PAP 处于 **Agent 基础设施与原生工作台原型阶段**。Phase 0、Phase 1-S1、S2 与 S3 已验收。S4-A 协议基础已通过最终普通审查和三平台各 137 项测试，由 [PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 合并为 `eb718b1ac78c132723462b7b64d1065a78f4dbda`。合并后验收以 [主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238) 实际完整成功结果为准，尚不提前关闭 S4-A；完整 S4 仍需实际进程、隔离和回收验收。 **D1 原生桌面工作台已完成 Sprite Linux 窗口验收及两轨组合工程验收**，当前同步 S4-A 最新主线，等待精确组合候选最终普通审查、适用 CI 与合并后验收。完整 Runtime MVP 尚未验收；当前产品执行仍使用合成数据，不具备真实办公任务执行能力。
 
 - 技术基线：Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体；桌面端固定 GPUI Kit 0.13.0（D1 候选，独立锁文件）。
 - 最近已验收主线提交：[834d2c55a79a04ebcbc3eb637df8503f3d93a16e](https://github.com/bruceblink/personal-agent-platform/commit/834d2c55a79a04ebcbc3eb637df8503f3d93a16e)。
@@ -94,6 +94,7 @@ Linux 原生依赖、独立构建、实际窗口烟测及平台边界见 [D1 验
 - **授权系统：** Policy 与私有 AuthorizedContext，绑定签发者、策略版本、主体、能力版本、资源、参数及预算；支持授权撤销、过期拒绝、一次性消费、防重放及执行前复核。目前仅 Sandbox 的 SyntheticRead 可授权执行；Personal、Development、Office、System 安全域尚不开放真实执行。
 - **合成执行（pap-runtime）：** 确定性 Mock Harness，单 Task、单 Run、单 Action 闭环；逻辑时间、成功/失败/超时/取消/输出超限；并发、队列、输入输出字节、时长与成本准入。逻辑预算不等于 OS 资源隔离，成本预留不等于实际账单。
 - **合成 Capability Gateway（pap-runtime）：** 固定 `tasks.list` 与 `system.get_metrics`，复用 Policy、一次性授权与实体生命周期，规范参数字节、逻辑资源预算、拒绝优先与有界进程内审计。尚未接入持久化能力审计或真实 Harness。见 [S3 验收记录](docs/PHASE-1-S3-GATEWAY-ACCEPTANCE.md)。
+- **Harness 协议基础（S4-A）：** 固定 Codex 0.167.0，有界 JSONL、初始化与请求关联、输出预算、仅拒绝审批、取消应答及独立终态；不启动真实进程、不提供隔离或资源回收证明。[PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 已合并，主线验收见 [S4 验收记录](docs/PHASE-1-S4-HARNESS-ACCEPTANCE.md)。
 - **持久队列与 SQLite（pap-storage）：** migration 1、WAL、FULL 同步、外键、完整性与 Schema 校验、持久配置恢复、显式初始化、已有库打开、严格只读快照、幂等提交、每 Agent 串行、全局并发、队列及成本预留。默认配置为 64 个 Agent、10,000 个保留任务、256 个排队任务、4 个全局活动任务；可由 StoreLimits 配置，不是产品固定容量。
 - **恢复与一致性：** 原子记录执行意图；显式恢复中断任务为 OutcomeUnknown，保持资源占用直到核验结果和回收证据；generation 拒绝迟到写入。排队取消可以终结，运行中 Cancelling 只是取消意图。未知结果不自动重放。并发写锁冲突通过 Busy 回归验证，不吞掉错误或增加生产超时。
 - **事件与事务 Outbox：** 事件、状态和资源变更同事务提交；稳定事件 ID、游标分页、重放、单事件幂等 ACK。尚无外部事件投递器，不承诺外部副作用 exactly-once。
@@ -112,7 +113,7 @@ Linux 原生依赖、独立构建、实际窗口烟测及平台边界见 [D1 验
 - [x] Phase 1-S2 — CLI 合同与完整回归（PR #16、#17、#18）。
 - [x] 主线并发竞争回归修复与验收（PR #19）。
 - [x] Phase 1-S3 — Capability Gateway 与 Tasks/System（PR #23，主线验收通过）。
-- [ ] **下一服务端切片：Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期。**
+- [ ] **Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期：** S4-A 已合并，待主线验收关闭；其后推进 S4-B 可信隔离启动与进程 I/O，保留 S4-C/D 真实回收及端到端验收。
 - [ ] Phase 1-S5 — Manager、REST/CLI 与 SSE。
 - [ ] Phase 1-S6 — 持久化调度器。
 - [ ] Phase 1-S7 — 完整 MVP 验收。
@@ -181,6 +182,7 @@ events/get 仅接受可信 host 提供的稳定独立 rollback-mode 快照，最
 - [持久 Runtime 决策 ADR 0005](docs/adr/0005-durable-mock-runtime.md)
 - [桌面优先双轨决策 ADR 0007](docs/adr/0007-desktop-first-dual-track.md)
 - [Phase 1-D1 桌面工作台验收](docs/PHASE-1-D1-DESKTOP-ACCEPTANCE.md)
+- [Phase 1-S4 Harness 验收](docs/PHASE-1-S4-HARNESS-ACCEPTANCE.md)
 - [Phase 1-S3 Capability Gateway 验收](docs/PHASE-1-S3-GATEWAY-ACCEPTANCE.md)
 - [领域与授权合同](docs/DOMAIN-CONTRACTS.md)
 - [威胁模型](docs/THREAT-MODEL.md)
