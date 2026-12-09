@@ -451,7 +451,7 @@ personal-agent-platform/
 
 ## 12. 客户端与产品交付
 
-GPUI Kit 原生客户端是 Agent 工作台，不限定灵动岛。页面候选：总览、Agent、任务、Routine、Worker、审批、能力与授权、记忆、产物、审计、Computer Use 观察和人工接管。通过稳定 API 连接 Manager；重启后读取权威状态，不自行推断成功。Web、移动端、菜单栏与轻量悬浮窗口按需求扩展。
+GPUI Kit 原生客户端是 Agent 工作台，不限定灵动岛。页面候选：总览、Agent、任务、Routine、Worker、审批、能力与授权、记忆、产物、审计、Computer Use 观察和人工接管。通过稳定 API 连接 Manager；重启后读取权威状态，不自行推断成功。2026-12-09 采用桌面优先双轨开发：Phase 1-D1–D4 提前交付可运行窗口、合成交互、受限只读快照及已验收 Manager 联调。桌面组件依赖客户端接口及共享领域合同，不复制 Runtime；数据源明确区分 Mock、历史快照与真实服务，不冒充实时数据，不绕过权限或直接写权威库。Phase 6 保留完整桌面产品能力与验收。详见 [ADR 0007](adr/0007-desktop-first-dual-track.md) 和 [开发计划](DEVELOPMENT_PLAN.md)。Web、移动端、菜单栏与轻量悬浮窗口按需求扩展。
 
 商业化候选：GPLv3 自托管 Manager、基础 Worker 与能力；可选付费分发、托管服务、支持服务或高级工作流。先验证可靠性、用户信任、节省时间、人工介入率与运行成本，再确定收费模式。GPLv3 允许收费分发，但分发受 GPL 约束的组合软件时须遵守对应源码、许可等义务；专有模块、双许可及商店分发的兼容性需单独审查，不默认授权。
 
@@ -478,4 +478,4 @@ SuperBot 与岛仔声明 MIT，但代码复用仍需逐文件核对许可证、v
 
 尚未验证：依赖与 Harness 兼容性、上游代码复用成本、进程隔离强度、跨平台 Worker、真实 GUI 权限、性能、企业授权、商店审核及市场需求。本文不是安全认证或可用性承诺。
 
-实施顺序、当前阻断及阶段验收统一见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。Phase 0 历史技术验收保留；Phase 0-G 仓库治理按所有者单一 main 新政策关闭，不等于获得新的不可信代码隔离证据；保留现有 Phase 1 成果，按计划依次完善存储、CLI、Gateway、Harness、Manager/SSE、调度与 MVP。本文件不另建实施队列。
+实施顺序、当前阻断及阶段验收统一见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。Phase 0 历史技术验收保留；Phase 0-G 仓库治理按所有者单一 main 新政策关闭，不等于获得新的不可信代码隔离证据；保留现有 Phase 1 成果，服务端继续按 Gateway、Harness、Manager/SSE、调度与 MVP 的原依赖推进；桌面端按 v0.6 的 D1–D4 提前交付，Phase 6 不提前关闭。本文件不另建实施队列。
