@@ -12,6 +12,7 @@ publish = false
 resolver = "3"
 
 [dependencies]
+pap-domain = { path = "../../crates/pap-domain" }
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
 
 [lints.rust]

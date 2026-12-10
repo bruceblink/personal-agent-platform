@@ -2,7 +2,7 @@
 
 版本：v0.6
 日期：2026-12-09
-状态：Phase 0、Phase 0-G、Phase 1-S1、S2、S3 与主线恢复已关闭；PR #20 的 v0.6 双轨计划已合并。S4-A 协议基础已通过最终普通审查和三平台各 137 项测试，由 [PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 合并为 `eb718b1ac78c132723462b7b64d1065a78f4dbda`。合并后验收以 [主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238) 实际完整成功结果为准，尚不提前关闭 S4-A；完整 S4 仍需实际进程、隔离和回收验收。 D1 已通过 Sprite Linux 实际窗口及两轨组合工程验收，当前同步 S4-A 主线，等待组合候选的最终普通审查、适用 CI 与合并后验收。原技术依赖和安全门禁保留，完整 MVP 尚未验收。
+状态：Phase 0、Phase 0-G、S1、S2、S3、S4-A 与 D1 已验收关闭。D1 与 S4-A 已在 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 完成组合验收：[主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 三平台各 137 项（含 S3 15 项、S4-A 17 项）和 Linux 隔离协议 10 项，[主线 Desktop CI 48465473324](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473324) Linux/macOS 各 3 项及 Linux 原生导航通过。 D2 合成交互与客户端合同已完成 Sprite 实现候选，待普通审查、适用 CI、合并与主线验收。下一服务端切片 S4-B。完整 S4 和 MVP 未验收，原技术依赖与安全门禁保留。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -90,7 +90,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期
 
-状态：S4-A 已由 [PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 合并，PR CI 三平台各 137 项通过；主线验收见 [主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238)，尚不提前关闭子片。S4-B/C/D 依赖与完整退出条件见 [S4 Harness 验收记录](PHASE-1-S4-HARNESS-ACCEPTANCE.md)。下一服务端实现切片为 S4-B，须先完成 S4-A 主线验收。保持固定二进制、可信隔离 launcher、真实时钟、取消和资源回收证据边界。
+状态：S4-A 已验收关闭。[PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 已合并，旧主线 macOS 作业两次未获得 Runner 即取消，保留失败记录；随后 D1/S4-A 组合 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 的 [主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 完整成功，三平台各 137 项、限定 Linux 10 项协议通过。下一服务端切片 S4-B；S4-C/D 和完整退出条件见 [S4 Harness 验收记录](PHASE-1-S4-HARNESS-ACCEPTANCE.md)。保持固定二进制、可信隔离 launcher、真实时钟、取消与回收证据边界。
 
 - [ ] 固定 Codex 0.167.0 Harness Adapter 和 Agent Harness 配置；复用 ADR 0004 的协议，在已授权隔离环境连接合成模型服务；限制真实时长、输出、进程资源和成本。
 - [ ] 独占 App Server 的关联 interrupt、等待终态、关闭、回收进程树与核验；拒绝迟到结果。无回收证据保持 Cancelling/OutcomeUnknown；不自动重试未知副作用。
@@ -125,16 +125,16 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-D1 — 最小原生桌面工作台（第一可见交付）
 
-状态：实现候选，已完成 Sprite Linux 原生窗口、六页导航、桌面 3 项测试和两轨组合服务端 137 项测试，见 [组合工程验收](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7550496593)。固定 GPUI Kit 0.13.0、独立桌面 Workspace 与锁；当前合入 S4-A 主线，仍需精确组合候选普通审查、适用 Desktop/Server CI 和合并后验收，不提前关闭。证据与限制见 [D1 验收记录](PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。
+状态：已完成并关闭。[PR #22](https://github.com/bruceblink/personal-agent-platform/pull/22) 最终候选 `ecc7918b30aae20c26b67ec76adfe240c4f23cd1` 普通审查与适用 CI 通过，合并为 `054fca73b36aa295ea0c28d6365c8cf0cc231809`。D1 与 S4-A 已在 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 完成组合验收：[主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 三平台各 137 项（含 S3 15 项、S4-A 17 项）和 Linux 隔离协议 10 项，[主线 Desktop CI 48465473324](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473324) Linux/macOS 各 3 项及 Linux 原生导航通过。 实际 Linux 原生窗口、截图、交互与工程检查通过；macOS/Windows 原生窗口未实测，完整分发许可审计待产品化。见 [D1 验收记录](PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。
 
-- [ ] 核对 GPUI Kit 的当前可用版本、上游许可、固定 Rust 1.100.1 兼容性及平台构建依赖；固定通过验证的版本，不引入整个上游应用。
-- [ ] 按实际使用创建 apps/desktop（pap-desktop），建立可启动原生主窗口、应用导航、总览和 Agent/任务/系统页面入口。优先 macOS 实际窗口效果；Linux Sprite 用于编译、测试及具备图形条件时的窗口烟测，Windows 兼容性按实际证据登记。
-- [ ] 总览显示明确标注“合成演示”的 Agent 状态、待办/任务示例、资源概览和连接状态；不可用能力显示未接入，不伪造在线服务或实时系统数据。可切换导航，不仅提供静态截图。
-- [ ] 通过独立构建、格式/Clippy/测试、至少一个实际支持的图形环境窗口启动和截图/交互证据验收；没有实际窗口时只标记编译或 headless 通过。GUI 依赖不应阻断既有服务端测试；明确 CI 的平台覆盖及工作区检查方式，不能通过移除已验收检查解决依赖问题。
+- [x] 核对 GPUI Kit 的当前可用版本、上游许可、固定 Rust 1.100.1 兼容性及平台构建依赖；固定通过验证的版本，不引入整个上游应用。
+- [x] 按实际使用创建 apps/desktop（pap-desktop），建立可启动原生主窗口、应用导航、总览和 Agent/任务/系统页面入口。优先 macOS 实际窗口效果；Linux Sprite 用于编译、测试及具备图形条件时的窗口烟测，Windows 兼容性按实际证据登记。
+- [x] 总览显示明确标注“合成演示”的 Agent 状态、待办/任务示例、资源概览和连接状态；不可用能力显示未接入，不伪造在线服务或实时系统数据。可切换导航，不仅提供静态截图。
+- [x] 通过独立构建、格式/Clippy/测试、至少一个实际支持的图形环境窗口启动和截图/交互证据验收；没有实际窗口时只标记编译或 headless 通过。GUI 依赖不应阻断既有服务端测试；明确 CI 的平台覆盖及工作区检查方式，不能通过移除已验收检查解决依赖问题。
 
 #### Phase 1-D2 — 合成交互与客户端合同
 
-状态：待实施；前置 D1；与 S3/S4 协调推进，不依赖真实服务可用。
+状态：实现候选；D1 已验收，D2 在独立 Sprite 工作区完成版本化客户端、共享领域标识、任务筛选与详情、Agent 详情、异步刷新、加载/空态/错误及迟到结果拒绝。桌面 15 项与服务端 137 项测试、Linux 原生窗口交互通过；待最终普通审查、适用 CI、合并及 main 验收，不提前勾选。见 [D2 验收记录](PHASE-1-D2-CLIENT-ACCEPTANCE.md)。
 
 - [ ] 定义最小有版本的客户端视图模型与接口：总览、Agent/Task 列表及详情、事件、连接/错误、数据来源、更新时间；复用 pap-domain 的标识与状态含义。避免预建无使用方的公共 crate 或锁死未实现的 HTTP 路由。
 - [ ] Mock Backend 提供确定性、有限合成 fixture；允许本地演示筛选、刷新、详情、加载/空态/错误与受控演示交互，不写权威数据库，不签发授权、不产生真实执行/取消成功。演示状态不自动迁移为真实任务。
@@ -255,7 +255,7 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
-下一可见交付：完成 D1 与 S4-A 最新主线组合候选的普通审查、适用 CI、合并及主线验收后进入 D2；服务端完成 S4-A 主线验收后进入 S4-B，S4-C/D 保留原依赖。S3 不重复实施。为优先交付 D1，避免其最终复审期间再次以其他新服务端功能刷新基线。按各轨前置和唯一责任主体协调推进，不把合成演示、协议基础或历史探针当作真实执行验收。
+下一可见交付：完成 D2 候选最终普通审查、适用 CI、合并及主线验收，然后进入 D3；服务端下一切片为 S4-B，保留 S4-C/D 与 S5–S7 的依赖和实际隔离/回收门禁。D1、S3、S4-A 不重复实施。按双轨和唯一责任主体协调推进，不把合成演示或协议基础当成真实执行验收。
 
 - DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
 - AGENTS.md：执行规则及当前门禁摘要。
