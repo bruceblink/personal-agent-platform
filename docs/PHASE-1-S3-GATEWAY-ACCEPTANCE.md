@@ -1,6 +1,6 @@
 # Phase 1-S3 — Capability Gateway 与 Tasks/System
 
-日期：2026-12-09。状态：服务端实现候选，Sprite Linux 完整 Workspace 验收通过；最终 PR 普通审查、三平台 CI、合并和主线验收尚待完成。
+日期：2026-12-09。状态：已合并并完成 S3 验收。合并提交 `834d2c55a79a04ebcbc3eb637df8503f3d93a16e`；保留原始 Sprite 验收及残余限制。
 
 ## 1. 基线、范围与依赖
 
@@ -48,3 +48,9 @@ cargo test --workspace --locked --offline
 ## 5. 关闭门禁
 
 最终候选普通代码审查、适用三平台 CI、实际回归、合并及 main CI 通过后，核对和关闭 S3；同步 README、DEVELOPMENT_PLAN.md、AGENTS.md 的阶段状态，不提前开启 S4。D2 在 D1 正式关闭后独立推进。保留单一长期 main、自动验收合并与安全清理临时分支原则。
+
+## 6. 2026-12-09 最终合并与主线验收
+
+- [PR #23](https://github.com/bruceblink/personal-agent-platform/pull/23) 最终 head `8e0e3b71723b3d4c0aa41e12db3f99db28bc07c4`：[普通审查](https://github.com/bruceblink/personal-agent-platform/pull/23#issuecomment-7542874126) completed、无 findings、无未解决线程；[PR CI 48246400929](https://github.com/bruceblink/personal-agent-platform/actions/runs/48246400929) 三平台各 120 项（含 15 项 Gateway）通过，零失败、零忽略。
+- main `834d2c55a79a04ebcbc3eb637df8503f3d93a16e` 的 [主线 CI 48262297635](https://github.com/bruceblink/personal-agent-platform/actions/runs/48262297635) 全部四作业成功；实际日志复核 Linux 148158937280、Windows 148158937613、macOS 148158937701 各 120/120，网关 15/15；限定 Linux 真实隔离协议作业 148158937738 十项 PASS。原候选源码树与合并树一致，源分支已清理。
+- S3 关闭范围仅为已有 Policy 下的进程内固定合成网关；真实执行、实际资源隔离、持久能力审计及 Manager 仍按 S4–S7 验收。S4 现满足前置条件。D1 组合候选单独验收。

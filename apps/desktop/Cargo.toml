@@ -1,0 +1,24 @@
+[package]
+name = "pap-desktop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+license = "GPL-3.0-only"
+authors = ["bruceblink"]
+publish = false
+
+# Isolate the native GUI dependency graph and lockfile from the server workspace.
+[workspace]
+resolver = "3"
+
+[dependencies]
+gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "deny"
+
+[profile.dev]
+debug = 0

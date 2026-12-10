@@ -1,6 +1,6 @@
 # Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期
 
-日期：2026-12-09。状态：S4-A 协议基础实现候选，Sprite 本地验收通过，待 PR 审查与适用 CI；完整 S4 未关闭。本记录不授予真实执行权限。
+日期：2026-12-09。状态：S4-A 已通过 Sprite 工程验收、最终普通审查及 PR CI 并合并；主线 CI 待完整验收。完整 S4 未关闭，本记录不授予真实执行权限。
 
 ## 1. 基线与分片
 
@@ -51,3 +51,7 @@ cargo test --workspace --locked --offline
 ## 4. 收口与回滚
 
 S4-A 只在精确最终提交通过普通审查、适用三平台 CI、合并与 main CI 后记录该子片完成；不提前勾选完整 S4 或启动 S5。S4-B/C/D 保持可信 launcher、真实预算与回收证明前置；真实 Provider/账户/办公环境、共享 App Server 和其他系统实际 sandbox 均未验收。回滚只撤销该协议模块、其测试和两项直接依赖及相应新增锁定项；不改变现有持久数据或隔离基础设施。
+
+## 5. 2026-12-09 S4-A 合并证据
+
+[PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 最终 head `d77c57e250a083bd8485f99fc741a1098fb596d5` 的 [普通审查](https://github.com/bruceblink/personal-agent-platform/pull/24#issuecomment-7550183044) 已完成，无发现、无未解决意见；[PR CI 48296398993](https://github.com/bruceblink/personal-agent-platform/actions/runs/48296398993) 三平台实际日志各 137 项通过（含 17 项 S4-A 及 15 项 S3），零失败、零忽略。使用精确 head 保留历史合并为 `eb718b1ac78c132723462b7b64d1065a78f4dbda`，候选与合并树无文件差异，源分支已清理。[主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238) 已启动，完整通过前不宣告 S4-A 关闭。D1 与此候选的 [组合工程验收](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7550496593) 在同一 Sprite 上通过 137 项服务端、3 项桌面、五组驱动路径和六页面窗口导航；该证据不是新 Rust Harness 的真实进程验收。S4-B/C/D 和完整 Runtime MVP 保持原退出条件。
