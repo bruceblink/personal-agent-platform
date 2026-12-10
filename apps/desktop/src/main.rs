@@ -1,4 +1,5 @@
-//! D2 workbench. Only a deterministic, read-only synthetic client backend.
+//! D3 workbench. Explicitly separated synthetic and historical read-only sources.
+use gpui_kit::base::Disableable;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::*;
 use pap_desktop::{
@@ -7,8 +8,13 @@ use pap_desktop::{
         AgentView, ClientBackend, ClientState, DemoScenario, LoadState, MetricView, MockBackend,
         Snapshot, TaskFilter, TaskView, VIEW_VERSION, local_load_time, state_label,
     },
+    historical::{
+        HistoricalBackend, HistoricalPage, HistoricalTask, HistoryError, HistoryLoadState,
+        HistorySession, HistoryTicket,
+    },
+    launch::{Launch, parse_launch},
 };
-use pap_domain::TaskState;
+use pap_domain::{EvidenceSubject, TaskState};
 use std::time::Duration;
 
 const BACKGROUND: u32 = 0x10141d;
@@ -21,20 +27,32 @@ const ACCENT: u32 = 0x91b5ff;
 const GREEN: u32 = 0x76d6b2;
 const AMBER: u32 = 0xe7bd76;
 
+const HISTORY_SOURCE: &str = "HISTORICAL SNAPSHOT";
+
 struct Desktop {
     workbench: Workbench,
     client: ClientState,
     // At most one scheduled refresh. Replacing the task cancels the old future;
     // the ticket also rejects any late completion.
     _refresh_task: Option<Task<()>>,
+    history_mode: bool,
+    history: HistorySession,
+    _history_task: Option<Task<()>>,
 }
 
 impl Desktop {
-    fn new() -> Self {
+    fn new(launch: Launch) -> Self {
+        let (history_mode, query) = match launch {
+            Launch::Demo => (false, None),
+            Launch::History(query) => (true, query),
+        };
         Self {
             workbench: Workbench::default(),
             client: ClientState::new(local_load_time()),
             _refresh_task: None,
+            history_mode,
+            history: HistorySession::new(query),
+            _history_task: None,
         }
     }
 
@@ -59,6 +77,212 @@ impl Desktop {
                 }
             });
         }));
+    }
+
+    fn source_label(&self) -> &'static str {
+        if self.history_mode {
+            HISTORY_SOURCE
+        } else {
+            DATA_SOURCE
+        }
+    }
+
+    fn switch_source(&mut self, historical: bool, cx: &mut Context<Self>) {
+        self.history_mode = historical;
+        self.workbench.navigate(Page::Overview);
+        // Never cancel a blocking read or release its slot on a source switch.
+        // It may finish offscreen; the two view contracts are independent.
+        cx.notify();
+    }
+
+    fn read_history(&mut self, ticket: Option<HistoryTicket>, cx: &mut Context<Self>) {
+        let Some(ticket) = ticket else {
+            cx.notify();
+            return;
+        };
+        let query = ticket.query().clone();
+        // A HistorySession reserves its slot before scheduling. Only a completed
+        // read releases the slot; neither navigation nor source switch drops it.
+        cx.notify();
+        let worker = cx.background_spawn(async move {
+            std::panic::catch_unwind(|| HistoricalBackend::new(query).load())
+                .unwrap_or(Err(HistoryError::SnapshotUnavailable))
+        });
+        self._history_task = Some(cx.spawn(async move |this, cx| {
+            let result = worker.await;
+            _ = this.update(cx, move |this, cx| {
+                if this.history.complete(&ticket, result) {
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
+    fn history_controls(&self, cx: &mut Context<Self>) -> Div {
+        let busy = matches!(self.history.state(), HistoryLoadState::Loading);
+        let configured = self.history.query().is_some();
+        let next =
+            matches!(self.history.state(), HistoryLoadState::Ready(p) if p.next_cursor.is_some());
+        let row = div()
+            .flex()
+            .gap_2()
+            .child(
+                Button::new("history-refresh")
+                    .label("Read / refresh")
+                    .primary()
+                    .disabled(!configured || busy)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let ticket = this.history.begin_refresh();
+                        this.read_history(ticket, cx);
+                    })),
+            )
+            .child(
+                Button::new("history-next")
+                    .label("Next event page")
+                    .disabled(!next || busy)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let ticket = this.history.begin_next();
+                        this.read_history(ticket, cx);
+                    })),
+            )
+            .child(
+                Button::new("history-reset")
+                    .label("Reset query")
+                    .disabled(!configured || busy)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let ticket = this.history.begin_reset();
+                        this.read_history(ticket, cx);
+                    })),
+            )
+            .child(
+                Button::new("history-demo")
+                    .label("Switch to demo")
+                    .on_click(cx.listener(|this, _, _, cx| this.switch_source(false, cx))),
+            );
+        let source = if configured {
+            "Explicit local snapshot | source creation time unknown"
+        } else {
+            "No snapshot configured | restart with --snapshot <path>"
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_3()
+            .rounded_md()
+            .bg(rgb(SURFACE))
+            .child(row)
+            .child(muted(source))
+    }
+
+    fn history_content(&self, page: Page, cx: &mut Context<Self>) -> Div {
+        // These pages have no backing list/metrics API, irrespective of read state.
+        match page {
+            Page::Agents => return panel("Agent directory unavailable")
+                .child(muted("Only the Agent identity attached to an inspected historical task is available.")),
+            Page::System => return panel("System metrics unavailable")
+                .child(muted("A historical database is not a device measurement or live connection.")),
+            Page::Settings => return panel("Historical source").child(CONNECTION)
+                .child(muted("Only an explicitly supplied stable standalone rollback-mode PAP snapshot is supported. No writes, real accounts or task execution. To change the path, restart with --snapshot.")),
+            _ => {}
+        }
+        let data = match self.history.state() {
+            HistoryLoadState::Unconfigured => return panel("No historical snapshot")
+                .child(muted("Restart with --snapshot <path> [--task <id>] [--limit <1..128>]. No demo data will be substituted.")),
+            HistoryLoadState::Idle => return panel("Snapshot not read")
+                .child(muted("Choose Read / refresh to inspect the explicitly supplied file.")),
+            HistoryLoadState::Loading => return panel("Loading historical snapshot")
+                .child(muted("A single background read is in progress. No previous data is displayed.")),
+            HistoryLoadState::Failed(error) => return panel("Historical read failed")
+                .child(div().text_color(rgb(AMBER)).child(error.label()))
+                .child(muted("No snapshot data available. Retry or reset the query. No automatic demo fallback.")),
+            HistoryLoadState::Ready(data) => data,
+        };
+        match page {
+            Page::Overview => stack()
+                .child(
+                    panel("Historical source summary")
+                        .child(muted(
+                            "Historical, not live. Snapshot creation time is unknown.",
+                        ))
+                        .child(muted(format!(
+                            "View v{} | Local read: {}",
+                            data.version,
+                            data.loaded_at.map_or_else(
+                                || "unavailable".into(),
+                                |t| format!("{t} UTC epoch seconds")
+                            )
+                        )))
+                        .child(muted(format!(
+                            "Events in this page: {} | cursor: {}",
+                            data.events.len(),
+                            data.cursor
+                        ))),
+                )
+                .child(history_task(data.task.as_ref())),
+            Page::Tasks => history_task(data.task.as_ref()),
+            Page::Events => self.history_events(data, cx),
+            _ => unreachable!(),
+        }
+    }
+
+    fn history_events(&self, data: &HistoricalPage, cx: &mut Context<Self>) -> Div {
+        let mut result = panel("Historical event log").child(muted(format!(
+            "{} events after cursor {} | Global log, not a task filter",
+            data.events.len(),
+            data.cursor
+        )));
+        if data.events.is_empty() {
+            result = result.child(muted("No events on this page."));
+        }
+        for event in &data.events {
+            let task = event.task_id.clone();
+            let subject = match &event.subject {
+                EvidenceSubject::Task(id) => format!("Task {id}"),
+                EvidenceSubject::Run(id) => format!("Run {id}"),
+                EvidenceSubject::Action(id) => format!("Action {id}"),
+            };
+            result =
+                result.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .pb_2()
+                        .border_b_1()
+                        .border_color(rgb(BORDER))
+                        .child(muted(format!(
+                            "#{} | {} | revision {}",
+                            event.id, subject, event.revision
+                        )))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(
+                                    Button::new(SharedString::from(format!(
+                                        "history-event-{}",
+                                        event.id
+                                    )))
+                                    .label(format!("Task {}", event.task_id))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        let ticket = this.history.begin_task(task.clone());
+                                        if ticket.is_some() {
+                                            this.workbench.navigate(Page::Tasks);
+                                        }
+                                        this.read_history(ticket, cx);
+                                    })),
+                                )
+                                .child(muted(format!(
+                                    "{} → {}",
+                                    state_label(event.from),
+                                    state_label(event.to)
+                                ))),
+                        ),
+                );
+        }
+        result
     }
 
     fn sidebar(&self, cx: &mut Context<Self>) -> Div {
@@ -107,7 +331,12 @@ impl Desktop {
                     .border_t_1()
                     .border_color(rgb(BORDER))
                     .pt_3()
-                    .child(div().text_xs().text_color(rgb(AMBER)).child(DATA_SOURCE))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(AMBER))
+                            .child(self.source_label()),
+                    )
                     .child(muted(CONNECTION)),
             )
     }
@@ -297,7 +526,11 @@ impl Desktop {
 
     fn content(&self, page: Page, cx: &mut Context<Self>) -> Div {
         if page == Page::Settings {
-            return settings();
+            return settings().child(
+                Button::new("open-history")
+                    .label("Switch to historical snapshot")
+                    .on_click(cx.listener(|this, _, _, cx| this.switch_source(true, cx))),
+            );
         }
         let Some(data) = self.client.snapshot() else {
             return match self.client.state() {
@@ -324,21 +557,117 @@ impl Desktop {
 impl Render for Desktop {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = self.workbench.page();
-        let content = self.content(page, cx);
-        div().flex().size_full().bg(rgb(BACKGROUND)).text_color(rgb(TEXT))
+        let (content, controls, description, banner) = if self.history_mode {
+            (
+                self.history_content(page, cx),
+                self.history_controls(cx),
+                "Read-only historical snapshot inspection.",
+                "Historical data may be stale. Manager is disconnected; real operations unavailable.",
+            )
+        } else {
+            (
+                self.content(page, cx),
+                self.controls(cx),
+                page.description(),
+                "Preview only. Manager is disconnected; no real tasks or system metrics.",
+            )
+        };
+        div()
+            .flex()
+            .size_full()
+            .bg(rgb(BACKGROUND))
+            .text_color(rgb(TEXT))
             .child(self.sidebar(cx))
-            .child(div().id("workbench-scroll").flex().flex_col().flex_1().min_w_0().h_full()
-                .overflow_y_scroll().p_6().gap_4()
-                .child(div().flex().flex_col().gap_2()
-                    .child(div().flex().items_center().justify_between().gap_3()
-                        .child(div().text_2xl().font_weight(FontWeight::BOLD).child(page.title()))
-                        .child(div().px_3().py_1().rounded_md().bg(rgb(SURFACE)).text_xs().text_color(rgb(AMBER)).child(DATA_SOURCE)))
-                    .child(muted(page.description()))
-                    .child(div().px_3().py_2().rounded_md().bg(rgb(SURFACE))
-                        .child(muted("Preview only. Manager is disconnected; no real tasks or system metrics."))))
-                .child(self.controls(cx))
-                .child(content))
+            .child(
+                div()
+                    .id("workbench-scroll")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .overflow_y_scroll()
+                    .p_6()
+                    .gap_4()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap_3()
+                                    .child(
+                                        div()
+                                            .text_2xl()
+                                            .font_weight(FontWeight::BOLD)
+                                            .child(page.title()),
+                                    )
+                                    .child(
+                                        div()
+                                            .px_3()
+                                            .py_1()
+                                            .rounded_md()
+                                            .bg(rgb(SURFACE))
+                                            .text_xs()
+                                            .text_color(rgb(AMBER))
+                                            .child(self.source_label()),
+                                    ),
+                            )
+                            .child(muted(description))
+                            .child(
+                                div()
+                                    .px_3()
+                                    .py_2()
+                                    .rounded_md()
+                                    .bg(rgb(SURFACE))
+                                    .child(muted(banner)),
+                            ),
+                    )
+                    .child(controls)
+                    .child(content),
+            )
     }
+}
+
+fn history_task(task: Option<&HistoricalTask>) -> Div {
+    let mut view = panel("Historical task detail");
+    if let Some(task) = task {
+        view = view
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(format!("Task ID: {}", task.id)),
+            )
+            .child(muted(format!(
+                "Agent: {} ({})",
+                task.agent_name, task.agent_id
+            )))
+            .child(div().text_color(state_color(task.state)).child(format!(
+                "{} | revision {}",
+                state_label(task.state),
+                task.revision
+            )))
+            .child(muted(format!(
+                "Run: {} | {}",
+                task.run_id,
+                state_label(task.run_state)
+            )))
+            .child(muted(format!(
+                "Action: {} | {}",
+                task.action_id,
+                state_label(task.action_state)
+            )))
+            .child(muted(
+                "Historical state only. No execution or cancellation is available.",
+            ));
+    } else {
+        view = view.child(muted("Select a task from Events or supply --task <id> at launch. A full task list is unavailable."));
+    }
+    view
 }
 
 fn muted(text: impl Into<SharedString>) -> Div {
@@ -527,25 +856,32 @@ fn events(data: &Snapshot) -> Div {
 fn settings() -> Div {
     panel("Connection & capabilities").child(CONNECTION).child(REAL_OPERATIONS)
         .child(muted(format!("Read-only client view contract v{VIEW_VERSION}")))
-        .child(muted("Only the synthetic backend is available. No database is opened, no account is connected, and no commands are executed."))
+        .child(muted("This view uses only synthetic data. Historical snapshot inspection is separate. No live account is connected and no commands are executed."))
 }
 
 fn main() {
+    let launch = match parse_launch(std::env::args_os().skip(1)) {
+        Ok(launch) => launch,
+        Err(usage) => {
+            eprintln!("{usage}");
+            std::process::exit(2);
+        }
+    };
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
-        .run(|cx| {
+        .run(move |cx| {
             gpui_kit::init(cx);
             gpui_kit::component::Theme::change(gpui_kit::component::ThemeMode::Dark, None, cx);
             let bounds = Bounds::centered(None, size(px(1100.0), px(760.0)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Personal Agent Platform - Synthetic Demo".into()),
+                    title: Some("Personal Agent Platform".into()),
                     ..Default::default()
                 }),
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| Desktop::new()))
+            gpui_kit::open_window(options, cx, move |_, cx| cx.new(|_| Desktop::new(launch)))
                 .detach_and_log_err(cx);
             cx.activate(true);
         });

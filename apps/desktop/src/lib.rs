@@ -1,5 +1,7 @@
-//! Presentation-only workbench. All D2 data is synthetic.
+//! Read-only workbench: separate synthetic and historical data sources.
 pub mod client;
+pub mod historical;
+pub mod launch;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Page {

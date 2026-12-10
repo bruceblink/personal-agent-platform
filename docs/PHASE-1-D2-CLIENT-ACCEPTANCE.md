@@ -1,6 +1,6 @@
 # Phase 1-D2 — 合成交互与客户端合同
 
-日期：2026-12-10。状态：D2 功能已合并并通过主线验收；加载态烟测可靠性修复候选待 CI 收口。
+日期：2026-12-10。状态：D2 已正式验收关闭。
 
 ## 1. 基线与实际实现
 
@@ -67,3 +67,7 @@ bash apps/desktop/scripts/smoke.sh
 在 D2/S4-B 组合 Sprite 工程复验中，48 个源码/构建文件逐 blob 与远端一致，root 157/157、desktop 15/15、fmt/check/Clippy/build 通过；原生窗口导航及驱动检查通过，但第一次加载态截图与旧任务页的主体像素完全相同，随后空态截图已出现。原烟测正确失败，不能改写失败结论；未确认产品存在状态机缺陷。证据保留于 `/workspace/personal-agent-platform-s4b-transport/.pap-combined-evidence`。
 
 本次独立修复仅修改 smoke.sh：当加载态首次截图仍等于旧任务列表时，在最多四次截图内等待实际重绘；仍必须与随后空态和旧列表不同，未观察到中间态即失败。未增加产品延迟、删除断言或改动客户端源码。bash -n 通过，修复候选 `0eb1092f81bcb9e3cf8f472ae893d583bab64828` 在同一受测 native binary 上连续三次 D1 导航和 D2 交互完整通过；三个独立日志与截图目录为 `/workspace/personal-agent-platform-d2-smoke-repair/attempt-1.log` 至 `attempt-3.log` 及 `evidence-1` 至 `evidence-3`。固定分辨率和有限重试不能保证所有负载/DPI 下均捕获到中间态。候选通过普通审查、两套 CI 和合并后主线验收后关闭 D2；D3 不提前启动。
+
+## 5. 正式关闭记录（2026-12-10）
+
+D2 已完成 PR #25 功能与 [PR #27](https://github.com/bruceblink/personal-agent-platform/pull/27) 烟测时序修复验收，合并提交 `02d5a2333861a54c9cae92b04f2a0634dcdd7f58`；[Rust CI 48505943754](https://github.com/bruceblink/personal-agent-platform/actions/runs/48505943754) Linux 157、macOS/Windows 各 144 项、固定隔离协议 10 项，[Desktop CI 48505943680](https://github.com/bruceblink/personal-agent-platform/actions/runs/48505943680) Linux/macOS 各 15 项、Linux 原生交互均通过。 PR #27 最终 head `34b03a372a2821c5b77afbdb787dc0f7b8f69fc2`，普通源码复审（非独立第三方），PR Rust/Desktop CI 48502058620/48502058352 全部通过，合并树 `47929ef4e8e5d2fd30ec57f0b18053c71951e5ac` 与候选一致，源分支清理。实际主线日志核验零失败/忽略。历史失败证据与 macOS/Windows 原生窗口未验收边界保留。关闭 D2，进入 D3。

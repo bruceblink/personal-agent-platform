@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定发行包与伴随程序摘要校验
 
-日期：2026-12-10。状态：独立 S4-B 实现候选，不是完整 S4-B。基线 main `02d5a2333861a54c9cae92b04f2a0634dcdd7f58`（D2 修复 PR #27 已合并，main 复验待完成）。本次不改变桌面端、SQLite Schema、权限或 CI。
+日期：2026-12-10。状态：独立 S4-B 固定发行包校验子切片已合并并通过主线验收，不是完整 S4-B。基线 main `02d5a2333861a54c9cae92b04f2a0634dcdd7f58`（D2 修复 PR #27 已合并，main 复验待完成）。本次不改变桌面端、SQLite Schema、权限或 CI。
 
 ## 实现合同
 
@@ -43,3 +43,7 @@ cargo run -p pap-runtime --example verify_pinned_package --locked --offline -- \
 ## 剩余条件
 
 需要精确 PR head 的普通审查及适用 CI、合并与主线验收。可信 launcher 必须把已验证归档绑定完整安全解压、完整包不可变、权限降级和实际 namespace 证据；还需独占进程所有权、协议 driver 和实际资源预算。Sprite 独立 /proc 挂载失败限制仍在；未启动任何 Harness。不能以本字节校验代替实际进程隔离、取消回收或生产能力。回滚仅撤销本切片固定校验、例程、专项测试及新增锁定记录，不影响 S4-A、现有 inbox/transport 或持久状态。
+
+## 合并与主线验收（2026-12-10）
+
+[PR #28](https://github.com/bruceblink/personal-agent-platform/pull/28) 精确 head `53b3eee005b5258506bca3d1b03689956805817c`，[普通源码复审](https://github.com/bruceblink/personal-agent-platform/pull/28#pullrequestreview-6276468346) 由获授权研发会话完成，非独立第三方；[PR CI 48507402995](https://github.com/bruceblink/personal-agent-platform/actions/runs/48507402995) Linux 167、macOS/Windows 各 144，合并为 `f807d96a04eddd54265d810ff58911ff6b90037f`，合并树 `ddbd7cc93a1caa8e912e9e0f35dd93ccdd05c0e6` 与受测候选完全一致，源分支清理。[主线 CI 48510461591](https://github.com/bruceblink/personal-agent-platform/actions/runs/48510461591) 四作业通过，Linux 167、macOS/Windows 各 144 项、历史限定隔离协议 10/10；实际日志零失败/忽略。固定归档与入口摘要校验子切片验收完成。完整 S4-B 仍未关闭。

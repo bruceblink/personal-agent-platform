@@ -1,0 +1,48 @@
+# Phase 1-D3 — 历史快照只读客户端
+
+日期：2026-12-10。状态：完整 D3 实现候选，Sprite 工程与实际原生窗口验收通过，待 PR/主线验收后关闭。基线 main `f807d96a04eddd54265d810ff58911ff6b90037f`。D2 已完成 PR #27 主线复验（Rust CI 48505943754、Desktop CI 48505943680），S4-B package 子切片 PR #28 已完成主线 CI 48510461591。逐 Git blob 核对最新 main 51 个工程源和构建文件。
+
+## 合同与边界
+
+- 独立 HistoricalBackend 直接复用 ReadOnlySqliteStore::open_snapshot；仅接收显式可信 host 提供的稳定独立 rollback-mode 快照，64 MiB 输入上限，无 SQLite URI、内存伪路径、自动快照或活动 WAL 回退。任务与事件使用同一读入内存的只读数据库镜像；继承 S1/S2 稳定路径及文件前提，不声称可安全接收任意攻击者控制的目录或活动数据库。
+- 仅查询指定 TaskId 的任务、关联 Agent 身份、状态/revision、Run 与 Action 标识及状态。事件为全局历史日志，不冒充任务专属事件或完整 Agent/Task 目录。不展示原始 request/input/output、授权或真实资源指标。事件 ID/subject/revision/from/to，单页 1–128 项，加一条 lookahead（不超过原 200 上限），next_cursor 仅在有下一条时存在。每次分页重新读取同一显式路径，host 必须维持快照稳定。无可靠源生成时间；loaded_at 仅本地读取时间，始终标记 Historical not live/可能陈旧/Manager not connected。
+- HistorySession 初始 Unconfigured/Idle，不隐式读取；显式 refresh/next/task/reset 产生单票据，Loading 时拒绝再分配，清除旧结果；代次及查询绑定、拒绝重复/迟到结果，校验页面契约，失败不保留旧成功。Reset 保留已授权路径并清空选择、游标归零，恢复缺失任务。
+- GPUI 窗口使用真实 background_spawn 执行阻塞读取，持有单个任务直至完成；错误与 panic 映射失败，禁止自动切换为 demo。切换来源仅显式操作；不会提前释放在途历史 worker 的槽位，也不会把历史结果渲染为 demo 数据。后台读取不是独立 I/O watchdog，不承诺任意文件系统响应时间。
+- 默认启动为 Synthetic Demo；`--history` 为未配置历史模式；`--snapshot <path> [--task <id>] [--limit <1..128>]` 为配置历史模式，点击 Read / refresh 才读取。参数预检先于 GUI/文件 I/O。历史模式可显式切换 demo，demo Settings 可返回历史；路径变更需重新启动，不实现任意文件浏览器、自动发现、自动快照、写操作或 Manager。
+- 六页保留；历史 Overview/Tasks/Events 展示数据，Agents/System/Settings 明确未支持完整目录、指标或真实能力。原 D2 合成交互与测试保留，固定通用窗口标题与动态来源标签。
+- 桌面独立 Workspace 新增 pap-storage 路径依赖，测试/fixture 示例复用 pap-runtime 与固定 rusqlite 0.43.0（bundled、serialize）；新增 7 个锁定记录，仅修改 pap-desktop 的原依赖清单，其他原 GPUI 依赖记录不变。Desktop CI 触发覆盖共享 domain/runtime/storage 路径，保留 README/AGENTS 排除，Linux 新增 fixture 构建及原生历史交互。根 Workspace/锁/CI/SQLite Schema/Policy 不变。
+
+## 运行与验证
+
+```sh
+cargo run --manifest-path apps/desktop/Cargo.toml --locked
+cargo run --manifest-path apps/desktop/Cargo.toml --locked -- --history
+cargo run --manifest-path apps/desktop/Cargo.toml --locked -- --snapshot /path/to/stable-snapshot.sqlite3 --task task-id --limit 20
+```
+
+请由可信且已授权的 host 另行生成稳定独立快照。应用不执行快照创建，不读取活动 WAL。
+
+Rust 1.100.1，Sprite pap-phase0，工作目录 /workspace/personal-agent-platform-d3-adapter。实际完成根 Workspace fmt/check/Clippy/test 167/167，独立桌面 fmt/check/Clippy/test 27/27（历史 10 项、启动参数 2 项新增），零失败零忽略。真实 SQLite 临时目录 fixture 验证文件字节及目录条目不变、任务和事件、分页拼接及空页、历史数据不因权威库取消而改变、缺失文件/任务、损坏、超 64 MiB、WAL/sidecar、Unix symlink、无配置、单票据、无效页面、重复/迟到结果、Reset 恢复。初次 Clippy collapsible_if 与 GPUI Disableable 导入问题已修正；最终 fmt/check/Clippy 通过。
+
+```sh
+cargo build --manifest-path apps/desktop/Cargo.toml --locked --offline
+cargo build --manifest-path apps/desktop/Cargo.toml --example history_fixture --locked --offline
+bash apps/desktop/scripts/smoke.sh
+bash apps/desktop/scripts/history-smoke.sh
+```
+
+实际 private Xvfb 1100 × 760 原生窗口：D1_NATIVE_WINDOW_NAVIGATION=PASS、D2_NATIVE_INTERACTION=PASS、D3_NATIVE_HISTORY_INTERACTION=PASS、D3_FIXTURE_BYTES_UNCHANGED=PASS。历史烟测验证显式加载、下一页、选中任务、Reset、双向来源切换、缺失路径与重试、缺失 task 后恢复、空页 disabled next、损坏文件、活动 WAL、未配置模式及启动参数拒绝。fixture 仅开发示例创建新临时目录，源文件 SHA-256 列表前后完全相同。最初 D3 烟测因 Settings 按钮点击坐标不正确失败；保留 .pap-d3-history-first，修正实际坐标后通过 .pap-d3-history-second，新增损坏及 WAL 负向场景的最终烟测也通过 .pap-d3-final-history。测试使用有限重试与稳定像素比较，不是全 DPI 或可访问性证明；快速 SQLite 读取的中间 Loading 渲染没有强制人工延迟，单 worker/Loading 状态由专项测试验证。
+
+日志 /tmp/pap-d3-final-all.log、/tmp/pap-d3-root-final.log、/tmp/pap-d3-final-demo.log、/tmp/pap-d3-final-history.log。实际合成 fixture 窗口截图：
+
+![历史任务详情实际窗口](screenshots/desktop-d3-task.png)
+
+![历史事件分页实际窗口](screenshots/desktop-d3-events.png)
+
+![缺失快照错误实际窗口](screenshots/desktop-d3-error.png)
+
+截图 SHA-256：任务详情 `a2de84b3f6df5cfa512a4e1c40cd97d596e93d74ff64e186b89d0b6e7c3c59b0`；事件 `763a438d5edc4979456b8a05f25d85f0f90365ac2748e57f5c034830d60baef9`；错误 `f97d65ef37658cfa59b294b1754792dba6f4354bf8643df01e044eb4e3d0d854`。
+
+## 退出条件与回滚
+
+待精确 PR 普通审查、Rust/Desktop CI、合并/main 复验。macOS 原生窗口和 Windows 桌面尚未实际运行，不以构建替代窗口证据。D4 必须等待 S5 对应 Manager API/SSE 验收；完整 S4-B 仍需可信 launcher、完整安全解压和不可变包安装、实际隔离、独占进程及协议 driver，不回退宿主执行。回滚仅撤销 D3 历史视图、只读适配器、桌面依赖与 CI/测试证据，不变更权威库或服务端合同。
