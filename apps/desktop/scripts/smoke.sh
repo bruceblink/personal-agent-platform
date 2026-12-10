@@ -88,4 +88,94 @@ cmp "$evidence/overview.rgb" "$evidence/overview-return.rgb"
 rm -- "$evidence/"{overview,agents,tasks,system,events,settings,overview-return}.rgb
 identify -format '%f %wx%h\n' "$evidence/"{overview,agents,tasks,system,events,settings,overview-return}.png
 printf 'D1_NATIVE_WINDOW_NAVIGATION=PASS\n' | tee "$evidence/smoke-result.txt"
+
+# D2 uses the same owned window. Move the pointer out of the content before
+# captures so hover styling is not confused with a successful state change.
+capture_d2() {
+    local name=$1
+    xdotool mousemove --window "$win" 100 680
+    sleep .12
+    import -window "$win" "$evidence/$name.png"
+    convert "$evidence/$name.png" -crop 888x510+212+250 +repage "RGB:$evidence/$name.rgb"
+    convert "$evidence/$name.png" -crop 285x452+791+308 +repage "RGB:$evidence/$name-detail.rgb"
+    kill -0 "$pid"
+}
+
+click_at() {
+    xdotool mousemove --window "$win" "$1" "$2" click 1
+}
+
+different() {
+    if cmp -s "$1" "$2"; then
+        printf 'Expected a visible state change: %s vs %s\n' "$1" "$2" >&2
+        exit 1
+    fi
+}
+
+# Task details, exact-state filtering, deselection and the no-match state.
+click_at 104 222
+sleep .4
+capture_d2 d2-tasks-all
+click_at 500 410
+capture_d2 d2-task-detail
+different "$evidence/d2-tasks-all-detail.rgb" "$evidence/d2-task-detail-detail.rgb"
+click_at 320 276
+capture_d2 d2-queued
+different "$evidence/d2-tasks-all.rgb" "$evidence/d2-queued.rgb"
+cmp "$evidence/d2-tasks-all-detail.rgb" "$evidence/d2-queued-detail.rgb"
+click_at 500 410
+capture_d2 d2-queued-selected
+different "$evidence/d2-queued-detail.rgb" "$evidence/d2-queued-selected-detail.rgb"
+click_at 640 276
+capture_d2 d2-no-match
+different "$evidence/d2-queued.rgb" "$evidence/d2-no-match.rgb"
+cmp "$evidence/d2-tasks-all-detail.rgb" "$evidence/d2-no-match-detail.rgb"
+click_at 255 276
+capture_d2 d2-filter-reset
+cmp "$evidence/d2-tasks-all.rgb" "$evidence/d2-filter-reset.rgb"
+
+# Agent selection changes the right-hand detail panel.
+click_at 104 182
+sleep .4
+capture_d2 d2-agents-all
+click_at 500 318
+capture_d2 d2-agent-detail
+different "$evidence/d2-agents-all-detail.rgb" "$evidence/d2-agent-detail-detail.rgb"
+
+# The asynchronous refresh must display an intermediate state, remove the
+# previous snapshot, support empty/error fixtures and recover to the original
+# task body. The clock label is outside the compared body.
+click_at 104 222
+sleep .4
+click_at 430 185
+capture_d2 d2-loading
+sleep 1
+capture_d2 d2-empty
+different "$evidence/d2-tasks-all.rgb" "$evidence/d2-loading.rgb"
+different "$evidence/d2-loading.rgb" "$evidence/d2-empty.rgb"
+different "$evidence/d2-no-match.rgb" "$evidence/d2-empty.rgb"
+
+click_at 545 185
+sleep 1
+capture_d2 d2-error
+different "$evidence/d2-empty.rgb" "$evidence/d2-error.rgb"
+different "$evidence/d2-loading.rgb" "$evidence/d2-error.rgb"
+click_at 300 185
+sleep 1
+capture_d2 d2-recovered
+cmp "$evidence/d2-tasks-all.rgb" "$evidence/d2-recovered.rgb"
+
+# Two rapidly superseding refresh requests: the newest error must win.
+click_at 430 185
+click_at 545 185
+sleep 1
+capture_d2 d2-latest-error
+cmp "$evidence/d2-error.rgb" "$evidence/d2-latest-error.rgb"
+click_at 300 185
+sleep 1
+capture_d2 d2-final
+cmp "$evidence/d2-tasks-all.rgb" "$evidence/d2-final.rgb"
+rm -- "$evidence"/d2-*.rgb
+identify -format '%f %wx%h\n' "$evidence"/d2-*.png
+printf 'D2_NATIVE_INTERACTION=PASS\n' | tee -a "$evidence/smoke-result.txt"
 SMOKE

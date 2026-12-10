@@ -441,7 +441,7 @@ personal-agent-platform/
 - 可执行组合入口依赖共享库；共享库不得反向依赖应用。领域层不依赖数据库、网络、GUI 或 OS API；应用层通过接口访问基础设施，组合入口注入实现。
 - 保持模块化单体。Manager 可在单一进程中组合 Runtime、Policy、Capability、Storage 和 Scheduler；目录边界不等于部署边界。独立模块达到稳定职责和接口后，才考虑 pap-api、pap-policy、pap-capability、pap-harness、pap-scheduler、pap-protocol 等 crate。
 - Adapter 按职责归属，先在相关 crate 内实现；确有独立构建或运行需求时才提升为 adapters 下的独立模块，避免与共享库重复。
-- D1 将原生 GUI 依赖放在独立 `apps/desktop` Workspace 与锁文件，根 Workspace 明确排除该目录，保留原有四成员、根 Cargo.lock 和服务端 CI。桌面独立构建与验收详见 [D1 验收记录](PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。共享领域合同在 D2/D3 按实际需求接入，不建立第二套权威状态。
+- D1 将原生 GUI 依赖放在独立 `apps/desktop` Workspace 与锁文件，根 Workspace 明确排除该目录，保留原有四成员、根 Cargo.lock 和服务端 CI。桌面独立构建与验收详见 [D1 验收记录](PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。D2 候选通过本地相对路径依赖共享 pap-domain 标识和 TaskState，保留独立桌面锁；Desktop CI 同时覆盖共享领域源码/构建合同。D2 仅使用版本化有界合成快照、异步刷新和只读交互，不建立第二套权威状态；D3 才接入现有只读快照。见 [D2 验收记录](PHASE-1-D2-CLIENT-ACCEPTANCE.md)。
 - 单应用测试放在应用包的 tests 下，库的测试和示例留在其所属 crate；跨应用测试及公共 fixture 出现后再创建根 tests，并由明确的 Workspace 测试目标执行。部署设施在对应阶段增加。
 - CLI 入口移至 apps/cli，包名 pap-cli，保留 pap-storage 二进制名称和现有命令合同。原 Cargo 包级运行入口迁移，数据库 Schema、执行行为、权限、安全域与许可证不变。完整验收缺口仍按开发计划关闭。
 - 不提前创建空 crate、空应用、生产部署或真实执行器。不复制 CompanyOS 代码、素材、品牌或许可证，不继承其多租户或云部署模型。

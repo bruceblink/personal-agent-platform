@@ -1,6 +1,6 @@
 # Phase 1-D1 — 最小原生桌面工作台
 
-日期：2026-12-09。状态：实现候选；Sprite Linux 原生窗口及工程验收通过，最终 PR 普通审查、适用 CI、合并后验收尚待完成。
+日期：2026-12-09；2026-12-10 完成正式合并及主线验收。状态：D1 已关闭；历史候选记录保留。
 
 ## 1. 基线与实现
 
@@ -71,3 +71,9 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked
 [PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 已完成最终普通审查及 PR CI 后合并为 `eb718b1ac78c132723462b7b64d1065a78f4dbda`；合并树与该候选树一致，S4-A 远端源分支已清理。服务端主线验收见 [主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238)，不以合并替代主线验收。
 
 D1 原组合候选 `780e612b7c95497932115a090af6495f072936f9` 的 Rust CI 48294420520 三平台各 120 项、Desktop CI 48294420548 Linux/macOS 各 3 项均通过，Linux 窗口导航通过；原 P1 线程已关闭。两轨组合的 45 个代码、配置、锁文件及构建相关文件已在 pap-phase0 独立工作目录 `/workspace/personal-agent-platform-integration` 实测：根 Workspace 137 项、桌面 3 项、Lavapipe 五组回归、六页 Xvfb 导航和返回总览均通过。见 [组合工程验收](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7550496593)。本次重新核对该目录的 45 个 Git blob 与最新 main 和 D1 的组合内容一致。无交叠的功能变更；D1 应用及独立桌面锁不变，根锁变化只来自 S4-A 的固定解析依赖。该本地证据不替代最新组合 head 的普通审查、适用 CI 或合并后验收。macOS/Windows 原生窗口仍未实测，D2 尚未实施。
+
+## 8. 2026-12-10 正式验收关闭
+
+[PR #22](https://github.com/bruceblink/personal-agent-platform/pull/22) 最终 head `ecc7918b30aae20c26b67ec76adfe240c4f23cd1` [普通审查](https://github.com/bruceblink/personal-agent-platform/pull/22#issuecomment-7542482889) completed、无发现、无未解决意见，原 P1 线程 resolved。PR Rust CI [48315452312](https://github.com/bruceblink/personal-agent-platform/actions/runs/48315452312) 三平台各 137 项通过；Desktop CI [48315452269](https://github.com/bruceblink/personal-agent-platform/actions/runs/48315452269) Linux/macOS 各 3 项通过，Linux 五组驱动回归与六页面窗口交互通过。采用保留历史 merge 合并为 `054fca73b36aa295ea0c28d6365c8cf0cc231809`，合并树与最终候选无差异，源分支已清理。
+
+D1 与 S4-A 已在 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 完成组合验收：[主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 三平台各 137 项（含 S3 15 项、S4-A 17 项）和 Linux 隔离协议 10 项，[主线 Desktop CI 48465473324](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473324) Linux/macOS 各 3 项及 Linux 原生导航通过。 已复核实际日志，零失败、零忽略。历史 S4-A 主线两次 macOS 作业因未获 Runner 而取消，不修改其失败记录；D1 候选已具备完整三平台及桌面适用 CI，合并后在新 main 完成两者联合验收。D1 仅限原生合成工作台；macOS 原生窗口、Windows 桌面、任意 DPI、完整分发许可审计和真实 Manager/执行尚未验收。

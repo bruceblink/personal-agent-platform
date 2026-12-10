@@ -4882,7 +4882,12 @@ name = "pap-desktop"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "pap-domain",
 ]
+
+[[package]]
+name = "pap-domain"
+version = "0.1.0"
 
 [[package]]
 name = "parking"
