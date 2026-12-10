@@ -146,9 +146,14 @@ pub enum FrameKind {
 
 /// Only the bounded decoder constructs incoming frames. Raw payloads are not
 /// Debug-printed and are not exposed as an arbitrary outbound RPC surface.
-pub struct IncomingFrame(pub(super) Envelope);
+pub struct IncomingFrame(pub(super) Envelope, usize);
 
 impl IncomingFrame {
+    /// Encoded bytes consumed by this frame, including the terminating LF.
+    pub fn wire_bytes(&self) -> usize {
+        self.1
+    }
+
     pub fn kind(&self) -> FrameKind {
         match self.0 {
             Envelope::Reply { .. } => FrameKind::Reply,
@@ -217,7 +222,7 @@ fn parse_line(line: &[u8]) -> Result<IncomingFrame, ProtocolError> {
         }
         _ => return Err(ProtocolError::InvalidEnvelope),
     };
-    Ok(IncomingFrame(envelope))
+    Ok(IncomingFrame(envelope, line.len() + 1))
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

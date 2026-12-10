@@ -4,6 +4,9 @@
 //! evidence. No process launcher, credential access, real model, or tool I/O
 //! is present in this module.
 mod framing;
+pub mod inbox;
+#[cfg(target_os = "linux")]
+pub mod transport;
 
 use framing::{checked_identifier, Envelope};
 pub use framing::{
