@@ -112,6 +112,15 @@ impl Desktop {
             let result = worker.await;
             _ = this.update(cx, move |this, cx| {
                 if this.history.complete(&ticket, result) {
+                    // Emit only a fixed outcome code after the session accepts
+                    // the completed read; never log paths, IDs or raw SQL errors.
+                    match this.history.state() {
+                        HistoryLoadState::Ready(_) => eprintln!("PAP_HISTORY_READ=READY"),
+                        HistoryLoadState::Failed(error) => {
+                            eprintln!("PAP_HISTORY_READ=FAILED:{error:?}");
+                        }
+                        _ => {}
+                    }
                     cx.notify();
                 }
             });

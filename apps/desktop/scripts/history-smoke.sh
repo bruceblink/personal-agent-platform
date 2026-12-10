@@ -14,7 +14,14 @@ source "$root/scripts/lavapipe.sh"
 icd=$(resolve_lavapipe_icd /usr/share/vulkan/icd.d "$(uname -m)")
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-"$generator" "$scratch/data"
+"$generator" "$scratch/data" | tee "$evidence/fixture-preflight.log"
+grep -q '^D3_WAL_FIXTURE_PREFLIGHT=PASS header=2,2 sidecar_header=1,1 wal_bytes=[0-9][0-9]*$' "$evidence/fixture-preflight.log"
+# Verify the actual bytes again outside the fixture generator. WAL header and
+# rollback image with a genuine nonempty WAL sidecar exercise separate gates.
+test "$(od -An -tu1 -j18 -N2 "$scratch/data/wal-header.sqlite3" | xargs)" = "2 2"
+test "$(od -An -tu1 -j18 -N2 "$scratch/data/wal-sidecar.sqlite3" | xargs)" = "1 1"
+test "$(stat -c %s "$scratch/data/wal-sidecar.sqlite3-wal")" -gt 32
+for suffix in -wal -shm -journal; do test ! -e "$scratch/data/wal-header.sqlite3$suffix"; done
 hashes() {
     (cd "$scratch/data"; find . -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum)
 }
@@ -106,20 +113,41 @@ changed() {
     exit 1
 }
 
+# Completion evidence is emitted only after HistorySession accepts the result.
+# Pixel changes alone cannot prove that a negative input was rejected.
+outcome() {
+    local name=$1 expected=$2 count=$3 actual
+    for _ in $(seq 1 20); do
+        actual=$(grep -c '^PAP_HISTORY_READ=' "$evidence/$name.log" || true)
+        if [[ "$actual" -ge "$count" ]]; then
+            test "$actual" -eq "$count"
+            test "$(grep '^PAP_HISTORY_READ=' "$evidence/$name.log" | tail -1)" = "PAP_HISTORY_READ=$expected"
+            return
+        fi
+        sleep .1
+    done
+    printf 'Missing completion %s #%s in %s.log\n' "$expected" "$count" "$name" >&2
+    cat "$evidence/$name.log" >&2
+    exit 1
+}
+
 start valid --snapshot "$data/image.sqlite3" --task task-1 --limit 2
 click 104 222
 sleep .4
 capture task-idle
 click 305 185
+outcome valid READY 1
 changed task-idle task-1
 click 104 302
 sleep .5
 capture events-first
 different task-1 events-first
 click 445 185
+outcome valid READY 2
 changed events-first events-next
 # Page two refers to task-2. Inspecting its event navigates to the task detail.
 click 300 390
+outcome valid READY 3
 changed events-next task-2
 different task-1 task-2
 click 104 302
@@ -127,9 +155,10 @@ sleep .5
 capture events-after-detail
 cmp "$evidence/events-next.rgb" "$evidence/events-after-detail.rgb"
 click 575 185
+outcome valid READY 4
 changed events-next events-reset
 cmp "$evidence/events-first.rgb" "$evidence/events-reset.rgb"
-# Source switching must not substitute demo data after a historical failure.
+# Source switching must be explicit and preserve the separate historical state.
 click 700 185
 sleep .5
 capture demo-overview
@@ -152,6 +181,7 @@ cmp "$evidence/events-first.rgb" "$evidence/events-return.rgb"
 start missing --snapshot "$data/absent.sqlite3"
 capture missing-idle
 click 305 185
+outcome missing FAILED:SnapshotMissing 1
 changed missing-idle missing-error
 cmp "$evidence/events-reset-source.rgb" "$evidence/missing-error-source.rgb"
 different demo-overview missing-error
@@ -159,6 +189,7 @@ test ! -e "$data/absent.sqlite3"
 # Retry must retain the explicit source and produce the same stable error body.
 click 305 185
 sleep .8
+outcome missing FAILED:SnapshotMissing 2
 capture missing-retry
 cmp "$evidence/missing-error.rgb" "$evidence/missing-retry.rgb"
 
@@ -167,8 +198,10 @@ click 104 302
 sleep .4
 capture bad-task-idle
 click 305 185
+outcome bad-task FAILED:TaskMissing 1
 changed bad-task-idle bad-task-error
 click 575 185
+outcome bad-task READY 2
 changed bad-task-error bad-task-recovered
 cmp "$evidence/events-first.rgb" "$evidence/bad-task-recovered.rgb"
 
@@ -177,6 +210,7 @@ click 104 302
 sleep .4
 capture empty-idle
 click 305 185
+outcome empty READY 1
 changed empty-idle empty-page
 different events-first empty-page
 different missing-error empty-page
@@ -185,20 +219,32 @@ click 445 185
 sleep .5
 capture empty-next-disabled
 cmp "$evidence/empty-page.rgb" "$evidence/empty-next-disabled.rgb"
+test "$(grep -c '^PAP_HISTORY_READ=' "$evidence/empty.log")" -eq 1
 
 start corrupt --snapshot "$data/corrupt.sqlite3"
 capture corrupt-idle
 click 305 185
+outcome corrupt FAILED:SnapshotCorrupt 1
 changed corrupt-idle corrupt-error
 different missing-error corrupt-error
 cmp "$evidence/missing-error-source.rgb" "$evidence/corrupt-error-source.rgb"
 
-start live-wal --snapshot "$data/live.sqlite3"
+start wal-header --snapshot "$data/wal-header.sqlite3"
 capture wal-idle
 click 305 185
+outcome wal-header FAILED:SnapshotUnsupported 1
 changed wal-idle wal-error
 different corrupt-error wal-error
 cmp "$evidence/missing-error-source.rgb" "$evidence/wal-error-source.rgb"
+
+start wal-sidecar --snapshot "$data/wal-sidecar.sqlite3"
+capture sidecar-idle
+click 305 185
+outcome wal-sidecar FAILED:SnapshotUnsupported 1
+changed sidecar-idle sidecar-error
+cmp "$evidence/wal-error.rgb" "$evidence/sidecar-error.rgb"
+cmp "$evidence/wal-error-source.rgb" "$evidence/sidecar-error-source.rgb"
+printf 'D3_WAL_HEADER_REJECTED=PASS\nD3_WAL_SIDECAR_REJECTED=PASS\n' > "$evidence/wal-result.txt"
 
 start unconfigured --history
 capture no-config
@@ -206,6 +252,7 @@ click 305 185
 sleep .5
 capture no-config-disabled
 cmp "$evidence/no-config.rgb" "$evidence/no-config-disabled.rgb"
+! grep -q '^PAP_HISTORY_READ=' "$evidence/unconfigured.log"
 different missing-error no-config
 cmp "$evidence/events-reset-source.rgb" "$evidence/no-config-source.rgb"
 stop
@@ -213,4 +260,5 @@ rm -- "$evidence"/*.rgb
 SMOKE
 hashes > "$evidence/fixture-after.sha256"
 cmp "$evidence/fixture-before.sha256" "$evidence/fixture-after.sha256"
+cat "$evidence/wal-result.txt"
 printf 'D3_NATIVE_HISTORY_INTERACTION=PASS\nD3_FIXTURE_BYTES_UNCHANGED=PASS\n' | tee "$evidence/smoke-result.txt"

@@ -214,7 +214,29 @@ fn corrupt_and_oversized_snapshots_rejected_without_mutation() {
 fn rejects_wal_database_and_all_sidecars() {
     let f = Fixture::new();
     f.populate();
-    let q = HistoryQuery::new(f.live(), None, 0, 10).unwrap();
+    // Independently exercise WAL header rejection, without relying on a
+    // sidecar that SQLite may remove when its final connection closes.
+    let wal_header = f.0.join("wal-header.sqlite3");
+    let producer = rusqlite::Connection::open(f.live()).unwrap();
+    let journal: String = producer
+        .query_row("PRAGMA journal_mode=WAL", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(journal, "wal");
+    producer
+        .pragma_update(None, "wal_autocheckpoint", 0)
+        .unwrap();
+    producer
+        .execute("UPDATE store_limits SET max_agents=max_agents+1", [])
+        .unwrap();
+    assert!(fs::metadata(f.0.join("live.sqlite3-wal")).unwrap().len() > 32);
+    fs::copy(f.live(), &wal_header).unwrap();
+    drop(producer);
+    assert_eq!(&fs::read(&wal_header).unwrap()[18..20], &[2, 2]);
+    assert_eq!(&fs::read(f.image()).unwrap()[18..20], &[1, 1]);
+    for suffix in ["-wal", "-shm", "-journal"] {
+        assert!(!f.0.join(format!("wal-header.sqlite3{suffix}")).exists());
+    }
+    let q = HistoryQuery::new(wal_header, None, 0, 10).unwrap();
     let before = f.files();
     assert_eq!(
         HistoricalBackend::new(q).load(),

@@ -31,7 +31,7 @@ bash apps/desktop/scripts/smoke.sh
 bash apps/desktop/scripts/history-smoke.sh
 ```
 
-实际 private Xvfb 1100 × 760 原生窗口：D1_NATIVE_WINDOW_NAVIGATION=PASS、D2_NATIVE_INTERACTION=PASS、D3_NATIVE_HISTORY_INTERACTION=PASS、D3_FIXTURE_BYTES_UNCHANGED=PASS。历史烟测验证显式加载、下一页、选中任务、Reset、双向来源切换、缺失路径与重试、缺失 task 后恢复、空页 disabled next、损坏文件、活动 WAL、未配置模式及启动参数拒绝。fixture 仅开发示例创建新临时目录，源文件 SHA-256 列表前后完全相同。最初 D3 烟测因 Settings 按钮点击坐标不正确失败；保留 .pap-d3-history-first，修正实际坐标后通过 .pap-d3-history-second，新增损坏及 WAL 负向场景的最终烟测也通过 .pap-d3-final-history。测试使用有限重试与稳定像素比较，不是全 DPI 或可访问性证明；快速 SQLite 读取的中间 Loading 渲染没有强制人工延迟，单 worker/Loading 状态由专项测试验证。
+实际 private Xvfb 1100 × 760 原生窗口：D1_NATIVE_WINDOW_NAVIGATION=PASS、D2_NATIVE_INTERACTION=PASS、D3_NATIVE_HISTORY_INTERACTION=PASS、D3_FIXTURE_BYTES_UNCHANGED=PASS。历史烟测验证显式加载、下一页、选中任务、Reset、双向来源切换、缺失路径与重试、缺失 task 后恢复、空页 disabled next、损坏文件、原 WAL 候选文件（该项旧烟测仅比较像素，后续补强见下文）、未配置模式及启动参数拒绝。fixture 仅开发示例创建新临时目录，源文件 SHA-256 列表前后完全相同。最初 D3 烟测因 Settings 按钮点击坐标不正确失败；保留 .pap-d3-history-first，修正实际坐标后通过 .pap-d3-history-second，新增损坏及原 WAL 候选场景的旧烟测也通过 .pap-d3-final-history。测试使用有限重试与稳定像素比较，不是全 DPI 或可访问性证明；快速 SQLite 读取的中间 Loading 渲染没有强制人工延迟，单 worker/Loading 状态由专项测试验证。
 
 日志 /tmp/pap-d3-final-all.log、/tmp/pap-d3-root-final.log、/tmp/pap-d3-final-demo.log、/tmp/pap-d3-final-history.log。实际合成 fixture 窗口截图：
 
@@ -46,3 +46,14 @@ bash apps/desktop/scripts/history-smoke.sh
 ## 退出条件与回滚
 
 待精确 PR 普通审查、Rust/Desktop CI、合并/main 复验。macOS 原生窗口和 Windows 桌面尚未实际运行，不以构建替代窗口证据。D4 必须等待 S5 对应 Manager API/SSE 验收；完整 S4-B 仍需可信 launcher、完整安全解压和不可变包安装、实际隔离、独占进程及协议 driver，不回退宿主执行。回滚仅撤销 D3 历史视图、只读适配器、桌面依赖与 CI/测试证据，不变更权威库或服务端合同。
+
+
+## 2026-12-10 审查修复：WAL 格式与辅助文件独立拒绝证明
+
+原 [PR #29 Rust CI 48513371727](https://github.com/bruceblink/personal-agent-platform/actions/runs/48513371727) 成功；[Desktop CI 48513371845](https://github.com/bruceblink/personal-agent-platform/actions/runs/48513371845) Linux 作业成功、macOS 作业取消，整体失败。保留历史结果，不将取消计为通过。[P2 审查](https://github.com/bruceblink/personal-agent-platform/pull/29#discussion_r4870875940) 指出最后连接关闭可能移除 WAL/SHM，旧窗口像素差异不能证明实际拒绝。本地旧 fixture 的 live.sqlite3 实测头部 2,2，不能据此推断所有 CI 环境；旧窗口拒绝证据不再作为唯一验收依据。
+
+修复后测试生成器先创建独立 rollback 正向快照（头部 1,1），另建单连接 SQLite WAL producer，关闭自动 checkpoint，提交真实修改并保持连接打开。核验其 WAL 字节数大于 32，再分别生成仅含 WAL 格式头部 2,2 的拒绝样本（确认无三个 sidecar）与 rollback 头部 1,1 但带真实非空 WAL 辅助文件的拒绝样本。两者是刻意不受支持的测试输入，不是生产快照生成方法。生成器与烟测各自检查格式及非空 WAL；生成器调用实际 HistoricalBackend 确认两者均为 SnapshotUnsupported。专项单元回归也显式复制 SQLite 生成的 WAL 格式主文件、核验 header/sidecar 隔离，保留原三种辅助文件拒绝测试。
+
+GPUI 接受后台结果后仅输出固定 outcome code，不记录路径、Task ID、SQL 错误或快照内容。窗口烟测在稳定像素比较之外，强制核对每次 READY 或具体 FAILED 结果及次数；两类 WAL 样本必须各自实际 FAILED:SnapshotUnsupported，并显示一致的历史错误主体；未配置与 disabled next 不得产生额外完成事件。错误、恢复、分页和源切换原断言全部保留。fixture 完整文件摘要前后必须一致。
+
+Sprite pap-phase0 独立目录 /workspace/personal-agent-platform-d3-wal-repair，Rust 1.100.1。实际 WAL header=2,2、sidecar_header=1,1、真实 WAL 长度 4152 字节；D3_WAL_FIXTURE_PREFLIGHT=PASS、D3_WAL_HEADER_REJECTED=PASS、D3_WAL_SIDECAR_REJECTED=PASS、D3_NATIVE_HISTORY_INTERACTION=PASS、D3_FIXTURE_BYTES_UNCHANGED=PASS；D1/D2 原生窗口回归通过。独立桌面 fmt/check/Clippy/test 27/27，零失败零忽略；根 Workspace/根锁/权限/SQLite Schema 不改变。日志 /tmp/pap-d3-wal-repair-test.log、/tmp/pap-d3-wal-repair-history.log、/tmp/pap-d3-wal-repair-demo.log；最终 .pap-wal-history-evidence 与 .pap-wal-demo-evidence。需修复 head 两套 CI 全部成功、最终审查、精确合并及主线复验后关闭 D3；不关闭完整 S4-B。
