@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 有界报文缓冲与非阻塞 stdio 传输
 
-日期：2026-12-10。状态：独立基础设施候选，非完整 S4-B。基线 main `054fca73b36aa295ea0c28d6365c8cf0cc231809`（D1/S4-A 已验收）。与 D2 PR #25 不交叠；不修改共享计划、桌面锁、授权、SQLite Schema 或 CI。
+日期：2026-12-10。状态：独立基础设施已合并，主线复验待完成；非完整 S4-B。基线 main `054fca73b36aa295ea0c28d6365c8cf0cc231809`（D1/S4-A 已验收）。与 D2 PR #25 不交叠；不修改共享计划、桌面锁、授权、SQLite Schema 或 CI。
 
 ## 实现与边界
 
@@ -29,3 +29,9 @@ cargo test --workspace --locked --offline
 ## 剩余条件与回滚
 
 等待本基础设施 PR 精确 head 的最终普通审查与适用 CI、合并后 main 验收。完整 S4-B 仍需固定包及伴随程序摘要验证、可信一次性 launcher、独占进程所有权、实际资源预算、早到与后续通知分类和 transport/协议 driver 集成。S4-C/D 的真实取消、回收及隔离端到端验收维持原门禁。不得提前关闭 S4-B 或进入 S5。回滚仅撤销本 PR 的协议缓冲、Linux transport、固定依赖和专项记录，不改变持久化合同。
+
+## 合并记录（2026-12-10）
+
+[PR #26](https://github.com/bruceblink/personal-agent-platform/pull/26) 的早到报文缓冲与 Linux 非阻塞 stdio 基础设施已合并为 `351a40a7f626098e1d31265953c008c0ea1b1a5b`，[最终 PR CI 48500668609](https://github.com/bruceblink/personal-agent-platform/actions/runs/48500668609) Linux 157、macOS/Windows 各 144 项通过；[主线 CI 48501656735](https://github.com/bruceblink/personal-agent-platform/actions/runs/48501656735) 待复验。完整 S4-B 的可信 launcher、进程所有权与 driver 集成尚未实现。
+
+最终 [普通源码复审](https://github.com/bruceblink/personal-agent-platform/pull/26#pullrequestreview-6276001656) 由获授权研发会话完成，非独立第三方审核。最终候选 `65c92cb379c363242a5bacaffe7d0fc6c42f8b44` 已同步 D2 main，组合树 `a9b978237cae08c2ab8cd525c23f5fc2b5c5feca` 与合并树一致；完整比较两轨 19 与 8 路径无交叠，48 个组合工程文件逐 blob 核验，Sprite root 157/157、desktop 15/15、fmt/check/Clippy/build 成功。D2 组合原烟测出现一次加载截图时序失败，单独修复且记录在 [D2 验收](PHASE-1-D2-CLIENT-ACCEPTANCE.md)，未修改本服务端 PR。源分支已清理。不以合并替代主线复验，不关闭 S4-B。
