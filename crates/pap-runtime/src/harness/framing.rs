@@ -172,9 +172,14 @@ impl IncomingFrame {
     }
 }
 
+pub(super) fn parse_unique_json(bytes: &[u8]) -> Result<Value, ProtocolError> {
+    serde_json::from_slice::<UniqueJson>(bytes)
+        .map(|parsed| parsed.0)
+        .map_err(|_| ProtocolError::MalformedJson)
+}
+
 fn parse_line(line: &[u8]) -> Result<IncomingFrame, ProtocolError> {
-    let UniqueJson(value) =
-        serde_json::from_slice::<UniqueJson>(line).map_err(|_| ProtocolError::MalformedJson)?;
+    let value = parse_unique_json(line)?;
     let Value::Object(mut object) = value else {
         return Err(ProtocolError::InvalidEnvelope);
     };
