@@ -9,7 +9,7 @@ generator=$(realpath -- "${2:-$root/target/debug/examples/history_fixture}")
 evidence=$(realpath -m -- "${3:-$root/target/d3-evidence}")
 mkdir -p "$evidence"
 test -x "$binary" && test -x "$generator"
-for tool in Xvfb xvfb-run xdotool import convert identify sha256sum; do command -v "$tool" >/dev/null; done
+for tool in Xvfb xvfb-run xdpyinfo timeout xdotool import convert identify sha256sum; do command -v "$tool" >/dev/null; done
 source "$root/scripts/lavapipe.sh"
 icd=$(resolve_lavapipe_icd /usr/share/vulkan/icd.d "$(uname -m)")
 scratch=$(mktemp -d)
@@ -33,7 +33,10 @@ status=$?
 set -e
 test "$status" -eq 2
 test ! -e "$scratch/data/must-not-exist"
-xvfb-run -a -s '-screen 0 1440x1000x24 -nolisten tcp' bash -s -- "$binary" "$scratch/data" "$evidence" "$icd" <<'SMOKE'
+# This suite repeatedly disconnects the last X client. Keep our private
+# X server alive without a reset between independent application processes.
+# Record Xvfb diagnostics; never retry a failed app or suppress assertions.
+xvfb-run -a -e "$evidence/xvfb.log" -s '-screen 0 1440x1000x24 -nolisten tcp -noreset' bash -s -- "$binary" "$scratch/data" "$evidence" "$icd" <<'SMOKE'
 set -euo pipefail
 binary=$1
 data=$2
@@ -55,10 +58,26 @@ stop() {
 cleanup() { stop; rmdir "$runtime" 2>/dev/null || true; }
 trap cleanup EXIT
 
+wait_display() {
+    local scenario=$1
+    for _ in $(seq 1 20); do
+        if timeout 2s xdpyinfo > /dev/null 2>> "$evidence/x11-readiness.log"; then
+            printf 'D3_X11_READY=%s\n' "$scenario" | tee -a "$evidence/x11-readiness.log"
+            return 0
+        fi
+        sleep .1
+    done
+    printf 'Private X server not ready for %s\n' "$scenario" >&2
+    return 1
+}
+
 start() {
     local name=$1
     shift
     stop
+    # Readiness is checked before the only launch attempt for this scenario.
+    # If the app later exits or cannot create its window, fail the entire suite.
+    wait_display "$name"
     "$binary" "$@" > "$evidence/$name.log" 2>&1 &
     pid=$!
     win=""
@@ -256,9 +275,11 @@ cmp "$evidence/no-config.rgb" "$evidence/no-config-disabled.rgb"
 different missing-error no-config
 cmp "$evidence/events-reset-source.rgb" "$evidence/no-config-source.rgb"
 stop
+wait_display final-disconnect
+printf 'D3_X11_REPEATED_LAUNCH=PASS\n' > "$evidence/x11-result.txt"
 rm -- "$evidence"/*.rgb
 SMOKE
 hashes > "$evidence/fixture-after.sha256"
 cmp "$evidence/fixture-before.sha256" "$evidence/fixture-after.sha256"
-cat "$evidence/wal-result.txt"
+cat "$evidence/wal-result.txt" "$evidence/x11-result.txt"
 printf 'D3_NATIVE_HISTORY_INTERACTION=PASS\nD3_FIXTURE_BYTES_UNCHANGED=PASS\n' | tee "$evidence/smoke-result.txt"

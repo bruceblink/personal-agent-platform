@@ -57,3 +57,13 @@ bash apps/desktop/scripts/history-smoke.sh
 GPUI 接受后台结果后仅输出固定 outcome code，不记录路径、Task ID、SQL 错误或快照内容。窗口烟测在稳定像素比较之外，强制核对每次 READY 或具体 FAILED 结果及次数；两类 WAL 样本必须各自实际 FAILED:SnapshotUnsupported，并显示一致的历史错误主体；未配置与 disabled next 不得产生额外完成事件。错误、恢复、分页和源切换原断言全部保留。fixture 完整文件摘要前后必须一致。
 
 Sprite pap-phase0 独立目录 /workspace/personal-agent-platform-d3-wal-repair，Rust 1.100.1。实际 WAL header=2,2、sidecar_header=1,1、真实 WAL 长度 4152 字节；D3_WAL_FIXTURE_PREFLIGHT=PASS、D3_WAL_HEADER_REJECTED=PASS、D3_WAL_SIDECAR_REJECTED=PASS、D3_NATIVE_HISTORY_INTERACTION=PASS、D3_FIXTURE_BYTES_UNCHANGED=PASS；D1/D2 原生窗口回归通过。独立桌面 fmt/check/Clippy/test 27/27，零失败零忽略；根 Workspace/根锁/权限/SQLite Schema 不改变。日志 /tmp/pap-d3-wal-repair-test.log、/tmp/pap-d3-wal-repair-history.log、/tmp/pap-d3-wal-repair-demo.log；最终 .pap-wal-history-evidence 与 .pap-wal-demo-evidence。需修复 head 两套 CI 全部成功、最终审查、精确合并及主线复验后关闭 D3；不关闭完整 S4-B。
+
+## 2026-12-10 X Server 生命周期修复
+
+WAL 审查修复 head `e378091027f9576e94df43c0abbc96e30fdb499a` 的 [Rust CI 48556883930](https://github.com/bruceblink/personal-agent-platform/actions/runs/48556883930) 全部适用作业成功；[Desktop CI 48556883932 Linux job 149188444018](https://github.com/bruceblink/personal-agent-platform/actions/runs/48556883932/job/149188444018) 的 27 项测试、D1/D2 窗口与真实 WAL fixture 预检成功，但 D3 多次启动窗口期间 GPUI 报 `failed to connect to X server ":99": Unknown connection error` 并退出。macOS 作业尚在排队。旧 Linux 作业失败，不计作 D3 窗口通过；未确定底层 X Server 故障的唯一原因。最后客户端退出后的 X Server reset 是有依据的可能原因。
+
+D3 历史窗口脚本使用独立 Xvfb 增加 -noreset，禁止最后连接断开时服务器 reset；保持 -nolisten tcp，不使用宿主显示。每次启动前（以及最后一次退出后）使用有界 xdpyinfo readiness 检查并记录 scenario，保存 Xvfb error log。每个场景只启动一次应用；应用退出、窗口缺失、X Server 不可用、原像素/结果码/文件摘要断言失败仍立即失败，不重试应用或跳过场景。
+
+由于 D3 须生成修复 head 并重新验收，独立无路径交叠的 PR #30 已先合并为 `8f78a9564e237ff5ddc459cb5aa1be6c8f399fd7`。其 [Rust PR CI 48558098614](https://github.com/bruceblink/personal-agent-platform/actions/runs/48558098614) Linux 172、macOS/Windows 各 144 项成功、普通源码复审已登记；合并树与受测候选一致。该提交独立主线 CI 记录尚未出现，不提前关闭子切片。此次 D3 修复同步其完整 Runtime 变更，根/桌面锁不变。
+
+Sprite `/workspace/personal-agent-platform-d3-xserver-repair`：56 个旧修复 head 工程 blob 已核对，组合候选实际 fmt/check/Clippy/test root 172/172、desktop 27/27，D1/D2 原生回归通过。修复后独立 D3 原生窗口烟测连续两次成功，8 个真实应用启动及最终断开后共 9 次 X Server readiness 成功，D3_X11_REPEATED_LAUNCH=PASS，WAL header/sidecar 两独立拒绝、D3 交互及完整 fixture 字节不变全部通过。证据 .pap-xserver-history-first、.pap-xserver-history-second、.pap-xserver-demo；日志 /tmp/pap-d3-xserver-repair-first.log、/tmp/pap-d3-xserver-repair-second.log、/tmp/pap-d3-xserver-demo.log、/tmp/pap-d3-xserver-root.log。尚需最终 head 的完整 Rust/Desktop CI 及主线复验。

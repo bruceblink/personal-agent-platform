@@ -6,6 +6,9 @@
 //! verified archive to its extraction, reject unsafe archive entries, ensure
 //! the complete package is immutable throughout execution and independently
 //! verify the OS isolation. No process is started by this module.
+mod sealed;
+pub use sealed::{seal_pinned_archive, SealedArchive, PINNED_LINUX_ARCHIVE_BYTES};
+
 use super::framing::parse_unique_json;
 use super::{PINNED_CODEX_VERSION, PINNED_LINUX_ARCHIVE_SHA256};
 use rustix::fs::{fstat, openat, FileType, Mode, OFlags};
@@ -36,6 +39,8 @@ pub enum PackageError {
     ChangedDuringRead,
     MissingExecuteBit,
     DigestMismatch,
+    ArchiveSizeMismatch,
+    SealUnavailable,
     InvalidMetadata,
     Io(io::ErrorKind),
 }
