@@ -7,6 +7,8 @@ on:
     paths:
       - 'apps/desktop/**'
       - 'crates/pap-domain/**'
+      - 'crates/pap-runtime/**'
+      - 'crates/pap-storage/**'
       - 'Cargo.toml'
       - 'rust-toolchain.toml'
       - '.github/workflows/desktop-ci.yml'
@@ -14,10 +16,16 @@ on:
       - '!apps/desktop/**/AGENTS.md'
       - '!crates/pap-domain/**/README.md'
       - '!crates/pap-domain/**/AGENTS.md'
+      - '!crates/pap-runtime/**/README.md'
+      - '!crates/pap-runtime/**/AGENTS.md'
+      - '!crates/pap-storage/**/README.md'
+      - '!crates/pap-storage/**/AGENTS.md'
   pull_request:
     paths:
       - 'apps/desktop/**'
       - 'crates/pap-domain/**'
+      - 'crates/pap-runtime/**'
+      - 'crates/pap-storage/**'
       - 'Cargo.toml'
       - 'rust-toolchain.toml'
       - '.github/workflows/desktop-ci.yml'
@@ -25,6 +33,10 @@ on:
       - '!apps/desktop/**/AGENTS.md'
       - '!crates/pap-domain/**/README.md'
       - '!crates/pap-domain/**/AGENTS.md'
+      - '!crates/pap-runtime/**/README.md'
+      - '!crates/pap-runtime/**/AGENTS.md'
+      - '!crates/pap-storage/**/README.md'
+      - '!crates/pap-storage/**/AGENTS.md'
   workflow_dispatch:
 
 permissions:
@@ -71,11 +83,19 @@ jobs:
       - name: Native Linux window and navigation
         if: runner.os == 'Linux'
         run: bash apps/desktop/scripts/smoke.sh
+      - name: Build historical snapshot test fixture
+        if: runner.os == 'Linux'
+        run: cargo build --manifest-path apps/desktop/Cargo.toml --example history_fixture --locked --offline
+      - name: Native Linux historical snapshot interaction
+        if: runner.os == 'Linux'
+        run: bash apps/desktop/scripts/history-smoke.sh
       - name: Upload Linux window evidence
         if: always() && runner.os == 'Linux'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pap-d1-window-evidence
-          path: apps/desktop/target/d1-evidence
+          path: |
+            apps/desktop/target/d1-evidence
+            apps/desktop/target/d3-evidence
           if-no-files-found: warn
           retention-days: 14

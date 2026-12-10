@@ -13,7 +13,12 @@ resolver = "3"
 
 [dependencies]
 pap-domain = { path = "../../crates/pap-domain" }
+pap-storage = { path = "../../crates/pap-storage" }
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
+
+[dev-dependencies]
+pap-runtime = { path = "../../crates/pap-runtime" }
+rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "serialize"] }
 
 [lints.rust]
 unsafe_code = "forbid"

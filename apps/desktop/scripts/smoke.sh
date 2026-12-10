@@ -46,7 +46,7 @@ for _ in $(seq 1 60); do
         cat "$evidence/window.log"
         exit 1
     fi
-    win=$(xdotool search --onlyvisible --name '^Personal Agent Platform - Synthetic Demo$' 2>/dev/null | head -n 1 || true)
+    win=$(xdotool search --onlyvisible --name '^Personal Agent Platform$' 2>/dev/null | head -n 1 || true)
     if test -n "$win"; then
         break
     fi
