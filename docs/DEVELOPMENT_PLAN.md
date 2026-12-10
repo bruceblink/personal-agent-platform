@@ -2,7 +2,7 @@
 
 版本：v0.6
 日期：2026-12-09
-状态：Phase 0、Phase 0-G、S1、S2、S3、S4-A 与 D1 已验收关闭。D1 与 S4-A 已在 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 完成组合验收：[主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 三平台各 137 项（含 S3 15 项、S4-A 17 项）和 Linux 隔离协议 10 项，[主线 Desktop CI 48465473324](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473324) Linux/macOS 各 3 项及 Linux 原生导航通过。 D2 合成交互与客户端合同已完成 Sprite 实现候选，待普通审查、适用 CI、合并与主线验收。下一服务端切片 S4-B。完整 S4 和 MVP 未验收，原技术依赖与安全门禁保留。
+状态：Phase 0、Phase 0-G、S1、S2、S3、S4-A 与 D1 已验收关闭。D1 与 S4-A 已在 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 完成组合验收：[主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 三平台各 137 项（含 S3 15 项、S4-A 17 项）和 Linux 隔离协议 10 项，[主线 Desktop CI 48465473324](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473324) Linux/macOS 各 3 项及 Linux 原生导航通过。 [PR #25](https://github.com/bruceblink/personal-agent-platform/pull/25) 合并为 `060168da76e172169c0d06b23bf1a646ddace807`，普通源码复审及两套 PR CI 通过；[主线 Rust CI 48500461599](https://github.com/bruceblink/personal-agent-platform/actions/runs/48500461599) 三平台各 137 项、历史限定 Linux 协议 10 项通过，[主线 Desktop CI 48500461283](https://github.com/bruceblink/personal-agent-platform/actions/runs/48500461283) Linux/macOS 各 15 项及 Linux 原生窗口交互通过。D2 功能验收完成，独立加载态烟测时序修复候选待 PR/main 验收后关闭阶段。 [PR #26](https://github.com/bruceblink/personal-agent-platform/pull/26) 的早到报文缓冲与 Linux 非阻塞 stdio 基础设施已合并为 `351a40a7f626098e1d31265953c008c0ea1b1a5b`，[最终 PR CI 48500668609](https://github.com/bruceblink/personal-agent-platform/actions/runs/48500668609) Linux 157、macOS/Windows 各 144 项通过；[主线 CI 48501656735](https://github.com/bruceblink/personal-agent-platform/actions/runs/48501656735) 待复验。完整 S4-B 的可信 launcher、进程所有权与 driver 集成尚未实现。完整 S4 和 MVP 未验收，原技术依赖与安全门禁保留。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -90,7 +90,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期
 
-状态：S4-A 已验收关闭。[PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 已合并，旧主线 macOS 作业两次未获得 Runner 即取消，保留失败记录；随后 D1/S4-A 组合 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 的 [主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 完整成功，三平台各 137 项、限定 Linux 10 项协议通过。下一服务端切片 S4-B；S4-C/D 和完整退出条件见 [S4 Harness 验收记录](PHASE-1-S4-HARNESS-ACCEPTANCE.md)。保持固定二进制、可信隔离 launcher、真实时钟、取消与回收证据边界。
+状态：S4-A 已验收关闭。[PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 已合并，旧主线 macOS 作业两次未获得 Runner 即取消，保留失败记录；随后 D1/S4-A 组合 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 的 [主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 完整成功，三平台各 137 项、限定 Linux 10 项协议通过。下一服务端切片 S4-B；S4-C/D 和完整退出条件见 [S4 Harness 验收记录](PHASE-1-S4-HARNESS-ACCEPTANCE.md)。保持固定二进制、可信隔离 launcher、真实时钟、取消与回收证据边界。 [PR #26](https://github.com/bruceblink/personal-agent-platform/pull/26) 的早到报文缓冲与 Linux 非阻塞 stdio 基础设施已合并为 `351a40a7f626098e1d31265953c008c0ea1b1a5b`，[最终 PR CI 48500668609](https://github.com/bruceblink/personal-agent-platform/actions/runs/48500668609) Linux 157、macOS/Windows 各 144 项通过；[主线 CI 48501656735](https://github.com/bruceblink/personal-agent-platform/actions/runs/48501656735) 待复验。完整 S4-B 的可信 launcher、进程所有权与 driver 集成尚未实现。 详见 [S4-B 基础设施验收](PHASE-1-S4-B-TRANSPORT-ACCEPTANCE.md)。
 
 - [ ] 固定 Codex 0.167.0 Harness Adapter 和 Agent Harness 配置；复用 ADR 0004 的协议，在已授权隔离环境连接合成模型服务；限制真实时长、输出、进程资源和成本。
 - [ ] 独占 App Server 的关联 interrupt、等待终态、关闭、回收进程树与核验；拒绝迟到结果。无回收证据保持 Cancelling/OutcomeUnknown；不自动重试未知副作用。
@@ -134,7 +134,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-D2 — 合成交互与客户端合同
 
-状态：实现候选；D1 已验收，D2 在独立 Sprite 工作区完成版本化客户端、共享领域标识、任务筛选与详情、Agent 详情、异步刷新、加载/空态/错误及迟到结果拒绝。桌面 15 项与服务端 137 项测试、Linux 原生窗口交互通过；待最终普通审查、适用 CI、合并及 main 验收，不提前勾选。见 [D2 验收记录](PHASE-1-D2-CLIENT-ACCEPTANCE.md)。
+状态：D2 已合并并通过功能主线验收；加载态烟测可靠性修复候选通过 Sprite 连续三次原生交互复验，待其普通审查、适用 CI 与主线验收收口后关闭 D2。见 [D2 验收记录](PHASE-1-D2-CLIENT-ACCEPTANCE.md)。
 
 - [ ] 定义最小有版本的客户端视图模型与接口：总览、Agent/Task 列表及详情、事件、连接/错误、数据来源、更新时间；复用 pap-domain 的标识与状态含义。避免预建无使用方的公共 crate 或锁死未实现的 HTTP 路由。
 - [ ] Mock Backend 提供确定性、有限合成 fixture；允许本地演示筛选、刷新、详情、加载/空态/错误与受控演示交互，不写权威数据库，不签发授权、不产生真实执行/取消成功。演示状态不自动迁移为真实任务。
@@ -255,7 +255,7 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
-下一可见交付：完成 D2 候选最终普通审查、适用 CI、合并及主线验收，然后进入 D3；服务端下一切片为 S4-B，保留 S4-C/D 与 S5–S7 的依赖和实际隔离/回收门禁。D1、S3、S4-A 不重复实施。按双轨和唯一责任主体协调推进，不把合成演示或协议基础当成真实执行验收。
+下一可见交付：D2 功能已合并且主线 CI 成功，完成独立烟测时序修复验收后进入 D3；服务端复验已合并的 S4-B 缓冲与 stdio 基础设施，再推进可信 launcher、独占进程所有权及 driver 集成，保留 S4-C/D 与 S5–S7 的依赖和实际隔离/回收门禁。D1、S3、S4-A 不重复实施。按双轨和唯一责任主体协调推进，不把合成演示或协议基础当成真实执行验收。
 
 - DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
 - AGENTS.md：执行规则及当前门禁摘要。

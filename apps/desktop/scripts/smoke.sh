@@ -148,7 +148,22 @@ different "$evidence/d2-agents-all-detail.rgb" "$evidence/d2-agent-detail-detail
 click_at 104 222
 sleep .4
 click_at 430 185
-capture_d2 d2-loading
+# The first capture can race the native repaint. Retry only while the
+# rendered body is still exactly the old task list. Never accept the
+# settled empty state as Loading: the distinct-state assertion below
+# remains mandatory. Keep the retry bounded; a missing transition fails.
+loading_observed=0
+for _ in 1 2 3 4; do
+    capture_d2 d2-loading
+    if ! cmp -s "$evidence/d2-tasks-all.rgb" "$evidence/d2-loading.rgb"; then
+        loading_observed=1
+        break
+    fi
+done
+test "$loading_observed" -eq 1 || {
+    printf 'Loading repaint not observed within four captures\n' >&2
+    exit 1
+}
 sleep 1
 capture_d2 d2-empty
 different "$evidence/d2-tasks-all.rgb" "$evidence/d2-loading.rgb"
