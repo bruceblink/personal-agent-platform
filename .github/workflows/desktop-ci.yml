@@ -6,19 +6,25 @@ on:
     branches: [main]
     paths:
       - 'apps/desktop/**'
+      - 'crates/pap-domain/**'
       - 'Cargo.toml'
       - 'rust-toolchain.toml'
       - '.github/workflows/desktop-ci.yml'
       - '!apps/desktop/**/README.md'
       - '!apps/desktop/**/AGENTS.md'
+      - '!crates/pap-domain/**/README.md'
+      - '!crates/pap-domain/**/AGENTS.md'
   pull_request:
     paths:
       - 'apps/desktop/**'
+      - 'crates/pap-domain/**'
       - 'Cargo.toml'
       - 'rust-toolchain.toml'
       - '.github/workflows/desktop-ci.yml'
       - '!apps/desktop/**/README.md'
       - '!apps/desktop/**/AGENTS.md'
+      - '!crates/pap-domain/**/README.md'
+      - '!crates/pap-domain/**/AGENTS.md'
   workflow_dispatch:
 
 permissions:

@@ -27,3 +27,7 @@
 ## D1 实现增量
 
 固定 GPUI Kit 0.13.0，采用 gpui-pre、component、assets 和 x11 特性。`apps/desktop` 是独立 Cargo Workspace，独立 Cargo.lock；根 Workspace 明确 exclude，保持服务端锁、四个成员、工具链与现有 CI 不变。新增仅针对桌面和相关构建变更的 Desktop CI（Linux/macOS），Linux 使用独立 Xvfb 与软件 Vulkan 实际运行窗口。桌面目前仅通过有限合成 fixture 展示数据，不读取或修改权威存储。未来跨 Workspace 共享领域库依赖时须同步对应 CI 触发边界，不假设当前 CI 覆盖尚未接入的合同。
+
+## D2 实现增量
+
+D1/S4-A 已完成主线验收。D2 候选复用 pap-domain 的 AgentId、TaskId 和 TaskState，采用独立桌面 Workspace 内的相对路径依赖，锁文件仅新增本地 pap-domain；Desktop CI 触发扩展至共享领域变更，保留纯 README/AGENTS 排除。客户端只读 v1 快照及确定性有限 Mock；状态机与刷新代次控制合成展示，任何错误或加载均不保留伪装当前的数据。不连接 Manager、不授予权限、不启动执行、不读写数据库。详见 [D2 验收记录](../PHASE-1-D2-CLIENT-ACCEPTANCE.md)。

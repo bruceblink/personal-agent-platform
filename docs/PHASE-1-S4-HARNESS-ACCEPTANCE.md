@@ -1,6 +1,6 @@
 # Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期
 
-日期：2026-12-09。状态：S4-A 已通过 Sprite 工程验收、最终普通审查及 PR CI 并合并；主线 CI 待完整验收。完整 S4 未关闭，本记录不授予真实执行权限。
+日期：2026-12-09；2026-12-10 完成组合主线验收。状态：S4-A 已验收关闭，完整 S4 未关闭。本记录不授予真实执行权限。
 
 ## 1. 基线与分片
 
@@ -55,3 +55,7 @@ S4-A 只在精确最终提交通过普通审查、适用三平台 CI、合并与
 ## 5. 2026-12-09 S4-A 合并证据
 
 [PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 最终 head `d77c57e250a083bd8485f99fc741a1098fb596d5` 的 [普通审查](https://github.com/bruceblink/personal-agent-platform/pull/24#issuecomment-7550183044) 已完成，无发现、无未解决意见；[PR CI 48296398993](https://github.com/bruceblink/personal-agent-platform/actions/runs/48296398993) 三平台实际日志各 137 项通过（含 17 项 S4-A 及 15 项 S3），零失败、零忽略。使用精确 head 保留历史合并为 `eb718b1ac78c132723462b7b64d1065a78f4dbda`，候选与合并树无文件差异，源分支已清理。[主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238) 已启动，完整通过前不宣告 S4-A 关闭。D1 与此候选的 [组合工程验收](https://github.com/bruceblink/personal-agent-platform/issues/1#issuecomment-7550496593) 在同一 Sprite 上通过 137 项服务端、3 项桌面、五组驱动路径和六页面窗口导航；该证据不是新 Rust Harness 的真实进程验收。S4-B/C/D 和完整 Runtime MVP 保持原退出条件。
+
+## 6. 2026-12-10 S4-A 主线恢复与收口
+
+旧 [主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238) attempt 1 与 attempt 2 的 macOS 作业分别为 148339965004、148357168836，均 cancelled、无 Runner、无执行步骤；其余作业成功，工作流仍为失败，不追认通过，取消具体原因未确认。D1 PR #22 精确组合候选三平台各 137 项及桌面 CI、最终普通审查通过，随后合并为 `054fca73b36aa295ea0c28d6365c8cf0cc231809`。S4-A 的七个代码/依赖/文档变更中，全部实际代码及锁文件 blob 保留；D1 仅添加独立桌面及状态文档，未改变 Harness 或服务端 CI。D1 与 S4-A 已在 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 完成组合验收：[主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 三平台各 137 项（含 S3 15 项、S4-A 17 项）和 Linux 隔离协议 10 项，[主线 Desktop CI 48465473324](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473324) Linux/macOS 各 3 项及 Linux 原生导航通过。 据实际合并后日志关闭 S4-A，下一切片 S4-B。十项固定协议检查仍为历史探针回归，不是产品 Rust Adapter 的真实执行证明。

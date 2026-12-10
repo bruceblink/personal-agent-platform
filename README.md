@@ -6,11 +6,11 @@
 
 ## 当前状态
 
-截至 2026-12-09，PAP 处于 **Agent 基础设施与原生工作台原型阶段**。Phase 0、Phase 1-S1、S2 与 S3 已验收。S4-A 协议基础已通过最终普通审查和三平台各 137 项测试，由 [PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 合并为 `eb718b1ac78c132723462b7b64d1065a78f4dbda`。合并后验收以 [主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238) 实际完整成功结果为准，尚不提前关闭 S4-A；完整 S4 仍需实际进程、隔离和回收验收。 **D1 原生桌面工作台已完成 Sprite Linux 窗口验收及两轨组合工程验收**，当前同步 S4-A 最新主线，等待精确组合候选最终普通审查、适用 CI 与合并后验收。完整 Runtime MVP 尚未验收；当前产品执行仍使用合成数据，不具备真实办公任务执行能力。
+截至 2026-12-10，PAP 处于 **Agent 基础设施与原生工作台原型阶段**。Phase 0、S1、S2、S3、S4-A 与 D1 已完成对应验收。D1 与 S4-A 已在 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 完成组合验收：[主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 三平台各 137 项（含 S3 15 项、S4-A 17 项）和 Linux 隔离协议 10 项，[主线 Desktop CI 48465473324](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473324) Linux/macOS 各 3 项及 Linux 原生导航通过。 D2 合成交互与客户端合同实现候选已通过 Sprite Linux 工程与窗口交互验收，待最终 PR/主线验收；下一服务端切片为 S4-B 可信隔离启动与独占进程 I/O。完整 Runtime MVP 尚未验收，当前产品数据仍为合成演示。
 
 - 技术基线：Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体；桌面端固定 GPUI Kit 0.13.0（D1 候选，独立锁文件）。
-- 最近已验收主线提交：[834d2c55a79a04ebcbc3eb637df8503f3d93a16e](https://github.com/bruceblink/personal-agent-platform/commit/834d2c55a79a04ebcbc3eb637df8503f3d93a16e)。
-- [主线 CI 48262297635](https://github.com/bruceblink/personal-agent-platform/actions/runs/48262297635)：Linux、macOS、Windows 各 120 项测试（含 15 项 Gateway 专项），零失败、零忽略；限定 Linux 的真实 Codex 0.167.0 隔离协议检查 10 项通过。D1 与 S3 各自在 Sprite 使用固定 Rust 1.100.1 完成实际复跑，详见阶段验收记录。
+- 最近已验收主线提交：[054fca73b36aa295ea0c28d6365c8cf0cc231809](https://github.com/bruceblink/personal-agent-platform/commit/054fca73b36aa295ea0c28d6365c8cf0cc231809)。
+- [主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317)：Linux、macOS、Windows 各 137 项测试，零失败、零忽略；限定 Linux 固定协议 10 项通过。[主线 Desktop CI 48465473324](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473324)：Linux/macOS 各 3 项，Linux 原生窗口导航与五组 Lavapipe 路径回归通过。旧 S4-A 主线 macOS 两次取消的记录保留，最新组合主线通过后收口。
 - 唯一长期分支为 main；临时 PR 分支通过普通审查和 CI 后合并并清理。PR #19 已合并源分支不再出现在 2026-12-09 的分支核查中。不要求 GitHub 分支保护或 Rulesets，不取消实际隔离、权限和证据要求。
 - 独立于 Ramag Platform、Diskloom 和 ForgeLab；自有代码采用 GPL-3.0-only。正式名称已确认，商标清查、商业化及分发策略待确定。
 
@@ -22,9 +22,9 @@
 
 ```mermaid
 flowchart TB
-    Desktop["GPUI Desktop — D1 窗口候选"]
-    Fixture["D1 合成演示数据"]
-    Client["统一客户端接口"]
+    Desktop["GPUI Desktop — D1 已验收"]
+    Fixture["合成演示数据"]
+    Client["D2 客户端接口 v1 候选"]
     Mock["Mock Backend：合成演示"]
     Snapshot["只读历史快照适配器"]
     Mobile["移动端 Mobile"]
@@ -48,8 +48,8 @@ flowchart TB
     Worker["Remote Worker / Computer Use"]
 
     Desktop --> Fixture
-    Desktop -.-> Client
-    Client -.-> Mock
+    Desktop --> Client
+    Client --> Mock
     Client -.-> Snapshot
     Snapshot -.-> Storage
     Client -.-> Manager
@@ -70,13 +70,14 @@ flowchart TB
     classDef next fill:#dbeafe,stroke:#2563eb,color:#1e3a8a,stroke-width:2px
     classDef planned fill:#f3f4f6,stroke:#6b7280,color:#374151,stroke-dasharray:5 3
     class CLI,Runtime,Domain,Storage,Gateway,SyntheticTools implemented
-    class Desktop,Fixture,Adapter next
-    class Client,Mock,Snapshot,Mobile,Web,Manager,Scheduler,Memory,Providers,Worker planned
+    class Desktop,Fixture implemented
+    class Client,Mock,Adapter next
+    class Snapshot,Mobile,Web,Manager,Scheduler,Memory,Providers,Worker planned
 ```
 
-当前根 Cargo Workspace 仍有三个共享 Rust 库和一个 CLI 应用；新增独立桌面 Workspace `apps/desktop`（`pap-desktop`）。桌面依赖 GPUI Kit，不直接依赖服务端或访问数据库。CLI 依赖 storage、runtime 和 domain；storage 依赖 runtime 与 domain；runtime 依赖 domain。图中虚线为计划关系。D1 使用独立合成 fixture，D2 才建立客户端合同，D3 才接入只读快照，D4 通过 Manager 联调。S3 固定合成 Tasks/System 已验收；真实 Provider、远程设备及办公操作仍待对应服务端阶段。
+当前根 Cargo Workspace 仍有三个共享 Rust 库和一个 CLI 应用；桌面端为独立 `apps/desktop` Workspace。D2 候选新增 `pap-domain` 相对路径依赖复用共享标识与 TaskState，不依赖 Runtime/Storage，不直接访问数据库。D2 客户端接口 v1 只读合成快照；D3 接入既有稳定独立只读快照，D4 通过 Manager 联调。S3 固定合成 Tasks/System 已验收；真实 Provider、远程设备及办公操作仍待对应阶段。
 
-## 桌面工作台（D1 实现候选）
+## 桌面工作台（D1 已验收，D2 实现候选）
 
 ![PAP D1 原生桌面工作台实际运行截图](docs/screenshots/desktop-d1-overview.png)
 
@@ -87,6 +88,12 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked
 ```
 
 Linux 原生依赖、独立构建、实际窗口烟测及平台边界见 [D1 验收记录](docs/PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。macOS、Windows 原生窗口尚未验收；独立 Desktop CI 包含 Linux 窗口烟测及 macOS 构建测试候选，不以编译替代窗口验收。
+
+D2 候选的实际任务筛选与详情截图：
+
+![PAP D2 任务筛选与详情实际运行截图](docs/screenshots/desktop-d2-queued-selected.png)
+
+新增版本化只读客户端、任务状态筛选、Agent/Task 详情、异步刷新、加载/空态/错误恢复和刷新代次检查。数据统一来自有界合成快照，不接入 Manager 或真实账户。详见 [D2 验收记录](docs/PHASE-1-D2-CLIENT-ACCEPTANCE.md)；macOS 及 Windows 原生窗口仍未实际验证。
 
 ## 已实现功能
 
@@ -113,15 +120,15 @@ Linux 原生依赖、独立构建、实际窗口烟测及平台边界见 [D1 验
 - [x] Phase 1-S2 — CLI 合同与完整回归（PR #16、#17、#18）。
 - [x] 主线并发竞争回归修复与验收（PR #19）。
 - [x] Phase 1-S3 — Capability Gateway 与 Tasks/System（PR #23，主线验收通过）。
-- [ ] **Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期：** S4-A 已合并，待主线验收关闭；其后推进 S4-B 可信隔离启动与进程 I/O，保留 S4-C/D 真实回收及端到端验收。
+- [ ] **Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期：** S4-A 已验收关闭；下一切片 S4-B，保留 S4-C/D 真实回收及端到端验收。
 - [ ] Phase 1-S5 — Manager、REST/CLI 与 SSE。
 - [ ] Phase 1-S6 — 持久化调度器。
 - [ ] Phase 1-S7 — 完整 MVP 验收。
 
 ### 桌面端提前实施轨
 
-- [ ] **Phase 1-D1 — 最小原生桌面工作台：实现候选；Sprite Linux 工程与窗口验收通过，等待 PR 和 main 验收关闭。**
-- [ ] Phase 1-D2 — 合成交互与客户端合同。
+- [x] Phase 1-D1 — 最小原生桌面工作台（PR #22，主线验收通过）。
+- [ ] **Phase 1-D2 — 合成交互与客户端合同：** 已实现候选并通过 Sprite 工程和窗口交互验收，待 PR 及主线验收。
 - [ ] Phase 1-D3 — 接入现有只读快照能力。
 - [ ] Phase 1-D4 — Manager REST/SSE 联调（依赖 S5 对应服务端验收）。
 
@@ -182,6 +189,7 @@ events/get 仅接受可信 host 提供的稳定独立 rollback-mode 快照，最
 - [持久 Runtime 决策 ADR 0005](docs/adr/0005-durable-mock-runtime.md)
 - [桌面优先双轨决策 ADR 0007](docs/adr/0007-desktop-first-dual-track.md)
 - [Phase 1-D1 桌面工作台验收](docs/PHASE-1-D1-DESKTOP-ACCEPTANCE.md)
+- [Phase 1-D2 客户端合同与交互验收](docs/PHASE-1-D2-CLIENT-ACCEPTANCE.md)
 - [Phase 1-S4 Harness 验收](docs/PHASE-1-S4-HARNESS-ACCEPTANCE.md)
 - [Phase 1-S3 Capability Gateway 验收](docs/PHASE-1-S3-GATEWAY-ACCEPTANCE.md)
 - [领域与授权合同](docs/DOMAIN-CONTRACTS.md)

@@ -24,11 +24,11 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 
 - 2026-12-08 所有者决定：纯文档与已知非执行文件变更不触发 GitHub Actions Rust CI。push/main 和 pull_request 均以 .github/workflows/ci.yml 的 paths-ignore 为唯一过滤配置；仅当完整 diff 全部匹配过滤规则时才不启动工作流。范围为根目录 Markdown/MDX、各级 README.md/AGENTS.md、docs 内 Markdown/MDX 与静态图片、docs/evidence 内 JSON/TXT 历史证据以及根目录 LICENSE/NOTICE（含扩展名）。不使用 docs/** 或全部 JSON/YAML/TXT 的宽泛排除。任意代码、测试、脚本、Schema、依赖、锁文件、构建/工具链、工作流及未知路径变更均保留适用 CI；混合变更必须运行。workflow_dispatch 保留，特权协议仍限定 main push/dispatch。纯文档 PR 保留最终普通审查、完整 diff、链接/格式与事实一致性验收；不要求新 Rust CI，不将未触发记作通过，也不阻塞合并。若存在影响构建/运行的文档输入、实质缺陷或证据疑问，必须执行相关专项验证，必要时手动 CI。此规则仅适用于 PAP，不改写历史失败记录或取消实际功能、安全隔离验收。
 
-- 桌面 GUI 依赖隔离于 `apps/desktop/Cargo.toml` 与 `apps/desktop/Cargo.lock`。独立 `.github/workflows/desktop-ci.yml` 对桌面及相关构建配置变更执行 Linux/macOS 检查；根 Rust CI 不移除任何既有检查。纯文档仍遵守前述过滤策略。桌面验收须明确运行平台与数据来源，见 [D1 验收记录](docs/PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。
+- 桌面 GUI 依赖隔离于 `apps/desktop/Cargo.toml` 与 `apps/desktop/Cargo.lock`。独立 `.github/workflows/desktop-ci.yml` 对桌面、共享 pap-domain 及相关构建配置变更执行 Linux/macOS 检查（D2 候选新增共享领域触发路径）；根 Rust CI 不移除任何既有检查。纯文档仍遵守前述过滤策略。桌面验收须明确运行平台与数据来源，见 [D1 验收记录](docs/PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。
 
 ## 当前开发状态
 
-截至 2026-12-09，Phase 0、Phase 0-G、Phase 1-S1、S2 与 S3 已验收关闭；S3 主线 CI 48262297635 三平台各 120 项与限定 Linux 协议 10 项通过。S4-A 协议基础已通过最终普通审查和三平台各 137 项测试，由 [PR #24](https://github.com/bruceblink/personal-agent-platform/pull/24) 合并为 `eb718b1ac78c132723462b7b64d1065a78f4dbda`。合并后验收以 [主线 CI 48314443238](https://github.com/bruceblink/personal-agent-platform/actions/runs/48314443238) 实际完整成功结果为准，尚不提前关闭 S4-A；完整 S4 仍需实际进程、隔离和回收验收。 D1 已完成 Sprite Linux 原生窗口与两轨组合工程验收，当前同步 S4-A 主线，待最终审查、适用 CI 及合并后验收。按 [开发计划 v0.6](docs/DEVELOPMENT_PLAN.md)、[S4 验收记录](docs/PHASE-1-S4-HARNESS-ACCEPTANCE.md) 和 [ADR 0007](docs/adr/0007-desktop-first-dual-track.md) 推进。Rust 1.100.1、rusqlite 0.43.0、SQLite migration 1 保持固定；D1 不改变根 Workspace 四个成员及服务端锁文件，S4-A 独立增加固定协议解析依赖，apps/desktop 保持独立 Workspace、独立锁及 Desktop CI。
+截至 2026-12-10，Phase 0、Phase 0-G、S1、S2、S3、S4-A 与 D1 已验收关闭。D1 与 S4-A 已在 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 完成组合验收：[主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 三平台各 137 项（含 S3 15 项、S4-A 17 项）和 Linux 隔离协议 10 项，[主线 Desktop CI 48465473324](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473324) Linux/macOS 各 3 项及 Linux 原生导航通过。 D2 候选已完成 Sprite 工程及窗口交互验证，待 PR 与 main 验收；服务端下一切片 S4-B。完整 S4、Phase 1、Phase 6 尚未验收。保持 Rust 1.100.1、rusqlite 0.43.0、SQLite migration 1、GPL-3.0-only、独立桌面锁与现有根 Workspace 四成员。见 [开发计划](docs/DEVELOPMENT_PLAN.md)、[D2 验收](docs/PHASE-1-D2-CLIENT-ACCEPTANCE.md)。
 
 Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间。Policy 仍只授权 Sandbox 的 SyntheticRead。持久路径以 SQLite 为唯一权威记录，领取意图先提交再执行，ID 不复用；当前 Policy 在每次领取和开始前重新核验。授权 Context 不序列化。纯内存 dispatch_mock 保留 Phase 0 的可信 host 串行前提。
 
@@ -36,7 +36,7 @@ Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消
 
 固定 Codex 0.167.0 已在独立 Linux namespace 中通过真实协议验收，模型输入全部为本地合成数据。实测 interrupt 后工具进程仍然存在；关闭本次独占 App Server 并回收后才确认没有剩余进程。后续 Adapter 必须实现和验证完整取消边界，不能把 interrupted 当作 Cancelled 证据。共享 App Server 的取消隔离与其他操作系统 sandbox 尚未验收。见 ADR 0004 与协议证据。
 
-Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。S1 已完成显式初始化、existing-only 打开、兼容打开和有界只读快照合同，证据见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。S2 已合并验收完整参数预检、events/get 有界只读快照及受控写入；实际验收和后续主线恢复状态见 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)。S3 固定合成 Tasks/System 网关已验收；生产 Adapter、真实进程取消、真实 Provider、REST/SSE 和定时任务尚待实现。D1 组合验收关闭后推进 D2，S4-A 主线验收关闭后推进 S4-B，避免在 D1 最终候选复审期间重复变更其主线基线；不重复 S1/S2/S3 或主线恢复。不将桌面演示视为服务端真实执行。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
+Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目录迁移不改变其语义。S1 已完成显式初始化、existing-only 打开、兼容打开和有界只读快照合同，证据见 [S1 验收记录](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md)。S2 已合并验收完整参数预检、events/get 有界只读快照及受控写入；实际验收和后续主线恢复状态见 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)。S3 固定合成 Tasks/System 网关已验收；生产 Adapter、真实进程取消、真实 Provider、REST/SSE 和定时任务尚待实现。D1 与 S4-A 已完成验收；当前 D2 候选单独收口，下一服务端切片 S4-B；不重复 S1/S2/S3 或主线恢复。不将桌面演示视为服务端真实执行。正式项目名称为 Personal Agent Platform（PAP）；商标清查尚未完成；许可证仍为 GPL-3.0-only。本文件不授予真实账户、生产或外部系统访问权限。
 
 ## 验收
 
