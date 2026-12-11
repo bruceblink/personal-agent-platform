@@ -10,6 +10,8 @@ pub mod fd_boundary;
 mod framing;
 pub mod inbox;
 #[cfg(target_os = "linux")]
+pub mod loopback;
+#[cfg(target_os = "linux")]
 pub mod namespace;
 #[cfg(target_os = "linux")]
 pub mod owned_child;

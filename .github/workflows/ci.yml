@@ -83,6 +83,7 @@ jobs:
           bash -n scripts/namespace_scope_probe.sh
           bash -n scripts/root_scope_probe.sh
           bash -n scripts/frozen_installation_probe.sh
+          bash -n scripts/loopback_topology_probe.sh
           python3 -m py_compile scripts/pinned_package_manifest.py
       - name: Formatting
         run: cargo fmt --all -- --check
@@ -173,6 +174,7 @@ jobs:
           cargo build -p pap-runtime --example verify_staged_mount --locked --offline
           cargo build -p pap-runtime --example verify_namespace_scope --locked --offline
           cargo build -p pap-runtime --example verify_frozen_installation --locked --offline
+          cargo build -p pap-runtime --example verify_loopback_topology --locked --offline
       - name: Download and independently verify pinned archive
         shell: bash
         run: |
@@ -215,3 +217,10 @@ jobs:
             "$RUNNER_TEMP/pap-package-mount/codex.tar.gz" \
             "$PWD/target/debug/examples/verify_namespace_scope" \
             "$PWD/target/debug/examples/verify_frozen_installation"
+      - name: Verify actual private loopback-only network topology
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -n -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 \
+            /bin/bash scripts/loopback_topology_probe.sh \
+            "$PWD/target/debug/examples/verify_loopback_topology"

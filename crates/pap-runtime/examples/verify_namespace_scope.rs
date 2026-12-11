@@ -5,6 +5,7 @@
 mod linux {
     use pap_runtime::harness::child_profile::ProfileError;
     use pap_runtime::harness::fd_boundary::FdBoundaryError;
+    use pap_runtime::harness::loopback::LoopbackScope;
     use pap_runtime::harness::namespace::{NamespaceError, NamespaceSnapshot, SupervisorScope};
     use pap_runtime::harness::owned_child::{
         ChildError, DirectChildExit, DirectChildState, OwnedDirectChild,
@@ -301,6 +302,43 @@ while True:
         }
     }
 
+    fn verify_owned_network(scope: &SupervisorScope) -> Result<(), Box<dyn std::error::Error>> {
+        // Reviewed-main synthetic test only. The verified private PID-1
+        // scope is mandatory before the fixed loopback setup command.
+        scope
+            .recheck()
+            .map_err(|e| format!("network scope: {e:?}"))?;
+        let status = Command::new("/usr/sbin/ip")
+            .args(["link", "set", "lo", "up"])
+            .env_clear()
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()?;
+        if !status.success() {
+            return Err("private loopback setup failed".into());
+        }
+        let network =
+            LoopbackScope::verify_current(scope).map_err(|e| format!("network profile: {e:?}"))?;
+        let mut child = fd_fixture(false, false)?;
+        let mut io = child
+            .take_transport(TransportLimits::default())
+            .map_err(|e| format!("network fixture transport: {e:?}"))?;
+        echo(&mut io)?;
+        child
+            .verify_stdio_boundary(scope, &io)
+            .map_err(|e| format!("network fixture stdio: {e:?}"))?;
+        child
+            .verify_loopback_scope(scope, &network)
+            .map_err(|e| format!("owned child network: {e:?}"))?;
+        finish(&mut child, &mut io)?;
+        network
+            .recheck(scope)
+            .map_err(|e| format!("network final recheck: {e:?}"))?;
+        println!("PAP_OWNED_LOOPBACK_SCOPE=PASS pid1=true private_namespace=true owned_child_profile=true stdio_verified=true direct_child_reaped=true");
+        Ok(())
+    }
+
     fn probe(record: &str) -> Result<(), Box<dyn std::error::Error>> {
         let baseline = NamespaceSnapshot::from_trusted_handoff(record)
             .map_err(|e| format!("baseline rejected: {e:?}"))?;
@@ -356,7 +394,8 @@ while True:
             .map_err(|e| format!("final scope recheck failed: {e:?}"))?;
         println!("PAP_NAMESPACE_SCOPE=PASS kinds=5 pid1=true shared_rejected=true same_child_verified=true foreign_mount_rejected=true reaped_child_rejected=true direct_children_reaped=true");
         verify_profiles(&scope)?;
-        verify_fd_boundaries(&scope)
+        verify_fd_boundaries(&scope)?;
+        verify_owned_network(&scope)
     }
 
     fn verify_root(
