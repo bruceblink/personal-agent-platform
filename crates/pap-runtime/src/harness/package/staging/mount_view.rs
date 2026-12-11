@@ -9,7 +9,7 @@ use super::{manifest, verify_tree, StageError};
 use rustix::fs::{fstatvfs, statx, AtFlags, StatVfsMountFlags, Statx, StatxAttributes, StatxFlags};
 use std::os::fd::{AsFd, OwnedFd};
 
-fn observation(fd: impl AsFd) -> Result<Statx, StageError> {
+pub(super) fn observation(fd: impl AsFd) -> Result<Statx, StageError> {
     let required =
         StatxFlags::TYPE | StatxFlags::INO | StatxFlags::UID | StatxFlags::GID | StatxFlags::MNT_ID;
     let stat = statx(

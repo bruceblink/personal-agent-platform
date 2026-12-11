@@ -298,3 +298,34 @@ fn special_file_type_is_rejected_before_content_io() {
     fs::set_permissions(&bin, fs::Permissions::from_mode(0o500)).unwrap();
     assert_eq!(verify_tree(&f.root(), &e), Err(StageError::InvalidTree));
 }
+
+#[test]
+fn permission_preparation_rejects_ordinary_staging_without_changing_modes() {
+    let f = Fixture::new();
+    let e = entries();
+    stage(&f, &raw(), &e).unwrap();
+    let root = f.root();
+    let identity = TreeIdentity::capture(&root).unwrap();
+    let staged = StagedPackage {
+        root,
+        identity,
+        entries: e.len(),
+        payload_bytes: 3,
+    };
+    assert!(matches!(
+        staged.prepare_minimal_layout(),
+        Err(StageError::DedicatedInstallMountRequired)
+    ));
+    assert_eq!(
+        fs::metadata(f.0.join("bin/example"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o7777,
+        0o400
+    );
+    assert_eq!(
+        fs::metadata(&f.0).unwrap().permissions().mode() & 0o7777,
+        0o500
+    );
+}

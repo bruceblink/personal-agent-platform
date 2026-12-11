@@ -149,6 +149,7 @@ mod linux {
         archive: OsString,
         destination: OsString,
         parent_ns: OsString,
+        minimal_layout: bool,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let current_ns = fs::read_link("/proc/self/ns/mnt")?;
         if current_ns.as_os_str() == parent_ns
@@ -177,8 +178,25 @@ mod linux {
         }
         drop(recheck);
 
-        // Remount the entire dedicated tmpfs, not just a bind view. No
-        // archive executable is granted execute permission or launched.
+        // The two acceptance cases use different freshly mounted tmpfs
+        // filesystems. Preparation never removes NOEXEC or starts a program.
+        let (staged, prepared) = if minimal_layout {
+            let layout = staged
+                .prepare_minimal_layout()
+                .map_err(|e| format!("minimal permission preparation failed: {e:?}"))?;
+            layout
+                .verify_integrity()
+                .map_err(|e| format!("prepared layout recheck failed: {e:?}"))?;
+            if layout.executable_count() != 3 {
+                return Err("unexpected number of prepared execution entry modes".into());
+            }
+            (None, Some(layout))
+        } else {
+            (Some(staged), None)
+        };
+
+        // Remount the entire dedicated tmpfs, not just a bind view.
+        // Even prepared entry files remain on a noexec filesystem.
         mount_remount(
             path,
             MountFlags::RDONLY | MountFlags::NOSUID | MountFlags::NODEV | MountFlags::NOEXEC,
@@ -188,11 +206,34 @@ mod linux {
         if !same_root(before, check_mount(&mounted, true)?) {
             return Err("mount changed during remount".into());
         }
-        let view = staged
-            .into_readonly_view(mounted)
-            .map_err(|e| format!("read-only view failed: {e:?}"))?;
-        view.verify_integrity()
-            .map_err(|e| format!("read-only recheck failed: {e:?}"))?;
+        // Preserve the original non-executable staging probe and validate
+        // the new fixed permission projection as a distinct acceptance case.
+        let verify: Box<dyn Fn() -> Result<(), Box<dyn std::error::Error>>> =
+            match (staged, prepared) {
+                (Some(staged), None) => {
+                    let view = staged
+                        .into_readonly_view(mounted)
+                        .map_err(|e| format!("read-only view failed: {e:?}"))?;
+                    Box::new(move || {
+                        view.verify_integrity()
+                            .map_err(|e| format!("read-only recheck failed: {e:?}").into())
+                    })
+                }
+                (None, Some(prepared)) => {
+                    let view = prepared
+                        .into_readonly_layout(mounted)
+                        .map_err(|e| format!("read-only prepared layout failed: {e:?}"))?;
+                    if view.executable_count() != 3 {
+                        return Err("unexpected frozen permission layout".into());
+                    }
+                    Box::new(move || {
+                        view.verify_integrity()
+                            .map_err(|e| format!("read-only layout recheck failed: {e:?}").into())
+                    })
+                }
+                _ => return Err("invalid probe state".into()),
+            };
+        verify()?;
         let observed = root(path)?;
         if !same_root(before, check_mount(&observed, true)?) {
             return Err("mount changed during recheck".into());
@@ -211,21 +252,30 @@ mod linux {
             }
         }
         // Recheck that no extra entry was created and no view was changed.
-        view.verify_integrity()
-            .map_err(|e| format!("final view recheck failed: {e:?}"))?;
-        println!("PINNED_READONLY_MOUNT=PASS entries=52 payload_bytes=540530246 kernel_create_denied=EROFS superblock_ro=true");
+        verify()?;
+        if minimal_layout {
+            println!("PINNED_MINIMAL_LAYOUT=PASS entries=52 executable_mode_files=3 mount_noexec=true superblock_ro=true kernel_create_denied=EROFS");
+        } else {
+            println!("PINNED_READONLY_MOUNT=PASS entries=52 payload_bytes=540530246 kernel_create_denied=EROFS superblock_ro=true");
+        }
         Ok(())
     }
 
     pub fn main() -> ExitCode {
         let mut args = env::args_os().skip(1);
-        let (Some(a), Some(d), Some(p), None) =
-            (args.next(), args.next(), args.next(), args.next())
-        else {
-            eprintln!("usage: verify_staged_mount <trusted-archive> <dedicated-tmpfs-root> <parent-mount-namespace>");
+        let (Some(a), Some(d), Some(p)) = (args.next(), args.next(), args.next()) else {
+            eprintln!("usage: verify_staged_mount <trusted-archive> <dedicated-tmpfs-root> <parent-mount-namespace> [--minimal-layout]");
             return ExitCode::from(2);
         };
-        match probe(a, d, p) {
+        let minimal_layout = match args.next() {
+            None => false,
+            Some(flag) if flag == "--minimal-layout" && args.next().is_none() => true,
+            _ => {
+                eprintln!("invalid acceptance mode");
+                return ExitCode::from(2);
+            }
+        };
+        match probe(a, d, p, minimal_layout) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("{e}");
