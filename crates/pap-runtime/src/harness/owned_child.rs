@@ -6,6 +6,7 @@
 //! complete namespace/tree reclamation remain separate required proofs.
 //! A direct-child exit is NOT a ResourcesReclaimed or task-result token.
 use super::child_profile::{self, ProfileError};
+use super::fd_boundary::{self, FdBoundaryError, PipeContract};
 use super::namespace::{NamespaceError, SupervisorScope};
 use super::transport::{StdioTransport, TransportError, TransportLimits, MAX_POLL_WAIT};
 use rustix::event::{poll, PollFd, PollFlags, Timespec};
@@ -35,6 +36,7 @@ pub enum ChildError {
     Transport(TransportError),
     Namespace(NamespaceError),
     Profile(ProfileError),
+    FdBoundary(FdBoundaryError),
     Io(io::ErrorKind),
 }
 
@@ -126,6 +128,7 @@ pub struct OwnedDirectChild {
     stop_deadline: Option<Instant>,
     signal_sent: bool,
     pipes_taken: bool,
+    pipe_contract: Option<PipeContract>,
 }
 
 impl OwnedDirectChild {
@@ -165,6 +168,7 @@ impl OwnedDirectChild {
             stop_deadline: None,
             signal_sent: false,
             pipes_taken: false,
+            pipe_contract: None,
         })
     }
 
@@ -204,6 +208,29 @@ impl OwnedDirectChild {
         result.map_err(ChildError::Profile)
     }
 
+    /// Verify that the actual live owned child has exactly the three
+    /// matching anonymous stdio pipes, bound to this owner's still-open
+    /// transport. Require the fixed credential and namespace profile both
+    /// before and after observation. Failure retains ownership. This is a
+    /// preflight observation, not an enforcement mechanism or launch token.
+    pub fn verify_stdio_boundary(
+        &mut self,
+        scope: &SupervisorScope,
+        transport: &StdioTransport,
+    ) -> Result<(), ChildError> {
+        self.verify_fixed_profile(scope)?;
+        let expected = self.pipe_contract.ok_or(ChildError::FdBoundary(
+            FdBoundaryError::TransportUnavailable,
+        ))?;
+        let actual = transport.pipe_contract().map_err(ChildError::FdBoundary)?;
+        if actual != expected {
+            return Err(ChildError::FdBoundary(FdBoundaryError::WrongTransport));
+        }
+        let result = fd_boundary::observe_owned_pid(self.child.id(), expected);
+        self.verify_fixed_profile(scope)?;
+        result.map_err(ChildError::FdBoundary)
+    }
+
     /// Consume the three piped endpoints once. Failure never releases child
     /// ownership. If transport construction fails, the caller must terminate
     /// and reap the child; the pipes cannot be reattached.
@@ -240,7 +267,9 @@ impl OwnedDirectChild {
             .take()
             .ok_or(ChildError::MissingPipes)?
             .into();
-        Ok(StdioTransport::new(stdin, stdout, stderr, limits)?)
+        let transport = StdioTransport::new(stdin, stdout, stderr, limits)?;
+        self.pipe_contract = Some(transport.pipe_contract().map_err(ChildError::FdBoundary)?);
+        Ok(transport)
     }
 
     fn observe(&mut self) -> Result<DirectChildState, ChildError> {

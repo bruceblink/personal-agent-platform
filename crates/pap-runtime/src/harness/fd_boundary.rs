@@ -1,0 +1,220 @@
+//! Verify the fixed inherited stdio boundary of a trusted live direct child.
+//! Observations only; never opens a caller-selected path, reads pipe payload,
+//! closes another process's descriptors, spawns, or grants execution authority.
+//! The trusted supervisor must quiesce the child at a controlled preflight
+//! point and independently prohibit later unauthorized FD creation/transfer.
+use super::namespace::{current_procfs, proc_directory, NamespaceError};
+use rustix::fs::{
+    fcntl_getfl, fstat, fstatfs, openat, openat2, readlinkat_raw, Dir, FileType, Mode, OFlags,
+    ResolveFlags, PROC_SUPER_MAGIC,
+};
+use rustix::io::{fcntl_getfd, Errno, FdFlags};
+use std::{
+    fs::File,
+    io::{self, Read},
+    os::fd::{AsFd, OwnedFd},
+};
+
+const PIPEFS_MAGIC: i64 = 0x5049_5045;
+const MAX_FDINFO: u64 = 4096;
+const NAMES: [&str; 3] = ["0", "1", "2"];
+const PARENT_ACCESS: [OFlags; 3] = [OFlags::WRONLY, OFlags::RDONLY, OFlags::RDONLY];
+const CHILD_ACCESS: [OFlags; 3] = [OFlags::RDONLY, OFlags::WRONLY, OFlags::WRONLY];
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FdBoundaryError {
+    Namespace(NamespaceError),
+    ParentPipeMismatch,
+    TransportUnavailable,
+    WrongTransport,
+    UnexpectedDescriptor,
+    MissingDescriptor,
+    ChildPipeMismatch(u8),
+    ChildAccessMismatch(u8),
+    InvalidFdinfo,
+    Io(io::ErrorKind),
+}
+impl From<Errno> for FdBoundaryError {
+    fn from(e: Errno) -> Self {
+        Self::Io(io::Error::from_raw_os_error(e.raw_os_error()).kind())
+    }
+}
+impl From<io::Error> for FdBoundaryError {
+    fn from(e: io::Error) -> Self {
+        Self::Io(e.kind())
+    }
+}
+impl From<NamespaceError> for FdBoundaryError {
+    fn from(e: NamespaceError) -> Self {
+        Self::Namespace(e)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct PipeIdentity {
+    device: u64,
+    inode: u64,
+}
+
+fn pipe_identity(fd: impl AsFd) -> Result<PipeIdentity, FdBoundaryError> {
+    let stat = fstat(&fd)?;
+    if FileType::from_raw_mode(stat.st_mode) != FileType::Fifo
+        || fstatfs(&fd)?.f_type as i64 != PIPEFS_MAGIC
+        || stat.st_ino == 0
+    {
+        return Err(FdBoundaryError::ParentPipeMismatch);
+    }
+    Ok(PipeIdentity {
+        device: stat.st_dev as u64,
+        inode: stat.st_ino as u64,
+    })
+}
+
+// Internal copy of the actual parent's three endpoints. No raw FD, path,
+// serialized token or caller-supplied expected pipe ID is exposed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct PipeContract([PipeIdentity; 3]);
+
+impl PipeContract {
+    pub(super) fn capture(
+        stdin: impl AsFd,
+        stdout: impl AsFd,
+        stderr: impl AsFd,
+    ) -> Result<Self, FdBoundaryError> {
+        let fds = [stdin.as_fd(), stdout.as_fd(), stderr.as_fd()];
+        let mut ids = [PipeIdentity {
+            device: 0,
+            inode: 0,
+        }; 3];
+        for (i, fd) in fds.into_iter().enumerate() {
+            if fcntl_getfl(fd)? & OFlags::ACCMODE != PARENT_ACCESS[i]
+                || !fcntl_getfd(fd)?.contains(FdFlags::CLOEXEC)
+            {
+                return Err(FdBoundaryError::ParentPipeMismatch);
+            }
+            ids[i] = pipe_identity(fd)?;
+        }
+        if ids[0] == ids[1] || ids[0] == ids[2] || ids[1] == ids[2] {
+            return Err(FdBoundaryError::ParentPipeMismatch);
+        }
+        Ok(Self(ids))
+    }
+}
+
+fn verify_names(directory: &OwnedFd) -> Result<(), FdBoundaryError> {
+    let mut seen = [false; 3];
+    // Fail at the first unexpected entry. No unbounded listing or allocation.
+    for entry in Dir::read_from(directory)? {
+        let entry = entry?;
+        let name = entry.file_name().to_bytes();
+        if name == b"." || name == b".." {
+            continue;
+        }
+        let Some(i) = NAMES.iter().position(|x| x.as_bytes() == name) else {
+            return Err(FdBoundaryError::UnexpectedDescriptor);
+        };
+        if seen[i] {
+            return Err(FdBoundaryError::UnexpectedDescriptor);
+        }
+        seen[i] = true;
+    }
+    if !seen.into_iter().all(|x| x) {
+        return Err(FdBoundaryError::MissingDescriptor);
+    }
+    Ok(())
+}
+
+fn flags_from_fdinfo(record: &str) -> Result<OFlags, FdBoundaryError> {
+    let mut flags = None;
+    for line in record.lines() {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        if key != "flags" {
+            continue;
+        }
+        let value = value.trim();
+        if value.is_empty() || value.len() > 16 || !value.bytes().all(|b| matches!(b, b'0'..=b'7'))
+        {
+            return Err(FdBoundaryError::InvalidFdinfo);
+        }
+        let raw = u32::from_str_radix(value, 8).map_err(|_| FdBoundaryError::InvalidFdinfo)?;
+        if flags.replace(OFlags::from_bits_retain(raw)).is_some() {
+            return Err(FdBoundaryError::InvalidFdinfo);
+        }
+    }
+    flags.ok_or(FdBoundaryError::InvalidFdinfo)
+}
+
+fn read_flags(info: &OwnedFd, name: &'static str) -> Result<OFlags, FdBoundaryError> {
+    let fd = openat2(
+        info,
+        name,
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        Mode::empty(),
+        ResolveFlags::BENEATH
+            | ResolveFlags::NO_XDEV
+            | ResolveFlags::NO_SYMLINKS
+            | ResolveFlags::NO_MAGICLINKS,
+    )?;
+    if fstatfs(&fd)?.f_type != PROC_SUPER_MAGIC
+        || FileType::from_raw_mode(fstat(&fd)?.st_mode) != FileType::RegularFile
+    {
+        return Err(FdBoundaryError::InvalidFdinfo);
+    }
+    let mut bytes = Vec::new();
+    File::from(fd)
+        .take(MAX_FDINFO + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_FDINFO {
+        return Err(FdBoundaryError::InvalidFdinfo);
+    }
+    flags_from_fdinfo(std::str::from_utf8(&bytes).map_err(|_| FdBoundaryError::InvalidFdinfo)?)
+}
+
+fn verify_pipe(
+    directory: &OwnedFd,
+    info: &OwnedFd,
+    index: usize,
+    expected: PipeIdentity,
+) -> Result<(), FdBoundaryError> {
+    let name = NAMES[index];
+    // Intentional fixed procfs magic-link follow using O_PATH only. Never
+    // open a child's arbitrary descriptor for content I/O.
+    let fd = openat(
+        directory,
+        name,
+        OFlags::PATH | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    let actual = pipe_identity(&fd).map_err(|_| FdBoundaryError::ChildPipeMismatch(index as u8))?;
+    let mut buffer = [0u8; 80];
+    let n = readlinkat_raw(directory, name, &mut buffer[..])?;
+    if actual != expected || &buffer[..n] != format!("pipe:[{}]", expected.inode).as_bytes() {
+        return Err(FdBoundaryError::ChildPipeMismatch(index as u8));
+    }
+    let flags = read_flags(info, name)?;
+    if flags.contains(OFlags::PATH) || flags & OFlags::ACCMODE != CHILD_ACCESS[index] {
+        return Err(FdBoundaryError::ChildAccessMismatch(index as u8));
+    }
+    Ok(())
+}
+
+pub(super) fn observe_owned_pid(pid: u32, contract: PipeContract) -> Result<(), FdBoundaryError> {
+    let proc = current_procfs()?;
+    let process = proc_directory(&proc, &pid.to_string())?;
+    let directory = proc_directory(&process, "fd")?;
+    let info = proc_directory(&process, "fdinfo")?;
+    // The trusted host guarantees an exclusive live child at a controlled
+    // preflight point. Double observation detects changes but cannot make
+    // procfs an atomic snapshot of a hostile, concurrently mutating child.
+    for _ in 0..2 {
+        verify_names(&directory)?;
+        for (i, identity) in contract.0.into_iter().enumerate() {
+            verify_pipe(&directory, &info, i, identity)?;
+        }
+    }
+    verify_names(&directory)
+}
+#[cfg(test)]
+mod tests;

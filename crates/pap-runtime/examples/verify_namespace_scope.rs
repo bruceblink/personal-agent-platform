@@ -4,6 +4,7 @@
 #[cfg(target_os = "linux")]
 mod linux {
     use pap_runtime::harness::child_profile::ProfileError;
+    use pap_runtime::harness::fd_boundary::FdBoundaryError;
     use pap_runtime::harness::namespace::{NamespaceError, NamespaceSnapshot, SupervisorScope};
     use pap_runtime::harness::owned_child::{
         ChildError, DirectChildExit, DirectChildState, OwnedDirectChild,
@@ -78,6 +79,116 @@ mod linux {
         OwnedDirectChild::adopt(child).map_err(|failure| {
             format!("limited fixture adoption failed: {:?}", failure.reason).into()
         })
+    }
+
+    // Fixed trusted-main test fixture. All non-stdio inherited
+    // descriptors are closed in the synthetic child only, before echo.
+    // The negative case then opens exactly one extra read-only /dev/null.
+    fn fd_fixture(extra: bool) -> Result<OwnedDirectChild, Box<dyn std::error::Error>> {
+        const CLEAN: &str = r#"
+import os, errno
+for name in os.listdir('/proc/self/fd'):
+    fd = int(name)
+    if fd > 2:
+        try: os.close(fd)
+        except OSError as e:
+            if e.errno != errno.EBADF: raise
+while True:
+    data = os.read(0, 4096)
+    if not data: break
+    os.write(1, data)
+"#;
+        const EXTRA: &str = r#"
+import os, errno
+for name in os.listdir('/proc/self/fd'):
+    fd = int(name)
+    if fd > 2:
+        try: os.close(fd)
+        except OSError as e:
+            if e.errno != errno.EBADF: raise
+fd = os.open('/dev/null', os.O_RDONLY)
+os.set_inheritable(fd, True)
+while True:
+    data = os.read(0, 4096)
+    if not data: break
+    os.write(1, data)
+"#;
+        let child = Command::new("/usr/bin/prlimit")
+            .args([
+                "--cpu=120:120",
+                "--fsize=67108864:67108864",
+                "--core=0:0",
+                "--nofile=256:256",
+                "--as=2147483648:2147483648",
+                "--",
+                "/usr/bin/setpriv",
+                "--reuid=65534",
+                "--regid=65534",
+                "--clear-groups",
+                "--bounding-set=-all",
+                "--inh-caps=-all",
+                "--ambient-caps=-all",
+                "--no-new-privs",
+                "/usr/bin/python3",
+                "-I",
+                "-S",
+                "-c",
+                if extra { EXTRA } else { CLEAN },
+            ])
+            .env_clear()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        OwnedDirectChild::adopt(child)
+            .map_err(|e| format!("fd fixture adoption failed: {:?}", e.reason).into())
+    }
+
+    fn verify_fd_boundaries(scope: &SupervisorScope) -> Result<(), Box<dyn std::error::Error>> {
+        let mut first = fd_fixture(false)?;
+        let mut first_io = first
+            .take_transport(TransportLimits::default())
+            .map_err(|e| format!("first fd transport: {e:?}"))?;
+        echo(&mut first_io)?;
+        first
+            .verify_stdio_boundary(scope, &first_io)
+            .map_err(|e| format!("clean stdio boundary rejected: {e:?}"))?;
+        let mut second = fd_fixture(false)?;
+        let mut second_io = second
+            .take_transport(TransportLimits::default())
+            .map_err(|e| format!("second fd transport: {e:?}"))?;
+        echo(&mut second_io)?;
+        second
+            .verify_stdio_boundary(scope, &second_io)
+            .map_err(|e| format!("second stdio boundary rejected: {e:?}"))?;
+        if !matches!(
+            first.verify_stdio_boundary(scope, &second_io),
+            Err(ChildError::FdBoundary(FdBoundaryError::WrongTransport))
+        ) {
+            return Err("unrelated transport was not explicitly rejected".into());
+        }
+        finish(&mut first, &mut first_io)?;
+        finish(&mut second, &mut second_io)?;
+
+        let mut extra = fd_fixture(true)?;
+        let mut extra_io = extra
+            .take_transport(TransportLimits::default())
+            .map_err(|e| format!("extra fd transport: {e:?}"))?;
+        echo(&mut extra_io)?;
+        if !matches!(
+            extra.verify_stdio_boundary(scope, &extra_io),
+            Err(ChildError::FdBoundary(
+                FdBoundaryError::UnexpectedDescriptor
+            ))
+        ) {
+            return Err("extra descriptor was not explicitly rejected".into());
+        }
+        finish(&mut extra, &mut extra_io)?;
+        scope
+            .recheck()
+            .map_err(|e| format!("fd scope recheck: {e:?}"))?;
+        println!("PAP_STDIO_BOUNDARY=PASS descriptors=3 pipe_identities_bound=true directions_verified=true wrong_transport_rejected=true extra_fd_rejected=true direct_children_reaped=true");
+        Ok(())
     }
 
     fn verify_profiles(scope: &SupervisorScope) -> Result<(), Box<dyn std::error::Error>> {
@@ -234,7 +345,8 @@ mod linux {
             .recheck()
             .map_err(|e| format!("final scope recheck failed: {e:?}"))?;
         println!("PAP_NAMESPACE_SCOPE=PASS kinds=5 pid1=true shared_rejected=true same_child_verified=true foreign_mount_rejected=true reaped_child_rejected=true direct_children_reaped=true");
-        verify_profiles(&scope)
+        verify_profiles(&scope)?;
+        verify_fd_boundaries(&scope)
     }
 
     pub fn main() -> ExitCode {
