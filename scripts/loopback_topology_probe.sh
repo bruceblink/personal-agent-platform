@@ -60,6 +60,14 @@ timeout --signal=TERM --kill-after=2s 20s \
     ip route add blackhole 198.51.100.0/24 table 123
     reject UnexpectedRoute
     ip route del blackhole 198.51.100.0/24 table 123
+    # The fresh loopback device has no automatically installed ff00::/8
+    # route. Even a manually added local-table multicast route carrying
+    # the kernel protocol label must be refused in this fixed profile.
+    ip -6 route add multicast ff00::/8 dev lo table local proto kernel metric 256
+    reject UnexpectedRoute
+    ip -6 route del multicast ff00::/8 dev lo table local metric 256
+    "$bin"
+    printf "PAP_LOOPBACK_MULTICAST_ROUTE=PASS explicit_multicast_rejected=true recovery_verified=true\n"
     # Empty lookup table: no additional route exists for the older check
     # to detect. Only the actual rule dump can reject this policy change.
     ip -4 rule add priority 100 lookup 123

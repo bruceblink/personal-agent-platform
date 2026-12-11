@@ -341,6 +341,9 @@ fn address(body: &[u8], index: u32) -> Result<bool, LoopbackError> {
 
 // All routing tables from the AF_UNSPEC dump must contain only the
 // canonical kernel local/broadcast routes of the loopback addresses.
+// Linux addrconf_add_dev excludes IFF_LOOPBACK from automatic ff00::/8
+// multicast-route installation. An explicitly added multicast route,
+// even with RTPROT_KERNEL and dev lo, is not part of this fixed profile.
 fn route(body: &[u8], index: u32) -> Result<usize, LoopbackError> {
     if body.len() < 12
         || body[2] != 0

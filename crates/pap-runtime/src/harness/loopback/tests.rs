@@ -268,3 +268,20 @@ fn expired_dump_and_terminal_trailing_data_are_rejected() {
         Err(LoopbackError::BudgetExceeded)
     );
 }
+
+#[test]
+fn explicit_ipv6_multicast_route_is_not_part_of_loopback_profile() {
+    // Actual injected Linux RTN_MULTICAST route: ff00::/8 in local
+    // table, dev lo, proto kernel, metric 256. The protocol label is
+    // not provenance; the fixed loopback profile must reject this.
+    let mut multicast = vec![10, 8, 0, 0, 255, 2, 0, 5, 0, 0, 0, 0];
+    let mut dst = [0u8; 16];
+    dst[0] = 0xff;
+    attr(&mut multicast, 15, &255u32.to_ne_bytes());
+    attr(&mut multicast, 1, &dst);
+    attr(&mut multicast, 6, &256u32.to_ne_bytes());
+    attr(&mut multicast, 4, &1u32.to_ne_bytes());
+    attr(&mut multicast, 12, &[0; 32]);
+    attr(&mut multicast, 20, &[0]);
+    assert_eq!(route(&multicast, 1), Err(LoopbackError::UnexpectedRoute));
+}
