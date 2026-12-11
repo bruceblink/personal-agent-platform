@@ -1,0 +1,356 @@
+//! Exclusive direct-child lifecycle for a future trusted isolated launcher.
+//!
+//! This module NEVER starts a process or accepts a bare numeric PID as a
+//! public input. The trusted host must supply its own freshly spawned,
+//! exclusive direct child; isolation, authorization, resource limits and
+//! complete namespace/tree reclamation remain separate required proofs.
+//! A direct-child exit is NOT a ResourcesReclaimed or task-result token.
+use super::transport::{StdioTransport, TransportError, TransportLimits, MAX_POLL_WAIT};
+use rustix::event::{poll, PollFd, PollFlags, Timespec};
+use rustix::io::{fcntl_getfd, Errno, FdFlags};
+use rustix::process::{
+    pidfd_open, pidfd_send_signal, waitid, Pid, PidfdFlags, Signal, WaitId, WaitIdOptions,
+    WaitIdStatus,
+};
+use std::io;
+use std::os::fd::{AsFd, OwnedFd};
+use std::os::unix::process::ExitStatusExt;
+use std::process::Child;
+use std::time::{Duration, Instant};
+
+pub const REAP_BUDGET: Duration = Duration::from_secs(5);
+const DROP_BUDGET: Duration = Duration::from_millis(200);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ChildError {
+    InvalidPid,
+    PidfdUnavailable,
+    OwnershipLost,
+    UnexpectedWaitStatus,
+    MissingPipes,
+    NotRunning,
+    TransportAlreadyTaken,
+    Transport(TransportError),
+    Io(io::ErrorKind),
+}
+
+impl From<io::Error> for ChildError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error.kind())
+    }
+}
+impl From<Errno> for ChildError {
+    fn from(error: Errno) -> Self {
+        io::Error::from_raw_os_error(error.raw_os_error()).into()
+    }
+}
+impl From<TransportError> for ChildError {
+    fn from(error: TransportError) -> Self {
+        Self::Transport(error)
+    }
+}
+
+/// Adoption failure returns the original Child to the trusted host. No
+/// silently dropped live child and no numeric-PID signaling fallback.
+#[derive(Debug)]
+#[must_use = "the trusted host must dispose of the returned child"]
+pub struct AdoptionFailure {
+    pub reason: ChildError,
+    pub child: Child,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DirectChildExit {
+    Exited(i32),
+    Signaled(i32),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DirectChildState {
+    Running,
+    StopRequested,
+    ReapDeadlineExceeded,
+    Reaped(DirectChildExit),
+    OwnershipLost,
+}
+
+fn wait_status(status: WaitIdStatus) -> Result<DirectChildExit, ChildError> {
+    if let Some(code) = status.exit_status() {
+        Ok(DirectChildExit::Exited(code))
+    } else if let Some(signal) = status.terminating_signal() {
+        Ok(DirectChildExit::Signaled(signal))
+    } else {
+        Err(ChildError::UnexpectedWaitStatus)
+    }
+}
+
+fn pidfd_for(child: &Child) -> Result<OwnedFd, ChildError> {
+    let pid = i32::try_from(child.id())
+        .ok()
+        .and_then(Pid::from_raw)
+        .ok_or(ChildError::InvalidPid)?;
+    let fd = pidfd_open(pid, PidfdFlags::empty()).map_err(|_| ChildError::PidfdUnavailable)?;
+    if !fcntl_getfd(&fd)?.contains(FdFlags::CLOEXEC) {
+        return Err(ChildError::PidfdUnavailable);
+    }
+    // Verify that this PIDFD is waitable as our DIRECT child before accepting
+    // ownership. WNOWAIT does not consume an already available exit status.
+    match waitid(
+        WaitId::PidFd(fd.as_fd()),
+        WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+    ) {
+        Ok(_) => Ok(fd),
+        Err(Errno::CHILD) => Err(ChildError::OwnershipLost),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Trusted-host-only owner. It owns the Child and its original stdio until
+/// take_transport consumes the pipes exactly once. The host must not install
+/// competing waiters or SIGCHLD auto-reap behavior, and must independently
+/// own/reclaim the outer PID namespace. Never use this as a sandbox proof.
+///
+/// Explicitly request_stop and poll_exit before dropping. Drop attempts a
+/// bounded best-effort direct-child kill/reap, but cannot report a failure
+/// and does not certify cleanup. The outer trusted supervisor must handle
+/// all incomplete teardown (including panic, deadline and process-tree exit).
+#[must_use = "explicitly stop/reap the direct child and separately reclaim the namespace"]
+pub struct OwnedDirectChild {
+    child: Child,
+    pidfd: Option<OwnedFd>,
+    state: DirectChildState,
+    stop_deadline: Option<Instant>,
+    signal_sent: bool,
+    pipes_taken: bool,
+}
+
+impl OwnedDirectChild {
+    /// Consume only a freshly spawned Child from the trusted host. A cached
+    /// or already observed exit is accepted as direct-child evidence without
+    /// reopening a numeric PID. No spawn/command interface is supplied.
+    pub fn adopt(mut child: Child) -> Result<Self, AdoptionFailure> {
+        let (pidfd, state) = match child.try_wait() {
+            Ok(Some(status)) => {
+                let exit = if let Some(code) = status.code() {
+                    DirectChildExit::Exited(code)
+                } else if let Some(signal) = status.signal() {
+                    DirectChildExit::Signaled(signal)
+                } else {
+                    return Err(AdoptionFailure {
+                        reason: ChildError::UnexpectedWaitStatus,
+                        child,
+                    });
+                };
+                (None, DirectChildState::Reaped(exit))
+            }
+            Ok(None) => match pidfd_for(&child) {
+                Ok(fd) => (Some(fd), DirectChildState::Running),
+                Err(reason) => return Err(AdoptionFailure { reason, child }),
+            },
+            Err(error) => {
+                return Err(AdoptionFailure {
+                    reason: error.into(),
+                    child,
+                })
+            }
+        };
+        Ok(Self {
+            child,
+            pidfd,
+            state,
+            stop_deadline: None,
+            signal_sent: false,
+            pipes_taken: false,
+        })
+    }
+
+    pub fn state(&self) -> DirectChildState {
+        self.state
+    }
+
+    /// Consume the three piped endpoints once. Failure never releases child
+    /// ownership. If transport construction fails, the caller must terminate
+    /// and reap the child; the pipes cannot be reattached.
+    pub fn take_transport(
+        &mut self,
+        limits: TransportLimits,
+    ) -> Result<StdioTransport, ChildError> {
+        if self.pipes_taken {
+            return Err(ChildError::TransportAlreadyTaken);
+        }
+        if self.stop_deadline.is_some() || self.observe()? != DirectChildState::Running {
+            return Err(ChildError::NotRunning);
+        }
+        if self.child.stdin.is_none() || self.child.stdout.is_none() || self.child.stderr.is_none()
+        {
+            return Err(ChildError::MissingPipes);
+        }
+        self.pipes_taken = true;
+        let stdin: OwnedFd = self
+            .child
+            .stdin
+            .take()
+            .ok_or(ChildError::MissingPipes)?
+            .into();
+        let stdout: OwnedFd = self
+            .child
+            .stdout
+            .take()
+            .ok_or(ChildError::MissingPipes)?
+            .into();
+        let stderr: OwnedFd = self
+            .child
+            .stderr
+            .take()
+            .ok_or(ChildError::MissingPipes)?
+            .into();
+        Ok(StdioTransport::new(stdin, stdout, stderr, limits)?)
+    }
+
+    fn observe(&mut self) -> Result<DirectChildState, ChildError> {
+        if matches!(
+            self.state,
+            DirectChildState::Reaped(_) | DirectChildState::OwnershipLost
+        ) {
+            return Ok(self.state);
+        }
+        let fd = self.pidfd.as_ref().ok_or(ChildError::OwnershipLost)?;
+        // Only wait on the retained pidfd, never on a newly looked-up PID or
+        // all children. This actually consumes the direct child's exit status.
+        match waitid(
+            WaitId::PidFd(fd.as_fd()),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG,
+        ) {
+            Ok(Some(status)) => {
+                self.pidfd = None;
+                match wait_status(status) {
+                    Ok(exit) => self.state = DirectChildState::Reaped(exit),
+                    Err(error) => {
+                        self.state = DirectChildState::OwnershipLost;
+                        return Err(error);
+                    }
+                }
+            }
+            Err(Errno::CHILD) => {
+                self.state = DirectChildState::OwnershipLost;
+                self.pidfd = None;
+            }
+            Ok(None) | Err(Errno::INTR) => {
+                if let Some(deadline) = self.stop_deadline {
+                    if Instant::now() >= deadline {
+                        self.state = DirectChildState::ReapDeadlineExceeded;
+                    } else if self.signal_sent {
+                        self.state = DirectChildState::StopRequested;
+                    }
+                }
+            }
+            Err(e) => return Err(e.into()),
+        }
+        Ok(self.state)
+    }
+
+    /// Ask the actual owned direct child to terminate using only SIGKILL via
+    /// the retained pidfd. No user-selected signal or group/global PID target.
+    /// First observe a natural exit so a completed process isn't rewritten
+    /// as a cancellation. The one absolute cleanup budget never renews.
+    pub fn request_stop(&mut self) -> Result<DirectChildState, ChildError> {
+        let state = self.observe()?;
+        if matches!(
+            state,
+            DirectChildState::Reaped(_) | DirectChildState::OwnershipLost
+        ) {
+            return Ok(state);
+        }
+        if self.stop_deadline.is_none() {
+            self.stop_deadline = Some(Instant::now() + REAP_BUDGET);
+        }
+        if !self.signal_sent {
+            let fd = self.pidfd.as_ref().ok_or(ChildError::OwnershipLost)?;
+            match pidfd_send_signal(fd, Signal::KILL) {
+                Ok(()) => self.signal_sent = true,
+                // Already dead isn't proof of a consumed exit status.
+                Err(Errno::SRCH) => return self.observe(),
+                Err(e) => return Err(e.into()),
+            }
+        }
+        self.observe()
+    }
+
+    /// Bounded poll (at most 50ms, also capped by the original stop deadline)
+    /// followed by nonblocking reaping. A timeout does not discard ownership:
+    /// subsequent observations may still recover a late direct-child exit.
+    pub fn poll_exit(&mut self, wait: Duration) -> Result<DirectChildState, ChildError> {
+        let state = self.observe()?;
+        if matches!(
+            state,
+            DirectChildState::Reaped(_)
+                | DirectChildState::OwnershipLost
+                | DirectChildState::ReapDeadlineExceeded
+        ) || wait.is_zero()
+        {
+            return Ok(state);
+        }
+        let mut wait = wait.min(MAX_POLL_WAIT);
+        if let Some(deadline) = self.stop_deadline {
+            wait = wait.min(deadline.saturating_duration_since(Instant::now()));
+        }
+        if wait.is_zero() {
+            return self.observe();
+        }
+        let fd = self.pidfd.as_ref().ok_or(ChildError::OwnershipLost)?;
+        let mut pollfds = [PollFd::new(fd, PollFlags::IN)];
+        let timeout = Timespec {
+            tv_sec: 0,
+            tv_nsec: wait.subsec_nanos().into(),
+        };
+        match poll(&mut pollfds, Some(&timeout)) {
+            Ok(_) => {
+                if pollfds[0]
+                    .revents()
+                    .intersects(PollFlags::NVAL | PollFlags::ERR)
+                {
+                    return Err(ChildError::PidfdUnavailable);
+                }
+            }
+            Err(Errno::INTR) => {}
+            Err(e) => return Err(e.into()),
+        }
+        self.observe()
+    }
+}
+
+impl Drop for OwnedDirectChild {
+    fn drop(&mut self) {
+        if matches!(
+            self.state,
+            DirectChildState::Reaped(_) | DirectChildState::OwnershipLost
+        ) {
+            return;
+        }
+        // Close any untransferred pipes. Transferred transport is the
+        // driver's responsibility. Never wait indefinitely in Drop.
+        self.child.stdin = None;
+        self.child.stdout = None;
+        self.child.stderr = None;
+        let _ = self.request_stop();
+        let end = Instant::now() + DROP_BUDGET;
+        while !matches!(
+            self.state,
+            DirectChildState::Reaped(_) | DirectChildState::OwnershipLost
+        ) {
+            let remaining = end.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            if self.poll_exit(remaining).is_err() {
+                break;
+            }
+            if self.state == DirectChildState::ReapDeadlineExceeded {
+                break;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

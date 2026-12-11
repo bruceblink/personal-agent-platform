@@ -6,6 +6,8 @@
 mod framing;
 pub mod inbox;
 #[cfg(target_os = "linux")]
+pub mod owned_child;
+#[cfg(target_os = "linux")]
 pub mod package;
 #[cfg(target_os = "linux")]
 pub mod transport;
