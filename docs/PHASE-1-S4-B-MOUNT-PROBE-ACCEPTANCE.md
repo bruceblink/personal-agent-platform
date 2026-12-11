@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 安全暂存与真实只读挂载验收入口
 
-日期：2026-12-11。状态：实现候选，已纳入 PR #31；真实特权正向挂载待合并后 CI。基线为已完成组合验收的 main `6ff799a793f4e552d0889cef95aa729ea7ba32c6`（PR #29 D3 与 PR #30 归档密封）。D3 主线 Rust CI 48677094588、Desktop CI 48677094498 均成功，历史固定隔离协议 10/10；两阶段已验收子切片不重复开发。
+日期：2026-12-11。状态：PR #31 已合并；安全暂存、挂载身份检查及真实只读挂载子切片已验收关闭。基线为已完成组合验收的 main `6ff799a793f4e552d0889cef95aa729ea7ba32c6`（PR #29 D3 与 PR #30 归档密封）。D3 主线 Rust CI 48677094588、Desktop CI 48677094498 均成功，历史固定隔离协议 10/10；两阶段已验收子切片不重复开发。
 
 ## 合同与变更
 
@@ -38,3 +38,17 @@ python3 -m py_compile scripts/pinned_package_manifest.py
 ## 退出条件
 
 普通源码审查、适用 PR Rust/Desktop CI（特权两项作业按原规则 skipped）、精确合并、主线全部实际作业（含既有固定隔离协议和新真实 tmpfs probe）成功后，才关闭本暂存/只读视图子切片。即使 probe 通过也不代表允许执行包内程序或已完整 S4-B。后续可信 installer 的最小执行权限、真实 namespace/独占进程、实际资源限额与协议 driver 仍需实现，保留 S4-C/D 真实取消回收与产品端到端验收。回滚仅撤销本切片代码、测试工作流新增项、依赖及验收文档，不改变历史协议 probe、Policy 或存储合同。
+
+## 2026-12-11 正式合并及主线验收关闭
+
+S4-B [PR #31](https://github.com/bruceblink/personal-agent-platform/pull/31) 已合并并完成安全暂存、挂载身份检查及真实只读 tmpfs 子切片验收。main `b6d9bd9b793ec9c6cb95d8c96659e9bb210b7991` 的 [Rust CI 48681180287](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180287) Linux Workspace 185 + parser 3、macOS/Windows 各144、既有固定隔离协议10项；[Desktop CI 48681180346](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180346) Linux/macOS 各27及 Linux D1/D2/D3、WAL/X11/文件字节不变均成功。[真实挂载 job 149632135003](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180287/job/149632135003) 实际验证52条目、540530246字节、superblock ro 和内核 EROFS，未执行包内程序。完整 S4-B 仍需可信 installer 最小执行入口、实际隔离、独占进程、资源限额及协议 driver。
+
+最终 head `ef62dea240ebacbc2877c55983534eb0113541a8`，普通源码复审 [6290656117](https://github.com/bruceblink/personal-agent-platform/pull/31#pullrequestreview-6290656117) 由获授权研发会话完成，非独立第三方审核；自动审查未计为成功。PR Rust/Desktop CI 48679567216/48679567316 全部适用作业成功。合并 tree `2e92c60909bd482ea2b88ae541fc2768c7dd044b` 与受测候选完全一致，PR #31 源分支清理。PR #30 的旧已合并源分支仍存在，连接器无删除 ref 接口，待清理。
+
+实际主线 Rust 五作业全 success，Linux 185+3、macOS/Windows 各144，原隔离协议10/10；Desktop 两作业 success，实际日志 Linux job 149632134056 与 macOS job 149632134501 各27/27，零失败零忽略，Linux D1/D2/D3/WAL header/sidecar/X11/fixture bytes 全 PASS。真实 mount job 149632135003 于 2026-12-11T00:25:10.1324924Z 输出原文：
+
+```text
+PINNED_READONLY_MOUNT=PASS entries=52 payload_bytes=540530246 kernel_create_denied=EROFS superblock_ro=true
+```
+
+此前 Sprite 正向挂载失败是历史本地限制，不改写。实际通过的是受信 main 独立 tmpfs 只读非执行挂载和文件完整性验收，不是产品 Harness 执行、完整隔离或回收证明。此子切片正式关闭；下一切片可信 installer 最小执行入口，保持 S4-B/C/D 其他门禁与 D4 依赖 S5。

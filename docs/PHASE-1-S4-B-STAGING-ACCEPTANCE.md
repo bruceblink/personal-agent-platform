@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定清单有界安全暂存
 
-日期：2026-12-10。状态：实现候选，已纳入 PR #31，待 PR/main 验收。基线为 D3 修复组合候选 `64c618b5019baadce5da41d0e4b4775997e23bf6`，包含已合并 PR #30（main `8f78a9564e237ff5ddc459cb5aa1be6c8f399fd7`）。待 D3 完成 PR/主线验收后同步并提交独立 S4-B PR，避免同时修改共享依赖与桌面锁。完整 S4-B 未关闭。
+日期：2026-12-10。状态：PR #31 已合并并通过主线验收，安全暂存子切片已关闭。基线为 D3 修复组合候选 `64c618b5019baadce5da41d0e4b4775997e23bf6`，包含已合并 PR #30（main `8f78a9564e237ff5ddc459cb5aa1be6c8f399fd7`）。待 D3 完成 PR/主线验收后同步并提交独立 S4-B PR，避免同时修改共享依赖与桌面锁。完整 S4-B 未关闭。
 
 ## 合同
 
@@ -38,3 +38,7 @@ cargo run -p pap-runtime --example stage_pinned_package --locked --offline -- /t
 ## 2026-12-11 基线同步
 
 PR #29 已合并为 `6ff799a793f4e552d0889cef95aa729ea7ba32c6`，主线 Rust CI 48677094588、Desktop CI 48677094498 成功；D3 与已合并的 PR #30 归档密封组合验收关闭。安全暂存候选与挂载身份检查及正向验收入口作为同一独立 PR 推进，保持两套锁协调。见 [实际 mount 验收入口](PHASE-1-S4-B-MOUNT-PROBE-ACCEPTANCE.md)。未宣称真实特权 mount 已通过。
+
+## 2026-12-11 正式验收
+
+S4-B [PR #31](https://github.com/bruceblink/personal-agent-platform/pull/31) 已合并并完成安全暂存、挂载身份检查及真实只读 tmpfs 子切片验收。main `b6d9bd9b793ec9c6cb95d8c96659e9bb210b7991` 的 [Rust CI 48681180287](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180287) Linux Workspace 185 + parser 3、macOS/Windows 各144、既有固定隔离协议10项；[Desktop CI 48681180346](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180346) Linux/macOS 各27及 Linux D1/D2/D3、WAL/X11/文件字节不变均成功。[真实挂载 job 149632135003](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180287/job/149632135003) 实际验证52条目、540530246字节、superblock ro 和内核 EROFS，未执行包内程序。完整 S4-B 仍需可信 installer 最小执行入口、实际隔离、独占进程、资源限额及协议 driver。 详细合并与实际正向挂载证据见 [挂载验收](PHASE-1-S4-B-MOUNT-PROBE-ACCEPTANCE.md)。前述未推送/等待状态为历史记录；本子切片关闭，不关闭完整 S4-B。
