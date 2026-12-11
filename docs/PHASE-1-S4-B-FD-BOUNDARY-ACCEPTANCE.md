@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 继承 stdio 文件描述符边界核验
 
-日期：2026-12-11。状态：实现候选，待普通源码审查、适用 PR CI、合并及实际主线正向/负向 FD 边界验收。功能基线 main ab84ef1e01129f285a844894bef6030d5ce8afbe（PR #39 全部主线验收通过）；纯文档收口 PR #40 已合并为 88395478a2bd50409325f0d365758bb4e5606807，源码基线不变。完整 S4-B 未关闭。
+日期：2026-12-11。状态：PR #41 已合并，继承 stdio 文件描述符边界核验子切片正式验收关闭。功能基线 main ab84ef1e01129f285a844894bef6030d5ce8afbe（PR #39 全部主线验收通过）；纯文档收口 PR #40 已合并为 88395478a2bd50409325f0d365758bb4e5606807，源码基线不变。完整 S4-B 未关闭。
 
 ## 固定合同
 
@@ -34,3 +34,15 @@ cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline
 ## 退出条件
 
 精确候选普通源码审查、全部适用 Rust/Desktop PR CI、合并后实际主线 PAP_STDIO_BOUNDARY=PASS 与原 profile/namespace/mount/协议及完整工程 CI 均通过后，才关闭此子切片。Sprite 既有私有 procfs mount 权限限制未解除，新的完整 PID-1 降权正向/负向集成 probe 未在本地运行，不计为通过。下一步仍需独立文件系统根与 cwd 身份、完整根切换及网络边界、可信 Launcher、aggregate 资源限制、独占 supervisor 与协议 driver，保留 S4-C 完整进程树/取消回收、S4-D 真实产品 Adapter 门禁。D4 依赖 S5。不得宿主回退或授权真实账户。
+
+## 2026-12-11 最终验收关闭
+
+[PR #41](https://github.com/bruceblink/personal-agent-platform/pull/41) 继承 stdio 文件描述符边界核验子切片已验收关闭。main `e00082fff9130a2b84e4d9a1eccdd65cbdfb774f`，[Rust CI 48788358275](https://github.com/bruceblink/personal-agent-platform/actions/runs/48788358275) Linux Workspace218+parser3、macOS/Windows各144、原协议10项、两个真实 mount、namespace、profile 和新 FD probe；[Desktop CI 48788358276](https://github.com/bruceblink/personal-agent-platform/actions/runs/48788358276) 两平台各27、Linux native/WAL/X11/fixture bytes 均通过。[真实 FD job149994512579](https://github.com/bruceblink/personal-agent-platform/actions/runs/48788358275/job/149994512579) 实际确认三匿名管道 identity/方向、错误 transport 与额外 FD 拒绝、直接回收。完整 S4-B 仍需真实文件系统根/cwd/完整 mount allowlist 与网络边界、可信 Launcher、独占 supervisor、aggregate 资源限制和协议 driver；不把 FD 时点观察代替完整隔离。
+
+精确 head `1c8c9b6722c1f0105daf3023451ef73c22dcdab4`，普通源码复审6294465289（获授权研发会话，非独立第三方），自动 Code Review completed/no findings，无未解决线程；Security Review completed，摘要未列明确发现数（既有非阻塞配置）。PR Rust/Desktop CI 48733399203/48733399021 实际成功。合并 tree `fb3f2f61b73b5c902f79ec2c96c50b9755bdc4ea` 与受测候选一致，#41 源分支清理。主线五 Rust 作业、两 Desktop 作业均成功，实际日志零失败零忽略；原10协议无真实账户、两mount、namespace、profile、Linux native D1/D2/D3/WAL/X11/fixture bytes PASS。新实际主线日志：
+
+```text
+PAP_STDIO_BOUNDARY=PASS descriptors=3 pipe_identities_bound=true directions_verified=true wrong_transport_rejected=true extra_fd_rejected=true direct_children_reaped=true
+```
+
+保留初始 Sprite 额外 FD3/4 的真实失败及本地私有 mount 限制历史；不宣称最终 exec 边界、连续隔离、全部进程树回收或真实 Harness 运行已经证明。下一切片为文件系统 root/cwd 身份。PR #30 旧已合并源分支仍待清理。
