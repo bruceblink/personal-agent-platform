@@ -8,7 +8,7 @@
 use super::child_profile::{self, ProfileError};
 use super::fd_boundary::{self, FdBoundaryError, PipeContract};
 use super::namespace::{NamespaceError, SupervisorScope};
-use super::root_scope::{RootScope, RootScopeError};
+use super::root_scope::{MountAllowlistError, RootScope, RootScopeError, SyntheticMountAllowlist};
 use super::transport::{StdioTransport, TransportError, TransportLimits, MAX_POLL_WAIT};
 use rustix::event::{poll, PollFd, PollFlags, Timespec};
 use rustix::io::{fcntl_getfd, Errno, FdFlags};
@@ -39,6 +39,7 @@ pub enum ChildError {
     Profile(ProfileError),
     FdBoundary(FdBoundaryError),
     RootScope(RootScopeError),
+    MountAllowlist(MountAllowlistError),
     Io(io::ErrorKind),
 }
 
@@ -245,6 +246,20 @@ impl OwnedDirectChild {
         let result = root.observe_owned_pid(scope, self.child.id());
         self.verify_fixed_profile(scope)?;
         result.map_err(ChildError::RootScope)
+    }
+
+    /// Check the fixed synthetic mount topology for the owned live child.
+    /// Not a production mount policy or continuous isolation enforcement.
+    pub fn verify_synthetic_mount_allowlist(
+        &mut self,
+        scope: &SupervisorScope,
+        root: &RootScope,
+        mounts: &SyntheticMountAllowlist,
+    ) -> Result<(), ChildError> {
+        self.verify_filesystem_scope(scope, root)?;
+        let result = mounts.observe_owned_pid(scope, root, self.child.id());
+        self.verify_filesystem_scope(scope, root)?;
+        result.map_err(ChildError::MountAllowlist)
     }
 
     /// Consume the three piped endpoints once. Failure never releases child

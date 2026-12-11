@@ -9,7 +9,9 @@ mod linux {
     use pap_runtime::harness::owned_child::{
         ChildError, DirectChildExit, DirectChildState, OwnedDirectChild,
     };
-    use pap_runtime::harness::root_scope::{OuterRoot, RootScope, RootScopeError};
+    use pap_runtime::harness::root_scope::{
+        MountAllowlistError, OuterRoot, RootScope, RootScopeError, SyntheticMountAllowlist,
+    };
     use pap_runtime::harness::transport::{StdioTransport, TransportLimits};
     use std::process::{Command, ExitCode, Stdio};
     use std::time::{Duration, Instant};
@@ -369,6 +371,8 @@ while True:
             .map_err(|e| format!("supervisor scope: {e:?}"))?;
         let root = RootScope::verify_current(&scope, outer)
             .map_err(|e| format!("private root scope: {e:?}"))?;
+        let mounts = SyntheticMountAllowlist::verify_current(&scope, &root)
+            .map_err(|e| format!("synthetic mount allowlist: {e:?}"))?;
         let current =
             OuterRoot::capture_current().map_err(|e| format!("current root capture: {e:?}"))?;
         if !matches!(
@@ -394,6 +398,9 @@ while True:
         child
             .verify_filesystem_scope(&scope, &root)
             .map_err(|e| format!("root fixture scope: {e:?}"))?;
+        child
+            .verify_synthetic_mount_allowlist(&scope, &root, &mounts)
+            .map_err(|e| format!("root fixture mount topology: {e:?}"))?;
         finish(&mut child, &mut io)?;
 
         let mut wrong = fd_fixture(false, true)?;
@@ -416,6 +423,32 @@ while True:
         root.recheck(&scope)
             .map_err(|e| format!("root final recheck: {e:?}"))?;
         println!("PAP_ROOT_SCOPE=PASS tmpfs_root=true outer_root_distinct=true shared_root_rejected=true work_identity_bound=true stdio_verified=true wrong_cwd_rejected=true direct_children_reaped=true");
+
+        // Actual main-only negative case: a new, unexpected mount, confined
+        // to this disposable private root. No mount outside the namespace.
+        std::fs::create_dir("/unexpected-mount")?;
+        rustix::mount::mount(
+            "tmpfs",
+            "/unexpected-mount",
+            "tmpfs",
+            rustix::mount::MountFlags::NOSUID
+                | rustix::mount::MountFlags::NODEV
+                | rustix::mount::MountFlags::NOEXEC,
+            Some(c"size=1m,nr_inodes=8,mode=0700"),
+        )?;
+        let rejected = matches!(
+            mounts.recheck(&scope, &root),
+            Err(MountAllowlistError::UnexpectedMount)
+        );
+        rustix::mount::unmount("/unexpected-mount", rustix::mount::UnmountFlags::empty())?;
+        std::fs::remove_dir("/unexpected-mount")?;
+        if !rejected {
+            return Err("unexpected real mount not explicitly rejected".into());
+        }
+        mounts
+            .recheck(&scope, &root)
+            .map_err(|e| format!("mount allowlist recovery: {e:?}"))?;
+        println!("PAP_SYNTHETIC_MOUNT_ALLOWLIST=PASS mounts=3 parent_identity_bound=true private_propagation=true usr_view_readonly=true unexpected_mount_rejected=true recovery_verified=true child_mounts_verified=true");
         Ok(())
     }
 
