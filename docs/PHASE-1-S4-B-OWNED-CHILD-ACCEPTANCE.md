@@ -1,6 +1,6 @@
 # Phase 1-S4-B — Linux 独占直接子进程与 pidfd 回收合同
 
-日期：2026-12-11。状态：实现候选，待普通审查、适用 PR CI、合并及主线验收。基线 main `63a95bd0d1e5a306b5b05466ff400c649938ddb7`（PR #33 两套主线 CI 48708618849/48708618842 全部通过，PR #34 纯文档收口已合并为 4bc5e040e8eab2a3b2e598012800ad5b3c727b93；源码基线不变）。本模块不启动 Harness，不是可信 Launcher 或完整 S4-B/C 回收证明。
+日期：2026-12-11。状态：PR #35 已合并，独占直接子进程与 pidfd 回收子切片正式验收关闭。基线 main `63a95bd0d1e5a306b5b05466ff400c649938ddb7`（PR #33 两套主线 CI 48708618849/48708618842 全部通过，PR #34 纯文档收口已合并为 4bc5e040e8eab2a3b2e598012800ad5b3c727b93；源码基线不变）。本模块不启动 Harness，不是可信 Launcher 或完整 S4-B/C 回收证明。
 
 ## 实现合同
 
@@ -45,3 +45,9 @@ cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline
 ## 退出条件与后续
 
 精确 PR head 普通审查、适用 Rust/Desktop CI、合并与实际完整主线验收通过，才关闭此直接子进程子切片。下一步实现可信隔离 Launcher、独占 supervisor 与已验收的 PreparedPackageLayout 绑定、资源与协议 driver；S4-C 完成真实 interrupt/进程树与持久结果关联，S4-D 真实产品 Adapter 端到端。保留原所有实际验收门禁，不允许真实账户或宿主执行回退。回滚仅撤销本模块、9项测试、固定依赖 feature 和文档，不改变 S4-A/B 已验收基础合同。
+
+## 2026-12-11 最终验收关闭
+
+[PR #35](https://github.com/bruceblink/personal-agent-platform/pull/35) Linux 独占直接子进程与 pidfd 回收子切片已验收关闭。main `d546840f5b1d2c503775f51e1aee3053bddf1f42`，[Rust CI 48717430857](https://github.com/bruceblink/personal-agent-platform/actions/runs/48717430857) Linux Workspace200+parser3、macOS/Windows各144、原隔离协议10项和两个真实只读 mount 场景；[Desktop CI 48717430852](https://github.com/bruceblink/personal-agent-platform/actions/runs/48717430852) 两平台各27，Linux D1/D2/D3/WAL/X11/文件字节不变均通过。直接子进程退出并非完整进程树回收证据。完整 S4-B 仍需实际可信隔离 Launcher、namespace 身份、独占 supervisor、资源限额及协议 driver。
+
+精确 head `0d9662468062393de9a3cbe6602a4a8fa0f372ec`，普通源码复审6292705149（获授权研发会话，非独立第三方）；自动 Code Review 已完成，无发现/未解决项。合并时独立 Security Review 尚运行，既有非阻塞配置不计为通过；随后显示完成，未报告明确安全发现数量。两套 PR CI 48710172830/48710172636 实际通过。合并 tree `cde94630ab997a13b37ca750dec7949e16933f99` 与受测候选相同，#35源分支已清理。主线 Rust 五作业、Desktop 两作业均成功，Linux 200+3、macOS/Windows各144、桌面各27项，实际日志零失败零忽略，旧隔离协议10/10，无真实账户，两个真实 mount 标记与原验收合同一致。Linux Desktop job149755307280 D1/D2/D3/WAL/X11/fixture bytes PASS；macOS job149755307750 27/27。直接子进程子切片关闭，不授予真实 Harness 启动权限，不宣称完整进程树回收。下一切片真实 namespace 身份核验及监督器归属。PR #30 已合并旧源分支仍待清理。
