@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定安装位置与冻结发行包挂载绑定
 
-日期：2026-12-11。状态：实现候选，待普通源码复审、适用 PR CI、合并及真实主线验收。功能基线为 PR #45 精确候选 tree 35fe4194999d223d31b13bd04a01ee83bdcf1349，已合并 main 9016d3c1dac07b7993887836688676b089be50f5；真实合成 mount allowlist 正向/负向验收及两套主线 CI 48799504846/48799504918 全部通过，macOS Desktop 重跑 job150043349660 实际27/27。纯文档 PR #46 已合并为 b87ede4a2e4fdb0dcd024dbabb8019de6a276264，已核对全部83个工程 blob 不变。本切片按该 main 同步提交；不关闭完整 S4-B。
+日期：2026-12-11。状态：PR #47 已合并，固定冻结发行包安装位置与挂载绑定子切片正式验收关闭。功能基线为 PR #45 精确候选 tree 35fe4194999d223d31b13bd04a01ee83bdcf1349，已合并 main 9016d3c1dac07b7993887836688676b089be50f5；真实合成 mount allowlist 正向/负向验收及两套主线 CI 48799504846/48799504918 全部通过，macOS Desktop 重跑 job150043349660 实际27/27。纯文档 PR #46 已合并为 b87ede4a2e4fdb0dcd024dbabb8019de6a276264，已核对全部83个工程 blob 不变。本切片按该 main 同步提交；不关闭完整 S4-B。
 
 ## 合同
 
@@ -43,3 +43,15 @@ PR #45 主线 Rust CI 48799504846 五个作业均成功；原协议10/10，实�
 ## 2026-12-11 前置收口与候选同步
 
 PR #45 全部主线验收已通过，macOS Desktop 重跑取得实际27/27，原取消记录保留。PR #46 仅四个 Markdown 文件变更，不触发新代码 CI；合并后 main b87ede4a2e4fdb0dcd024dbabb8019de6a276264，全部83个工程 blob 已与本地基线逐一核对。本候选含前述9文件改动，根236/236、parser3/3、desktop27/27、最终原生窗口及静态检查通过，实际特权 frozen probe 尚待主线，不宣称成功。
+
+## 2026-12-11 最终验收关闭
+
+[PR #47](https://github.com/bruceblink/personal-agent-platform/pull/47) 固定冻结发行包安装位置与挂载身份绑定子切片已验收关闭。main `966836a47665f9251f8e8d568660249112e29f95`，[Rust CI 48817763253](https://github.com/bruceblink/personal-agent-platform/actions/runs/48817763253) Linux Workspace236+parser3、macOS/Windows各144、既有协议10项、两真实 mount、namespace/profile/FD/root scope、合成挂载白名单及新冻结安装树；[Desktop CI 48817763292](https://github.com/bruceblink/personal-agent-platform/actions/runs/48817763292) 两平台各27、Linux native/WAL/X11/fixture bytes 均通过。[真实冻结安装树 job150097990813](https://github.com/bruceblink/personal-agent-platform/actions/runs/48817763253/job/150097990813) 实际核验固定52条目、三挂载、noexec、包 superblock ro、EROFS、错误替换挂载及额外根目录拒绝、根预算与恢复、无宿主 /usr。完整 S4-B 仍需最小执行入口、网络边界、可信 Launcher、独占 supervisor、aggregate 资源限制及协议 driver；冻结安装树未授权执行，不证明持续隔离或完整进程树回收。
+
+精确 head `e2e6928e7d4c930997ea90a697bbb5a2f3111b09`，普通源码复审6300826339（获授权研发会话，非独立第三方），无未解决线程。合并时自动 Code Review 仍运行，Security Review completed 摘要未列明确发现数，不计自动审查成功（既有非阻塞配置）。适用 PR Rust CI48807339392 与 Desktop CI48807339442 实际成功；原 macOS Desktop job150061152434、150071750420 被取消、日志缺失，第三次 job150087475085 实际27/27且构建成功。合并 tree `13f5fde0be0dd95cbf201e18b324ac7c768951ef` 与受测候选完全一致，源分支已清理。主线 Rust 五作业、Desktop 两作业全通过；Linux Desktop job150097991043 实际27/27，native D1/D2/D3/WAL/X11/fixture bytes PASS；macOS Desktop job150097990641 实际27/27且 native build 成功。全部测试零失败零忽略，原10协议无真实账户。真实挂载日志：
+
+```text
+PAP_FROZEN_PACKAGE_MOUNT=PASS entries=52 mounts=3 package_identity_bound=true noexec=true superblock_ro=true kernel_create_denied=EROFS replacement_rejected=true extra_root_entry_rejected=true root_budget_verified=true recovery_verified=true host_usr_absent=true
+```
+
+保留 Sprite 私有 procfs/挂载限制与原本地失败历史。正式关闭本子切片，下一切片固定 loopback 网络拓扑及单播策略路由核验，不授予真实执行或账户权限。完整 S4-B/C/D 与 S5/D4 原依赖不变。PR #30 已合并旧源分支仍待清理。
