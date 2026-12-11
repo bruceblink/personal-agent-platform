@@ -8,6 +8,7 @@
 use super::child_profile::{self, ProfileError};
 use super::fd_boundary::{self, FdBoundaryError, PipeContract};
 use super::namespace::{NamespaceError, SupervisorScope};
+use super::root_scope::{RootScope, RootScopeError};
 use super::transport::{StdioTransport, TransportError, TransportLimits, MAX_POLL_WAIT};
 use rustix::event::{poll, PollFd, PollFlags, Timespec};
 use rustix::io::{fcntl_getfd, Errno, FdFlags};
@@ -37,6 +38,7 @@ pub enum ChildError {
     Namespace(NamespaceError),
     Profile(ProfileError),
     FdBoundary(FdBoundaryError),
+    RootScope(RootScopeError),
     Io(io::ErrorKind),
 }
 
@@ -229,6 +231,20 @@ impl OwnedDirectChild {
         let result = fd_boundary::observe_owned_pid(self.child.id(), expected);
         self.verify_fixed_profile(scope)?;
         result.map_err(ChildError::FdBoundary)
+    }
+
+    /// Verify the live owned child's actual root and working directory.
+    /// Fixed scope and credential profile are observed before and after;
+    /// failure retains ownership. This is not a complete sandbox proof.
+    pub fn verify_filesystem_scope(
+        &mut self,
+        scope: &SupervisorScope,
+        root: &RootScope,
+    ) -> Result<(), ChildError> {
+        self.verify_fixed_profile(scope)?;
+        let result = root.observe_owned_pid(scope, self.child.id());
+        self.verify_fixed_profile(scope)?;
+        result.map_err(ChildError::RootScope)
     }
 
     /// Consume the three piped endpoints once. Failure never releases child

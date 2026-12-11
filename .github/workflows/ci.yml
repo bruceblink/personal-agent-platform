@@ -81,6 +81,7 @@ jobs:
           python3 -m py_compile scripts/codex_protocol_probe.py
           bash -n scripts/pinned_package_mount_probe.sh
           bash -n scripts/namespace_scope_probe.sh
+          bash -n scripts/root_scope_probe.sh
           python3 -m py_compile scripts/pinned_package_manifest.py
       - name: Formatting
         run: cargo fmt --all -- --check
@@ -195,4 +196,11 @@ jobs:
           set -euo pipefail
           sudo -n -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 \
             /bin/bash scripts/namespace_scope_probe.sh \
+            "$PWD/target/debug/examples/verify_namespace_scope"
+      - name: Verify actual isolated filesystem root and work directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -n -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 \
+            /bin/bash scripts/root_scope_probe.sh \
             "$PWD/target/debug/examples/verify_namespace_scope"

@@ -9,6 +9,7 @@ mod linux {
     use pap_runtime::harness::owned_child::{
         ChildError, DirectChildExit, DirectChildState, OwnedDirectChild,
     };
+    use pap_runtime::harness::root_scope::{OuterRoot, RootScope, RootScopeError};
     use pap_runtime::harness::transport::{StdioTransport, TransportLimits};
     use std::process::{Command, ExitCode, Stdio};
     use std::time::{Duration, Instant};
@@ -84,7 +85,10 @@ mod linux {
     // Fixed trusted-main test fixture. All non-stdio inherited
     // descriptors are closed in the synthetic child only, before echo.
     // The negative case then opens exactly one extra read-only /dev/null.
-    fn fd_fixture(extra: bool) -> Result<OwnedDirectChild, Box<dyn std::error::Error>> {
+    fn fd_fixture(
+        extra: bool,
+        wrong_cwd: bool,
+    ) -> Result<OwnedDirectChild, Box<dyn std::error::Error>> {
         const CLEAN: &str = r#"
 import os, errno
 for name in os.listdir('/proc/self/fd'):
@@ -113,7 +117,8 @@ while True:
     if not data: break
     os.write(1, data)
 "#;
-        let child = Command::new("/usr/bin/prlimit")
+        let mut command = Command::new("/usr/bin/prlimit");
+        command
             .args([
                 "--cpu=120:120",
                 "--fsize=67108864:67108864",
@@ -138,14 +143,17 @@ while True:
             .env_clear()
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
+            .stderr(Stdio::piped());
+        if wrong_cwd {
+            command.current_dir("/");
+        }
+        let child = command.spawn()?;
         OwnedDirectChild::adopt(child)
             .map_err(|e| format!("fd fixture adoption failed: {:?}", e.reason).into())
     }
 
     fn verify_fd_boundaries(scope: &SupervisorScope) -> Result<(), Box<dyn std::error::Error>> {
-        let mut first = fd_fixture(false)?;
+        let mut first = fd_fixture(false, false)?;
         let mut first_io = first
             .take_transport(TransportLimits::default())
             .map_err(|e| format!("first fd transport: {e:?}"))?;
@@ -153,7 +161,7 @@ while True:
         first
             .verify_stdio_boundary(scope, &first_io)
             .map_err(|e| format!("clean stdio boundary rejected: {e:?}"))?;
-        let mut second = fd_fixture(false)?;
+        let mut second = fd_fixture(false, false)?;
         let mut second_io = second
             .take_transport(TransportLimits::default())
             .map_err(|e| format!("second fd transport: {e:?}"))?;
@@ -170,7 +178,7 @@ while True:
         finish(&mut first, &mut first_io)?;
         finish(&mut second, &mut second_io)?;
 
-        let mut extra = fd_fixture(true)?;
+        let mut extra = fd_fixture(true, false)?;
         let mut extra_io = extra
             .take_transport(TransportLimits::default())
             .map_err(|e| format!("extra fd transport: {e:?}"))?;
@@ -349,16 +357,87 @@ while True:
         verify_fd_boundaries(&scope)
     }
 
+    fn verify_root(
+        namespace_record: &str,
+        outer_record: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let baseline = NamespaceSnapshot::from_trusted_handoff(namespace_record)
+            .map_err(|e| format!("namespace handoff: {e:?}"))?;
+        let outer = OuterRoot::from_trusted_handoff(outer_record)
+            .map_err(|e| format!("root handoff: {e:?}"))?;
+        let scope = SupervisorScope::verify_current(baseline)
+            .map_err(|e| format!("supervisor scope: {e:?}"))?;
+        let root = RootScope::verify_current(&scope, outer)
+            .map_err(|e| format!("private root scope: {e:?}"))?;
+        let current =
+            OuterRoot::capture_current().map_err(|e| format!("current root capture: {e:?}"))?;
+        if !matches!(
+            RootScope::verify_current(&scope, current),
+            Err(RootScopeError::SharedOuterRoot)
+        ) {
+            return Err("shared outer root accepted".into());
+        }
+        // The trusted setup has actually detached the previous root; a
+        // synthetic probe does not imply all host objects are unreachable.
+        if !matches!(std::fs::symlink_metadata("/old-root"),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
+        {
+            return Err("old-root mountpoint still present".into());
+        }
+        let mut child = fd_fixture(false, false)?;
+        let mut io = child
+            .take_transport(TransportLimits::default())
+            .map_err(|e| format!("root fixture transport: {e:?}"))?;
+        echo(&mut io)?;
+        child
+            .verify_stdio_boundary(&scope, &io)
+            .map_err(|e| format!("root fixture fd boundary: {e:?}"))?;
+        child
+            .verify_filesystem_scope(&scope, &root)
+            .map_err(|e| format!("root fixture scope: {e:?}"))?;
+        finish(&mut child, &mut io)?;
+
+        let mut wrong = fd_fixture(false, true)?;
+        let mut io = wrong
+            .take_transport(TransportLimits::default())
+            .map_err(|e| format!("wrong cwd transport: {e:?}"))?;
+        echo(&mut io)?;
+        wrong
+            .verify_stdio_boundary(&scope, &io)
+            .map_err(|e| format!("wrong cwd fd boundary: {e:?}"))?;
+        if !matches!(
+            wrong.verify_filesystem_scope(&scope, &root),
+            Err(ChildError::RootScope(
+                RootScopeError::ChildWorkingDirectoryMismatch
+            ))
+        ) {
+            return Err("wrong cwd not explicitly rejected".into());
+        }
+        finish(&mut wrong, &mut io)?;
+        root.recheck(&scope)
+            .map_err(|e| format!("root final recheck: {e:?}"))?;
+        println!("PAP_ROOT_SCOPE=PASS tmpfs_root=true outer_root_distinct=true shared_root_rejected=true work_identity_bound=true stdio_verified=true wrong_cwd_rejected=true direct_children_reaped=true");
+        Ok(())
+    }
+
     pub fn main() -> ExitCode {
         let mut args = std::env::args().skip(1);
-        let result = match (args.next().as_deref(), args.next(), args.next()) {
-            (Some("--capture"), None, None) => NamespaceSnapshot::capture_current()
+        let result = match (
+            args.next().as_deref(),
+            args.next(),
+            args.next(),
+            args.next(),
+        ) {
+            (Some("--capture"), None, None, None) => NamespaceSnapshot::capture_current()
                 .map(|snapshot| println!("{}", snapshot.to_handoff_record()))
                 .map_err(|e| format!("baseline capture failed: {e:?}").into()),
-            (Some("--verify"), Some(record), None) => probe(&record),
+            (Some("--verify"), Some(record), None, None) => probe(&record),
+            (Some("--capture-root"), None, None, None) => OuterRoot::capture_current()
+                .map(|root| println!("{}", root.to_handoff_record()))
+                .map_err(|e| format!("outer root capture failed: {e:?}").into()),
+            (Some("--verify-root"), Some(ns), Some(root), None) => verify_root(&ns, &root),
             _ => {
                 eprintln!(
-                    "usage: verify_namespace_scope --capture | --verify <trusted-baseline-record>"
+                    "usage: verify_namespace_scope --capture | --verify <trusted-baseline-record> | --capture-root | --verify-root <namespace-record> <root-record>"
                 );
                 return ExitCode::from(2);
             }
