@@ -16,6 +16,8 @@ pub mod owned_child;
 #[cfg(target_os = "linux")]
 pub mod package;
 #[cfg(target_os = "linux")]
+pub mod root_scope;
+#[cfg(target_os = "linux")]
 pub mod transport;
 
 use framing::{checked_identifier, Envelope};
