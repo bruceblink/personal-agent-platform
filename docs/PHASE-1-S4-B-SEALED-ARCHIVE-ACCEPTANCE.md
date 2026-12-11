@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定归档的内核密封读取
 
-日期：2026-12-10。状态：独立实现候选；非完整 S4-B。基线 main `f807d96a04eddd54265d810ff58911ff6b90037f`，PR #28 已完成固定发行包摘要校验；D3 PR #29 独立验收。无新依赖、无根锁或桌面锁修改。
+日期：2026-12-10。状态：独立子切片已合并并通过组合主线验收；非完整 S4-B。基线 main `f807d96a04eddd54265d810ff58911ff6b90037f`，PR #28 已完成固定发行包摘要校验；D3 PR #29 独立验收。无新依赖、无根锁或桌面锁修改。
 
 ## 实现与边界
 
@@ -32,3 +32,7 @@ cargo run -p pap-runtime --example seal_pinned_archive --locked --offline -- /tr
 ## 下一步与退出条件
 
 本候选须普通审查、适用 CI、合并和主线验收；未关闭完整 S4-B。下一切片使用密封 reader 实施完整有界安全解压与安装树校验，再推进可信 Launcher、独占进程、资源限额、协议 driver；实际不可变挂载和独立 PID namespace 仍须在有权限的隔离 CI 验证，Sprite 原 /proc 挂载限制未解除。回滚仅撤销本子切片文件及测试/验收记录，不改变已验收摘要或传输合同。
+
+## 2026-12-11 合并后组合验收
+
+PR #30 精确候选 `c674c61f23722a04541cd8eccd77fe2b1b910a53` 经普通源码复审及 Rust CI 48558098614 后合并为 `8f78a9564e237ff5ddc459cb5aa1be6c8f399fd7`，tree `e9f2c3fcfd049d5f649fc21b2a084c1acffc0aa2` 与候选一致。独立合并提交的 push CI 未出现；D3 [PR #29](https://github.com/bruceblink/personal-agent-platform/pull/29) 与 S4-B 归档密封 [PR #30](https://github.com/bruceblink/personal-agent-platform/pull/30) 已合并，组合主线 `6ff799a793f4e552d0889cef95aa729ea7ba32c6` 的 [Rust CI 48677094588](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094588) Linux 172、macOS/Windows 各144、固定隔离协议10项，[Desktop CI 48677094498](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094498) Linux/macOS 各27及 Linux 原生 D1/D2/D3、WAL/X11/文件字节不变验证均成功。 #30 变更包含于该已验收组合主线，无重复实现。已合并源分支仍存在，现有连接器不提供删除 ref；保留待清理记录。自动审查未计为成功。子切片通过组合验收，不关闭完整 S4-B。

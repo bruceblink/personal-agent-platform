@@ -7,7 +7,9 @@
 //! the complete package is immutable throughout execution and independently
 //! verify the OS isolation. No process is started by this module.
 mod sealed;
+mod staging;
 pub use sealed::{seal_pinned_archive, SealedArchive, PINNED_LINUX_ARCHIVE_BYTES};
+pub use staging::{stage_pinned_package, ReadOnlyPackageView, StageError, StagedPackage};
 
 use super::framing::parse_unique_json;
 use super::{PINNED_CODEX_VERSION, PINNED_LINUX_ARCHIVE_SHA256};

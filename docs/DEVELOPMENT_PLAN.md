@@ -2,7 +2,7 @@
 
 版本：v0.6
 日期：2026-12-09
-状态：Phase 0、Phase 0-G、S1、S2、S3、S4-A、D1 与 D2 已验收关闭。D2 已完成 PR #25 功能与 [PR #27](https://github.com/bruceblink/personal-agent-platform/pull/27) 烟测时序修复验收，合并提交 `02d5a2333861a54c9cae92b04f2a0634dcdd7f58`；[Rust CI 48505943754](https://github.com/bruceblink/personal-agent-platform/actions/runs/48505943754) Linux 157、macOS/Windows 各 144 项、固定隔离协议 10 项，[Desktop CI 48505943680](https://github.com/bruceblink/personal-agent-platform/actions/runs/48505943680) Linux/macOS 各 15 项、Linux 原生交互均通过。 S4-B 的 [PR #26 传输基础设施](https://github.com/bruceblink/personal-agent-platform/pull/26) 和 [PR #28 固定发行包校验](https://github.com/bruceblink/personal-agent-platform/pull/28) 已合并并通过主线验收。最近主线 `f807d96a04eddd54265d810ff58911ff6b90037f`，[Rust CI 48510461591](https://github.com/bruceblink/personal-agent-platform/actions/runs/48510461591) Linux 167、macOS/Windows 各 144、既有固定隔离协议 10 项通过。完整 S4-B 仍需安全解压绑定、不可变包、可信 launcher、实际隔离、独占进程所有权及协议 driver。 D3 历史快照只读客户端已完成 Sprite 实现与本地验收候选：根 Workspace 167 项、桌面 27 项、实际 Linux D1/D2/D3 原生交互与快照文件字节不变检查通过；待最终普通审查、适用 PR CI、合并与主线复验，不提前关闭 D3。 完整 S4 与 MVP 尚未验收，原安全及依赖门禁保留。
+状态：Phase 0、Phase 0-G、S1、S2、S3、S4-A、D1、D2 与 D3 已验收关闭。D3 [PR #29](https://github.com/bruceblink/personal-agent-platform/pull/29) 与 S4-B 归档密封 [PR #30](https://github.com/bruceblink/personal-agent-platform/pull/30) 已合并，组合主线 `6ff799a793f4e552d0889cef95aa729ea7ba32c6` 的 [Rust CI 48677094588](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094588) Linux 172、macOS/Windows 各144、固定隔离协议10项，[Desktop CI 48677094498](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094498) Linux/macOS 各27及 Linux 原生 D1/D2/D3、WAL/X11/文件字节不变验证均成功。 S4-B 安全暂存、完整安装树挂载身份校验及独立 main-only 真实只读 tmpfs 验收入口已完成 Sprite 实现候选（根185项、例程 parser 3项、桌面27项）；实际特权正向 mount 尚未运行，待适用 PR CI、合并与 main 复验。完整 S4-B 仍需可信 installer 最小执行入口、实际隔离、独占进程、资源限额及协议 driver。 完整 S4 与 MVP 尚未验收，原安全及依赖门禁保留。
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准。
 
 ## 1. 执行原则
@@ -90,7 +90,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期
 
-状态：S4-A 已验收关闭；历史 PR #24 与 D1 组合验收记录保留。S4-B 的 [PR #26 传输基础设施](https://github.com/bruceblink/personal-agent-platform/pull/26) 和 [PR #28 固定发行包校验](https://github.com/bruceblink/personal-agent-platform/pull/28) 已合并并通过主线验收。最近主线 `f807d96a04eddd54265d810ff58911ff6b90037f`，[Rust CI 48510461591](https://github.com/bruceblink/personal-agent-platform/actions/runs/48510461591) Linux 167、macOS/Windows 各 144、既有固定隔离协议 10 项通过。完整 S4-B 仍需安全解压绑定、不可变包、可信 launcher、实际隔离、独占进程所有权及协议 driver。 详见 [S4-A 验收](PHASE-1-S4-HARNESS-ACCEPTANCE.md)、[S4-B 传输验收](PHASE-1-S4-B-TRANSPORT-ACCEPTANCE.md) 与 [S4-B 固定发行包验收](PHASE-1-S4-B-PACKAGE-ACCEPTANCE.md)。
+状态：S4-A 已验收关闭；S4-B 传输、固定发行包与密封归档已验收。D3 [PR #29](https://github.com/bruceblink/personal-agent-platform/pull/29) 与 S4-B 归档密封 [PR #30](https://github.com/bruceblink/personal-agent-platform/pull/30) 已合并，组合主线 `6ff799a793f4e552d0889cef95aa729ea7ba32c6` 的 [Rust CI 48677094588](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094588) Linux 172、macOS/Windows 各144、固定隔离协议10项，[Desktop CI 48677094498](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094498) Linux/macOS 各27及 Linux 原生 D1/D2/D3、WAL/X11/文件字节不变验证均成功。 S4-B 安全暂存、完整安装树挂载身份校验及独立 main-only 真实只读 tmpfs 验收入口已完成 Sprite 实现候选（根185项、例程 parser 3项、桌面27项）；实际特权正向 mount 尚未运行，待适用 PR CI、合并与 main 复验。完整 S4-B 仍需可信 installer 最小执行入口、实际隔离、独占进程、资源限额及协议 driver。 详见 [S4-A 验收](PHASE-1-S4-HARNESS-ACCEPTANCE.md)、[S4-B 传输验收](PHASE-1-S4-B-TRANSPORT-ACCEPTANCE.md)、[发行包验收](PHASE-1-S4-B-PACKAGE-ACCEPTANCE.md)、[密封归档验收](PHASE-1-S4-B-SEALED-ARCHIVE-ACCEPTANCE.md) 与 [安全暂存及挂载验收入口](PHASE-1-S4-B-MOUNT-PROBE-ACCEPTANCE.md)。
 
 - [ ] 固定 Codex 0.167.0 Harness Adapter 和 Agent Harness 配置；复用 ADR 0004 的协议，在已授权隔离环境连接合成模型服务；限制真实时长、输出、进程资源和成本。
 - [ ] 独占 App Server 的关联 interrupt、等待终态、关闭、回收进程树与核验；拒绝迟到结果。无回收证据保持 Cancelling/OutcomeUnknown；不自动重试未知副作用。
@@ -142,11 +142,11 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 #### Phase 1-D3 — 接入现有只读能力
 
-状态：实现候选。D2 与 S1/S2 前置已满足。D3 历史快照只读客户端已完成 Sprite 实现与本地验收候选：根 Workspace 167 项、桌面 27 项、实际 Linux D1/D2/D3 原生交互与快照文件字节不变检查通过；待最终普通审查、适用 PR CI、合并与主线复验，不提前关闭 D3。 见 [D3 验收记录](PHASE-1-D3-READONLY-ACCEPTANCE.md)。
+状态：已验收关闭。D3 [PR #29](https://github.com/bruceblink/personal-agent-platform/pull/29) 与 S4-B 归档密封 [PR #30](https://github.com/bruceblink/personal-agent-platform/pull/30) 已合并，组合主线 `6ff799a793f4e552d0889cef95aa729ea7ba32c6` 的 [Rust CI 48677094588](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094588) Linux 172、macOS/Windows 各144、固定隔离协议10项，[Desktop CI 48677094498](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094498) Linux/macOS 各27及 Linux 原生 D1/D2/D3、WAL/X11/文件字节不变验证均成功。 见 [D3 验收记录](PHASE-1-D3-READONLY-ACCEPTANCE.md)。
 
-- [ ] 通过独立适配器读取用户/可信 host 显式提供的稳定独立 rollback-mode 快照，复用 ReadOnlySqliteStore；64 MiB 输入上限、分页上限、后台阻塞 I/O 边界及拒绝 WAL/sidecar/非授权输入保持不变。仅展示现有 API 可查询的任务详情和事件，不把尚无列表 API 的能力冒充真实 Agent 列表。
-- [ ] 区分合成演示、历史快照、未连接、加载失败与未来实时服务；显示数据来源及陈旧状态。没有快照不自动回退为伪造在线数据。不隐式创建快照，不直接连接活动 SQLite，不修改权威库。
-- [ ] 验收源文件和 sidecar 无变更、缺失/损坏/超限输入、刷新错误和数据来源切换；不启用真实写入、授权修改或执行。
+- [x] 通过独立适配器读取用户/可信 host 显式提供的稳定独立 rollback-mode 快照，复用 ReadOnlySqliteStore；64 MiB 输入上限、分页上限、后台阻塞 I/O 边界及拒绝 WAL/sidecar/非授权输入保持不变。仅展示现有 API 可查询的任务详情和事件，不把尚无列表 API 的能力冒充真实 Agent 列表。
+- [x] 区分合成演示、历史快照、未连接、加载失败与未来实时服务；显示数据来源及陈旧状态。没有快照不自动回退为伪造在线数据。不隐式创建快照，不直接连接活动 SQLite，不修改权威库。
+- [x] 验收源文件和 sidecar 无变更、缺失/损坏/超限输入、刷新错误和数据来源切换；不启用真实写入、授权修改或执行。
 
 #### Phase 1-D4 — Manager 服务集成
 
@@ -255,7 +255,7 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
-下一可见交付：完成 D3 普通审查、适用 Rust/Desktop CI、合并及主线验收；D4 等待 S5 对应 Manager API/SSE。服务端下一任务为 S4-B 安全解压与不可变包、可信 launcher、独占进程及协议 driver。保留 S4-C/D 与 S5–S7 原依赖、实际隔离和回收门禁。D1/D2、S3、S4-A 与已验收 S4-B 基础设施不重复实现。
+下一可见交付：D3 已关闭；D4 等待 S5 对应 Manager API/SSE。服务端完成 S4-B 安全暂存/挂载检查候选普通审查、两套 PR CI、合并与主线真实只读挂载验收，再推进可信 installer 最小执行入口、launcher、独占进程及协议 driver。保留 S4-C/D 与 S5–S7 原依赖和实际隔离回收门禁。
 
 - DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
 - AGENTS.md：执行规则及当前门禁摘要。

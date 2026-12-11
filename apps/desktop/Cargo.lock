@@ -4919,6 +4919,7 @@ version = "0.1.0"
 name = "pap-runtime"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "pap-domain",
  "rustix",
  "serde",
