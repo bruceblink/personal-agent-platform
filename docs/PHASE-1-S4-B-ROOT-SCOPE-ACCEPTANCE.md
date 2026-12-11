@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 文件系统根与工作目录身份核验
 
-日期：2026-12-11。状态：实现候选，待普通源码审查、适用 PR CI、合并及真实主线 root/cwd 探针验收。功能基线 main e00082fff9130a2b84e4d9a1eccdd65cbdfb774f（PR #41，两套主线 CI 48788358275/48788358276 全部通过）；纯文档收口 PR #42 已合并为 8c02b34b46d349847c01d17d25906f019572fefe，源码基线不变。本子切片不关闭完整 S4-B。
+日期：2026-12-11。状态：PR #43 已合并，文件系统根与工作目录身份子切片正式验收关闭。功能基线 main e00082fff9130a2b84e4d9a1eccdd65cbdfb774f（PR #41，两套主线 CI 48788358275/48788358276 全部通过）；纯文档收口 PR #42 已合并为 8c02b34b46d349847c01d17d25906f019572fefe，源码基线不变。本子切片不关闭完整 S4-B。
 
 ## 固定合同
 
@@ -36,3 +36,15 @@ cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline
 ## 退出条件
 
 精确候选普通代码审查、全部适用 Rust/Desktop PR CI、合并、真实 main root scope 和原 stdio/profile/namespace/mount/协议以及全部工程 CI 通过后才关闭本子切片。后续完整 mount allowlist 与网络边界、可信 Launcher/独占 supervisor、aggregate 资源限制、协议 driver，保留 S4-C 进程树/取消回收与 S4-D 产品 Adapter 端到端验收、D4 依赖 S5。不得以此子切片授予真实执行或生产账户权限。
+
+## 2026-12-11 最终验收关闭
+
+[PR #43](https://github.com/bruceblink/personal-agent-platform/pull/43) 文件系统根与工作目录身份子切片已验收关闭。main `6ced9fac2dc6e58975f5bc5286b429c4789e43aa`，[Rust CI 48794907624](https://github.com/bruceblink/personal-agent-platform/actions/runs/48794907624) Linux Workspace223+parser3、macOS/Windows各144、既有协议10项、两真实 mount、namespace/profile/FD 和新 root scope；[Desktop CI 48794907646](https://github.com/bruceblink/personal-agent-platform/actions/runs/48794907646) 两平台各27、Linux native/WAL/X11/fixture bytes 均通过。[真实 root job150017375441](https://github.com/bruceblink/personal-agent-platform/actions/runs/48794907624/job/150017375441) 已实际 pivot_root/detach old-root、固定 /work、共享根及错误 cwd 拒绝、stdio 与直接回收。完整 S4-B 仍需完整挂载白名单、网络边界、可信 Launcher、独占 supervisor、aggregate 资源限制及协议 driver；合成根和只读 /usr 视图不证明生产挂载树、持续隔离或完整进程树回收。
+
+精确 head `03f6da410585ea257443f8f27a9aa8889e71434b`，普通源码复审6299311473（获授权研发会话，非独立第三方），无未解决线程；合并及复核时自动 Code Review/Security Review 仍运行，不计为通过。PR Rust/Desktop CI48790595662/48790595566 实际成功，合并 tree `6989453c6f796b23e3c20b003f0003f0b0715ffd` 与受测候选一致，源分支已清理。主线五 Rust 作业、两 Desktop 作业全部成功，日志零失败零忽略；实际10协议无真实账户、两 mount、namespace、profile、FD 与 native/WAL/X11/fixture bytes PASS。实际主线日志：
+
+```text
+PAP_ROOT_SCOPE=PASS tmpfs_root=true outer_root_distinct=true shared_root_rejected=true work_identity_bound=true stdio_verified=true wrong_cwd_rejected=true direct_children_reaped=true
+```
+
+保留 Sprite 私有 procfs 挂载失败历史。此合成 root/cwd 验收不等于完整生产 mount allowlist、网络隔离、真实 Harness 执行或进程树回收证明。下一切片固定合成根挂载白名单。PR #30 旧已合并源分支仍待清理。
