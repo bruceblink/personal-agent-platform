@@ -5,6 +5,7 @@
 //! exclusive direct child; isolation, authorization, resource limits and
 //! complete namespace/tree reclamation remain separate required proofs.
 //! A direct-child exit is NOT a ResourcesReclaimed or task-result token.
+use super::namespace::{NamespaceError, SupervisorScope};
 use super::transport::{StdioTransport, TransportError, TransportLimits, MAX_POLL_WAIT};
 use rustix::event::{poll, PollFd, PollFlags, Timespec};
 use rustix::io::{fcntl_getfd, Errno, FdFlags};
@@ -31,6 +32,7 @@ pub enum ChildError {
     NotRunning,
     TransportAlreadyTaken,
     Transport(TransportError),
+    Namespace(NamespaceError),
     Io(io::ErrorKind),
 }
 
@@ -166,6 +168,28 @@ impl OwnedDirectChild {
 
     pub fn state(&self) -> DirectChildState {
         self.state
+    }
+
+    /// Verify the actual retained direct child's five namespace identities
+    /// against the verified PID-1 supervisor. Exclusive parent/waiter
+    /// ownership prevents numeric PID reuse until our own wait; recheck
+    /// liveness after reading kernel procfs. This is point-in-time only.
+    /// Failure retains ownership; the trusted supervisor must fail closed.
+    pub fn verify_namespace_membership(
+        &mut self,
+        scope: &SupervisorScope,
+    ) -> Result<(), ChildError> {
+        if self.stop_deadline.is_some()
+            || self.observe()? != DirectChildState::Running
+            || self.pidfd.is_none()
+        {
+            return Err(ChildError::Namespace(NamespaceError::ChildNotRunning));
+        }
+        let observation = scope.observe_owned_pid(self.child.id());
+        if self.observe()? != DirectChildState::Running {
+            return Err(ChildError::Namespace(NamespaceError::ChildNotRunning));
+        }
+        observation.map_err(ChildError::Namespace)
     }
 
     /// Consume the three piped endpoints once. Failure never releases child
