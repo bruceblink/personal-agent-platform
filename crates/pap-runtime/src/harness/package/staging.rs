@@ -15,7 +15,9 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::os::fd::{AsFd, OwnedFd};
 
+mod install_layout;
 mod manifest;
+pub use install_layout::{PreparedPackageLayout, ReadOnlyPreparedLayout};
 mod mount_view;
 pub use mount_view::ReadOnlyPackageView;
 use mount_view::TreeIdentity;
@@ -49,6 +51,8 @@ pub enum StageError {
     InvalidTree,
     MountIdentityUnavailable,
     ReadOnlyMountRequired,
+    DedicatedInstallMountRequired,
+    InvalidInstallLayout,
     Io(io::ErrorKind),
 }
 impl From<io::Error> for StageError {
@@ -82,6 +86,15 @@ impl StagedPackage {
     pub fn verify_integrity(&self) -> Result<(), StageError> {
         self.identity.check_root(&self.root)?;
         verify_tree(&self.root, manifest::ENTRIES)
+    }
+
+    /// Project the fixed minimal permissions only on a trusted host's
+    /// dedicated root-owned tmpfs that is still mounted noexec. No process
+    /// is started and no mount flags are changed. On any failure discard
+    /// the private backing filesystem; the partially prepared tree is not
+    /// reusable and no launch authority is returned.
+    pub fn prepare_minimal_layout(self) -> Result<PreparedPackageLayout, StageError> {
+        install_layout::prepare(self)
     }
 
     /// Consume the original staging handle and verify a freshly opened root
@@ -229,6 +242,7 @@ fn exact_children(
     scope: TreeIdentity,
     directory: &str,
     entries: &[Entry],
+    directory_mode: u32,
 ) -> Result<(), StageError> {
     let mut expected = BTreeSet::new();
     for entry in entries {
@@ -244,7 +258,7 @@ fn exact_children(
         open_directory(&parent, name)?
     };
     scope.check_member(&fd)?;
-    mode_matches(&fd, true, FINAL_DIR, None)?;
+    mode_matches(&fd, true, directory_mode, None)?;
     if directory_names(&fd, expected.len())? != expected {
         return Err(StageError::InvalidTree);
     }
@@ -288,16 +302,25 @@ fn open_file(parent: &OwnedFd, name: &str) -> Result<File, StageError> {
 }
 
 fn verify_tree(root: &OwnedFd, entries: &[Entry]) -> Result<(), StageError> {
+    verify_tree_modes(root, entries, |_| FINAL_DIR, |_| FINAL_FILE)
+}
+
+fn verify_tree_modes(
+    root: &OwnedFd,
+    entries: &[Entry],
+    directory_mode: impl Fn(&str) -> u32,
+    file_mode: impl Fn(&Entry) -> u32,
+) -> Result<(), StageError> {
     let scope = TreeIdentity::capture(root)?;
-    exact_children(root, scope, "", entries)?;
+    exact_children(root, scope, "", entries, directory_mode(""))?;
     for entry in entries {
         if entry.directory {
-            exact_children(root, scope, entry.path, entries)?;
+            exact_children(root, scope, entry.path, entries, directory_mode(entry.path))?;
         } else {
             let (parent, name) = parent_dir(root, entry.path)?;
             let file = open_file(&parent, name)?;
             scope.check_member(&file)?;
-            mode_matches(&file, false, FINAL_FILE, Some(entry.size))?;
+            mode_matches(&file, false, file_mode(entry), Some(entry.size))?;
             let bytes = verify_file(file, entry.size, false, entry.content_sha256)
                 .map_err(|_| StageError::InvalidTree)?;
             if bytes != entry.size {

@@ -9,7 +9,10 @@
 mod sealed;
 mod staging;
 pub use sealed::{seal_pinned_archive, SealedArchive, PINNED_LINUX_ARCHIVE_BYTES};
-pub use staging::{stage_pinned_package, ReadOnlyPackageView, StageError, StagedPackage};
+pub use staging::{
+    stage_pinned_package, PreparedPackageLayout, ReadOnlyPackageView, ReadOnlyPreparedLayout,
+    StageError, StagedPackage,
+};
 
 use super::framing::parse_unique_json;
 use super::{PINNED_CODEX_VERSION, PINNED_LINUX_ARCHIVE_SHA256};
