@@ -1,6 +1,6 @@
 # Phase 1-S4-B — Linux namespace 身份与监督器直接子进程归属
 
-日期：2026-12-11。状态：实现候选，待普通代码审查、适用 PR CI、合并及主线真实正向 namespace 复验。基线为已验收功能 main d546840f5b1d2c503775f51e1aee3053bddf1f42（PR #35），纯文档收口 PR #36 已合并为 2ff51ec99ee387d4233833ad68b5f85d8a8f9e50，源码基线不变。完整 S4-B 未关闭。
+日期：2026-12-11。状态：PR #37 已合并，真实 namespace 身份与监督器子进程归属子切片正式验收关闭。基线为已验收功能 main d546840f5b1d2c503775f51e1aee3053bddf1f42（PR #35），纯文档收口 PR #36 已合并为 2ff51ec99ee387d4233833ad68b5f85d8a8f9e50，源码基线不变。完整 S4-B 未关闭。
 
 ## 合同
 
@@ -44,3 +44,15 @@ cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline
 ## 退出条件
 
 精确候选普通源码审查、适用 Rust/Desktop PR CI、合并、主线原真实隔离协议与两只读 mount 场景、新 namespace scope 正向/负向实际探针及完整工程 CI 均通过后关闭本切片。实际隔离 Launcher、降权、完整文件根与网络/资源边界、真实协议 driver、S4-C 进程树与结果回收、S4-D 产品 Adapter 端到端仍待开发，D4 依赖 S5。不在宿主执行 Harness，不提前授予生产/真实账户权限。回滚仅撤销本观察模块、OwnedDirectChild 扩展、六项测试、固定 probe/script、现有工作流新增步骤及本记录。
+
+## 2026-12-11 最终合并及主线验收
+
+[PR #37](https://github.com/bruceblink/personal-agent-platform/pull/37) 真实 namespace 身份与监督器直接子进程归属子切片已验收关闭。main `4d5060186e76a746e9c3d9469fa30987133f259e`，[Rust CI 48725012495](https://github.com/bruceblink/personal-agent-platform/actions/runs/48725012495) Linux Workspace206+parser3、macOS/Windows各144、原隔离协议10项、两个真实 mount 和新 namespace probe；[Desktop CI 48725012468](https://github.com/bruceblink/personal-agent-platform/actions/runs/48725012468) 两平台各27，Linux 原生 D1/D2/D3/WAL/X11/fixture bytes 均通过。[真实 namespace job149780291051](https://github.com/bruceblink/personal-agent-platform/actions/runs/48725012495/job/149780291051) 已实际核验五类身份、PID1、同 scope、foreign mount 拒绝及直接回收。完整 S4-B 仍需可信隔离 Launcher、降权和资源限制、完整文件根/网络/独占 supervisor 与协议 driver；不以身份观察代替完整隔离。
+
+精确 head `0bc0f23aeeb4bdc10638660c4e30e43ca52efc82`，普通源码复审6293380595为当前获授权研发会话，非独立第三方；自动 Code Review completed/no findings，无未解决线程；Security Review completed，摘要未列明确发现数量（既有非阻塞配置）。PR Rust/Desktop CI 48719374331/48719374419 全部适用作业通过，合并 tree `00ce3ac20b751cc23797efc7f2502a9a6e1544ce` 与受测候选一致，源分支已清理。主线五个 Rust 作业、两个 Desktop 作业全部实际成功，测试零失败零忽略；原固定隔离协议10/10，无真实账户；原两项 mount PASS、新探针实际日志：
+
+```text
+PAP_NAMESPACE_SCOPE=PASS kinds=5 pid1=true shared_rejected=true same_child_verified=true foreign_mount_rejected=true reaped_child_rejected=true direct_children_reaped=true
+```
+
+保留 Sprite 私有 procfs 挂载失败历史。本结果为真实 namespace 身份及固定合成子进程归属、直接回收，不证明整个文件根、凭据、网络策略或完整树回收，不授予真实 Harness 执行权限。下一切片固定凭据与 per-process 资源限额核验。PR #30 已合并旧源分支仍待清理。
