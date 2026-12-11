@@ -4,6 +4,7 @@
 //! neither spawns a child nor verifies isolation, identity, or reclamation.
 //! There is deliberately no host-execution fallback or model-facing send API.
 //! The caller must own the process and use only fixed codec-generated writes.
+use super::fd_boundary::{FdBoundaryError, PipeContract};
 use super::{DecodeLimits, IncomingFrame, JsonlDecoder, ProtocolError, MAX_FRAME_BYTES};
 use rustix::event::{poll, PollFd, PollFlags, Timespec};
 use rustix::fs::{fcntl_getfl, fcntl_setfl, fstat, FileType, OFlags};
@@ -171,6 +172,23 @@ impl StdioTransport {
             deadline,
             failed: false,
         })
+    }
+
+    pub(super) fn pipe_contract(&self) -> Result<PipeContract, FdBoundaryError> {
+        if self.failed {
+            return Err(FdBoundaryError::TransportUnavailable);
+        }
+        PipeContract::capture(
+            self.stdin
+                .as_ref()
+                .ok_or(FdBoundaryError::TransportUnavailable)?,
+            self.stdout
+                .as_ref()
+                .ok_or(FdBoundaryError::TransportUnavailable)?,
+            self.stderr
+                .as_ref()
+                .ok_or(FdBoundaryError::TransportUnavailable)?,
+        )
     }
 
     fn abort(&mut self) {

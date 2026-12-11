@@ -5,6 +5,8 @@
 //! is present in this module.
 #[cfg(target_os = "linux")]
 pub mod child_profile;
+#[cfg(target_os = "linux")]
+pub mod fd_boundary;
 mod framing;
 pub mod inbox;
 #[cfg(target_os = "linux")]
