@@ -5,6 +5,7 @@
 //! exclusive direct child; isolation, authorization, resource limits and
 //! complete namespace/tree reclamation remain separate required proofs.
 //! A direct-child exit is NOT a ResourcesReclaimed or task-result token.
+use super::child_profile::{self, ProfileError};
 use super::namespace::{NamespaceError, SupervisorScope};
 use super::transport::{StdioTransport, TransportError, TransportLimits, MAX_POLL_WAIT};
 use rustix::event::{poll, PollFd, PollFlags, Timespec};
@@ -33,6 +34,7 @@ pub enum ChildError {
     TransportAlreadyTaken,
     Transport(TransportError),
     Namespace(NamespaceError),
+    Profile(ProfileError),
     Io(io::ErrorKind),
 }
 
@@ -190,6 +192,16 @@ impl OwnedDirectChild {
             return Err(ChildError::Namespace(NamespaceError::ChildNotRunning));
         }
         observation.map_err(ChildError::Namespace)
+    }
+
+    /// Check the fixed credential/resource profile of the owned live child
+    /// within a verified supervisor scope. Failure retains ownership.
+    /// Does not authorize execution or certify later resource consumption.
+    pub fn verify_fixed_profile(&mut self, scope: &SupervisorScope) -> Result<(), ChildError> {
+        self.verify_namespace_membership(scope)?;
+        let result = child_profile::observe_owned_pid(self.child.id());
+        self.verify_namespace_membership(scope)?;
+        result.map_err(ChildError::Profile)
     }
 
     /// Consume the three piped endpoints once. Failure never releases child

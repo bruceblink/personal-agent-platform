@@ -53,7 +53,7 @@ struct Identity {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct NamespaceSnapshot([Identity; KINDS.len()]);
 
-fn proc_directory(parent: impl AsFd, name: &str) -> Result<OwnedFd, NamespaceError> {
+pub(super) fn proc_directory(parent: impl AsFd, name: &str) -> Result<OwnedFd, NamespaceError> {
     let fd = openat2(
         parent,
         name,
@@ -72,7 +72,7 @@ fn proc_directory(parent: impl AsFd, name: &str) -> Result<OwnedFd, NamespaceErr
 
 /// Never accept a caller path or a procfs view rooted in a different PID
 /// namespace. Check the kernel-generated self link against getpid.
-fn current_procfs() -> Result<OwnedFd, NamespaceError> {
+pub(super) fn current_procfs() -> Result<OwnedFd, NamespaceError> {
     let fd = open(
         "/proc",
         OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
