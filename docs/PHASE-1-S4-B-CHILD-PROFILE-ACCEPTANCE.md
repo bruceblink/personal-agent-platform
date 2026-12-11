@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定子进程凭据与资源限额核验
 
-日期：2026-12-11。状态：实现候选，待普通源码审查、适用 PR CI、合并和真实主线正向降权验收。功能基线 main 4d5060186e76a746e9c3d9469fa30987133f259e（PR #37 全部主线验收通过）；纯文档收口 PR #38 合并为 232716e6765e14440d95458d948549b34accc8fa，源码基线不变。本子切片不关闭完整 S4-B。
+日期：2026-12-11。状态：PR #39 已合并，固定子进程凭据与资源限额核验子切片正式验收关闭。功能基线 main 4d5060186e76a746e9c3d9469fa30987133f259e（PR #37 全部主线验收通过）；纯文档收口 PR #38 合并为 232716e6765e14440d95458d948549b34accc8fa，源码基线不变。本子切片不关闭完整 S4-B。
 
 ## 固定合同
 
@@ -33,3 +33,15 @@ cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline
 ## 退出条件
 
 精确候选普通源码审查、全部适用 Rust/Desktop PR CI、合并、真实主线正向/负向凭据和限额探针、既有真实 namespace/mount/协议与完整工程 CI 均通过后关闭本子切片。仍需可信 Launcher 的完整根隔离、网络和继承 FD 边界、独占 supervisor、实际 aggregate 资源限制与协议 driver，及 S4-C 完整进程树/取消回收、S4-D 真实产品 Adapter 验收。D4 仍依赖 S5。无宿主执行回退或真实账户权限。
+
+## 2026-12-11 最终验收关闭
+
+[PR #39](https://github.com/bruceblink/personal-agent-platform/pull/39) 固定子进程凭据与 per-process 资源限额核验子切片已验收关闭。main `ab84ef1e01129f285a844894bef6030d5ce8afbe`，[Rust CI 48731414556](https://github.com/bruceblink/personal-agent-platform/actions/runs/48731414556) Linux Workspace213+parser3、macOS/Windows各144、原协议10项及两个真实 mount、namespace 与新 profile；[Desktop CI 48731414545](https://github.com/bruceblink/personal-agent-platform/actions/runs/48731414545) 两平台各27及 Linux native/WAL/X11/fixture bytes 均通过。[真实降权 job149801401420](https://github.com/bruceblink/personal-agent-platform/actions/runs/48731414556/job/149801401420) 实际验证固定 UID/GID、五零能力集、NoNewPrivs、五组 RLIMIT，root/错误 NOFILE 拒绝及直接回收。该配置非真实 Harness 容量或 aggregate 限额证明。完整 S4-B 仍需可信 Launcher、继承 FD/完整文件根/网络隔离、独占 supervisor、aggregate 资源限制和协议 driver。
+
+精确 head `cd1fe87cbc10dc9ac97df637937290293c2defbf`，普通源码复审6293951460（获授权研发会话，非独立第三方），自动 Code Review completed/no findings，零未解决线程；Security Review completed，摘要未列明确发现数量（既有非阻塞配置）。两套 PR CI 48726646344/48726646322 实际通过。合并 tree `12887f7fe20b5f250905826bd8fc1f2cd5335497` 与受测候选一致，#39 源分支清理。主线 Rust 五作业、Desktop 两作业全成功，实际日志零失败零忽略，原隔离协议10/10无真实账户，两项 mount、namespace 与 Linux D1/D2/D3/WAL/X11/fixture bytes PASS。新正向/负向实际日志：
+
+```text
+PAP_CHILD_PROFILE=PASS uid=65534 gid=65534 capability_sets=0 no_new_privs=true limits=5 root_rejected=true wrong_nofile_rejected=true direct_children_reaped=true
+```
+
+保留 Sprite 私有 procfs 挂载限制历史。本子切片正式关闭，不证明完整根隔离、真实 Harness 容量、aggregate 或完整进程树回收。下一切片继承 stdio FD 边界核验。PR #30 旧已合并源分支仍待清理。
