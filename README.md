@@ -6,11 +6,11 @@
 
 ## 当前状态
 
-截至 2026-12-11，PAP 处于 **Agent 基础设施与原生工作台阶段**。Phase 0、S1、S2、S3、S4-A、D1、D2 与 D3 已验收。S4-B 有界传输和固定发行包校验已验收。D3 [PR #29](https://github.com/bruceblink/personal-agent-platform/pull/29) 与 S4-B 归档密封 [PR #30](https://github.com/bruceblink/personal-agent-platform/pull/30) 已合并，组合主线 `6ff799a793f4e552d0889cef95aa729ea7ba32c6` 的 [Rust CI 48677094588](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094588) Linux 172、macOS/Windows 各144、固定隔离协议10项，[Desktop CI 48677094498](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094498) Linux/macOS 各27及 Linux 原生 D1/D2/D3、WAL/X11/文件字节不变验证均成功。 S4-B [PR #31](https://github.com/bruceblink/personal-agent-platform/pull/31) 已合并并完成安全暂存、挂载身份检查及真实只读 tmpfs 子切片验收。main `b6d9bd9b793ec9c6cb95d8c96659e9bb210b7991` 的 [Rust CI 48681180287](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180287) Linux Workspace 185 + parser 3、macOS/Windows 各144、既有固定隔离协议10项；[Desktop CI 48681180346](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180346) Linux/macOS 各27及 Linux D1/D2/D3、WAL/X11/文件字节不变均成功。[真实挂载 job 149632135003](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180287/job/149632135003) 实际验证52条目、540530246字节、superblock ro 和内核 EROFS，未执行包内程序。完整 S4-B 仍需可信 installer 最小执行入口、实际隔离、独占进程、资源限额及协议 driver。 完整 Runtime MVP 尚未验收。
+截至 2026-12-11，PAP 处于 **Agent 基础设施与原生工作台阶段**。Phase 0、S1、S2、S3、S4-A、D1、D2 与 D3 已验收。S4-B 有界传输和固定发行包校验已验收。D3 [PR #29](https://github.com/bruceblink/personal-agent-platform/pull/29) 与 S4-B 归档密封 [PR #30](https://github.com/bruceblink/personal-agent-platform/pull/30) 已合并，组合主线 `6ff799a793f4e552d0889cef95aa729ea7ba32c6` 的 [Rust CI 48677094588](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094588) Linux 172、macOS/Windows 各144、固定隔离协议10项，[Desktop CI 48677094498](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094498) Linux/macOS 各27及 Linux 原生 D1/D2/D3、WAL/X11/文件字节不变验证均成功。 S4-B [PR #31](https://github.com/bruceblink/personal-agent-platform/pull/31) 已合并并完成安全暂存、挂载身份检查及真实只读 tmpfs 子切片验收。main `b6d9bd9b793ec9c6cb95d8c96659e9bb210b7991` 的 [Rust CI 48681180287](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180287) Linux Workspace 185 + parser 3、macOS/Windows 各144、既有固定隔离协议10项；[Desktop CI 48681180346](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180346) Linux/macOS 各27及 Linux D1/D2/D3、WAL/X11/文件字节不变均成功。[真实挂载 job 149632135003](https://github.com/bruceblink/personal-agent-platform/actions/runs/48681180287/job/149632135003) 实际验证52条目、540530246字节、superblock ro 和内核 EROFS，未执行包内程序。[PR #33](https://github.com/bruceblink/personal-agent-platform/pull/33) 最小权限准备与只读冻结子切片已验收关闭。main `63a95bd0d1e5a306b5b05466ff400c649938ddb7`，[Rust CI 48708618849](https://github.com/bruceblink/personal-agent-platform/actions/runs/48708618849) Linux Workspace191+parser3、macOS/Windows 各144、既有隔离协议10项；[Desktop CI 48708618842](https://github.com/bruceblink/personal-agent-platform/actions/runs/48708618842) 两平台各27，Linux D1/D2/D3、WAL/X11/文件字节不变通过。[真实挂载 job 149726016846](https://github.com/bruceblink/personal-agent-platform/actions/runs/48708618849/job/149726016846) 原52条目只读暂存与新52条目三入口模式冻结均通过，仍 noexec、superblock ro、EROFS。该结果不证明真实 Harness 执行。完整 S4-B 仍需可信隔离 Launcher、独占进程、资源限额及协议 driver。 完整 Runtime MVP 尚未验收。
 
 - 技术基线：Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体；桌面端固定 GPUI Kit 0.13.0（独立锁文件）。
-- 最近功能验收通过主线提交：[b6d9bd9b793ec9c6cb95d8c96659e9bb210b7991](https://github.com/bruceblink/personal-agent-platform/commit/b6d9bd9b793ec9c6cb95d8c96659e9bb210b7991)。
-- 最近主线 Rust CI：Linux Workspace 185、parser 3、macOS/Windows 各144、固定隔离协议10项及真实只读挂载均通过。D2 已完成 PR #25 功能与 [PR #27](https://github.com/bruceblink/personal-agent-platform/pull/27) 烟测时序修复验收，合并提交 `02d5a2333861a54c9cae92b04f2a0634dcdd7f58`；[Rust CI 48505943754](https://github.com/bruceblink/personal-agent-platform/actions/runs/48505943754) Linux 157、macOS/Windows 各 144 项、固定隔离协议 10 项，[Desktop CI 48505943680](https://github.com/bruceblink/personal-agent-platform/actions/runs/48505943680) Linux/macOS 各 15 项、Linux 原生交互均通过。
+- 最近功能验收通过主线提交：[63a95bd0d1e5a306b5b05466ff400c649938ddb7](https://github.com/bruceblink/personal-agent-platform/commit/63a95bd0d1e5a306b5b05466ff400c649938ddb7)。
+- 最近主线 Rust CI：Linux Workspace 191、parser 3、macOS/Windows 各144、固定隔离协议10项及两个真实只读 tmpfs 场景均通过。D2 已完成 PR #25 功能与 [PR #27](https://github.com/bruceblink/personal-agent-platform/pull/27) 烟测时序修复验收，合并提交 `02d5a2333861a54c9cae92b04f2a0634dcdd7f58`；[Rust CI 48505943754](https://github.com/bruceblink/personal-agent-platform/actions/runs/48505943754) Linux 157、macOS/Windows 各 144 项、固定隔离协议 10 项，[Desktop CI 48505943680](https://github.com/bruceblink/personal-agent-platform/actions/runs/48505943680) Linux/macOS 各 15 项、Linux 原生交互均通过。
 - 唯一长期分支为 main；临时 PR 分支通过普通审查和 CI 后合并并清理。PR #19 已合并源分支不再出现在 2026-12-09 的分支核查中。不要求 GitHub 分支保护或 Rulesets，不取消实际隔离、权限和证据要求。
 - 独立于 Ramag Platform、Diskloom 和 ForgeLab；自有代码采用 GPL-3.0-only。正式名称已确认，商标清查、商业化及分发策略待确定。
 
@@ -130,7 +130,7 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked -- --snapshot /path/t
 - [x] Phase 1-S2 — CLI 合同与完整回归（PR #16、#17、#18）。
 - [x] 主线并发竞争回归修复与验收（PR #19）。
 - [x] Phase 1-S3 — Capability Gateway 与 Tasks/System（PR #23，主线验收通过）。
-- [ ] **Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期：** S4-A 已验收；S4-B 传输、发行包校验和归档密封已验收，安全暂存/挂载检查及真实只读 tmpfs 已验收；可信 installer、Launcher、独占进程及 driver 待完成，保留 S4-C/D。
+- [ ] **Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期：** S4-A 已验收；S4-B 传输、发行包校验和归档密封已验收，安全暂存、真实只读 tmpfs 和最小权限布局冻结已验收；可信隔离 Launcher、独占进程及 driver 待完成，保留 S4-C/D。
 - [ ] Phase 1-S5 — Manager、REST/CLI 与 SSE。
 - [ ] Phase 1-S6 — 持久化调度器。
 - [ ] Phase 1-S7 — 完整 MVP 验收。
@@ -207,6 +207,7 @@ events/get 仅接受可信 host 提供的稳定独立 rollback-mode 快照，最
 - [Phase 1-S4-B 安全暂存验收](docs/PHASE-1-S4-B-STAGING-ACCEPTANCE.md)
 - [Phase 1-S4-B 挂载身份校验验收](docs/PHASE-1-S4-B-MOUNT-VIEW-ACCEPTANCE.md)
 - [Phase 1-S4-B 真实只读挂载验收](docs/PHASE-1-S4-B-MOUNT-PROBE-ACCEPTANCE.md)
+- [Phase 1-S4-B 最小权限准备与冻结验收](docs/PHASE-1-S4-B-INSTALL-LAYOUT-ACCEPTANCE.md)
 - [Phase 1-S4 Harness 验收](docs/PHASE-1-S4-HARNESS-ACCEPTANCE.md)
 - [Phase 1-S3 Capability Gateway 验收](docs/PHASE-1-S3-GATEWAY-ACCEPTANCE.md)
 - [领域与授权合同](docs/DOMAIN-CONTRACTS.md)

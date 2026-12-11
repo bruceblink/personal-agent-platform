@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 可信安装器最小权限准备与冻结
 
-日期：2026-12-11。状态：实现候选；实际特权正向准备/冻结验收待 PR 合并后主线 CI。基线为已验收功能主线 `b6d9bd9b793ec9c6cb95d8c96659e9bb210b7991` 与纯文档收口 [PR #32](https://github.com/bruceblink/personal-agent-platform/pull/32) 合并提交 `172fb9428a6c3eedf7eeb4d5257e300cec9876fe`。已验收安全暂存及真实只读 mount 不重复开发。完整 S4-B 未关闭。
+日期：2026-12-11。状态：PR #33 已合并，最小权限准备与只读冻结子切片正式验收关闭。基线为已验收功能主线 `b6d9bd9b793ec9c6cb95d8c96659e9bb210b7991` 与纯文档收口 [PR #32](https://github.com/bruceblink/personal-agent-platform/pull/32) 合并提交 `172fb9428a6c3eedf7eeb4d5257e300cec9876fe`。已验收安全暂存及真实只读 mount 不重复开发。完整 S4-B 未关闭。
 
 ## 固定合同
 
@@ -34,3 +34,16 @@ bash -n scripts/pinned_package_mount_probe.sh
 ## 退出条件
 
 Sprite 仍无真实 tmpfs mount 所需权限，未执行新正向 privileged probe，不能宣称 PINNED_MINIMAL_LAYOUT=PASS。原 PR #31 正向 PINNED_READONLY_MOUNT=PASS 为已验收历史子切片证据，不替代新权限准备/冻结。须完成普通源码复审、适用 Rust/Desktop PR CI、精确合并及主线实际两场景 tmpfs、旧真实协议、完整工程 CI 后关闭本子切片。下一步建立实际独占进程与可信 launcher 的 namespace、降权、最小执行与 I/O/资源合同；保持 S4-C/D 真实取消/回收和端到端验收，不提前启动 S5 或 D4。回滚仅本权限 profile、共享完整树模式复核扩展与新增验收场景，不撤销历史已验收无执行位只读 mount。
+
+## 2026-12-11 最终验收关闭
+
+[PR #33](https://github.com/bruceblink/personal-agent-platform/pull/33) 最小权限准备与只读冻结子切片已验收关闭。main `63a95bd0d1e5a306b5b05466ff400c649938ddb7`，[Rust CI 48708618849](https://github.com/bruceblink/personal-agent-platform/actions/runs/48708618849) Linux Workspace191+parser3、macOS/Windows 各144、既有隔离协议10项；[Desktop CI 48708618842](https://github.com/bruceblink/personal-agent-platform/actions/runs/48708618842) 两平台各27，Linux D1/D2/D3、WAL/X11/文件字节不变通过。[真实挂载 job 149726016846](https://github.com/bruceblink/personal-agent-platform/actions/runs/48708618849/job/149726016846) 原52条目只读暂存与新52条目三入口模式冻结均通过，仍 noexec、superblock ro、EROFS。该结果不证明真实 Harness 执行。完整 S4-B 仍需可信隔离 Launcher、独占进程、资源限额及协议 driver。
+
+精确 head `92df941cc56aca8e2c1cd223c5817b4593885415`，普通源码复审6291112435（获授权研发会话，非独立第三方）；自动 Code Review 已完成且无发现/未解决项。PR Rust/Desktop CI 48686634802/48686634891 全部适用作业成功。合并 tree `d8b4e29eadcf9fd357f9960cb481ee1a22a0781e` 与受测候选一致，源分支已清理。主线 Rust 五作业、Desktop 两作业全通过，实际日志零失败零忽略；Linux Desktop job149726017019 原生 D1/D2/D3/WAL/X11/fixture bytes PASS，macOS job149726017296 27/27。真实挂载日志：
+
+```text
+PINNED_READONLY_MOUNT=PASS entries=52 payload_bytes=540530246 kernel_create_denied=EROFS superblock_ro=true
+PINNED_MINIMAL_LAYOUT=PASS entries=52 executable_mode_files=3 mount_noexec=true superblock_ro=true kernel_create_denied=EROFS
+```
+
+保留 Sprite 本地挂载失败历史与原退出条件；不把最小权限布局当作执行授权，不证明三入口已足以真实执行。下一切片独占直接子进程与 pidfd 回收合同，之后可信隔离 Launcher、实际资源预算和协议 driver。S4-C/D 与 S5/D4 保留原依赖。
