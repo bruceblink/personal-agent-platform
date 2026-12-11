@@ -79,6 +79,8 @@ jobs:
         run: |
           bash -n scripts/codex_protocol_isolated.sh
           python3 -m py_compile scripts/codex_protocol_probe.py
+          bash -n scripts/pinned_package_mount_probe.sh
+          python3 -m py_compile scripts/pinned_package_manifest.py
       - name: Formatting
         run: cargo fmt --all -- --check
       - name: Fetch locked dependencies
@@ -89,6 +91,9 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked --offline -- -D warnings
       - name: Test
         run: cargo test --workspace --locked --offline
+      - name: Test mount acceptance parser
+        if: runner.os == 'Linux'
+        run: cargo test -p pap-runtime --example verify_staged_mount --locked --offline
 
   # The privileged launcher is trusted test infrastructure, not a sandbox for
   # arbitrary PR code. PRs check its syntax; reviewed main runs the real probe.
@@ -138,3 +143,47 @@ jobs:
           path: ${{ runner.temp }}/pap-codex-evidence
           if-no-files-found: warn
           retention-days: 14
+
+
+  # Reviewed main only; a separate disposable runner tests a private bounded
+  # tmpfs using the actual Rust staging and mount-view APIs. No package
+  # executable is launched. Keep the historical protocol job unchanged.
+  pinned-package-mount:
+    name: Pinned package / read-only mount acceptance
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Build reviewed probe without privileges
+        shell: bash
+        run: |
+          cargo fetch --locked
+          cargo build -p pap-runtime --example verify_staged_mount --locked --offline
+      - name: Download and independently verify pinned archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 0700 "$RUNNER_TEMP/pap-package-mount"
+          curl --fail --location --retry 2 --max-filesize 200178910 \
+            https://github.com/openai/codex/releases/download/rust-v0.167.0/codex-package-x86_64-unknown-linux-musl.tar.gz \
+            --output "$RUNNER_TEMP/pap-package-mount/codex.tar.gz"
+          test "$(stat -c %s "$RUNNER_TEMP/pap-package-mount/codex.tar.gz")" -eq 200178910
+          printf '%s  %s\n' 3bbf75e83de6b58aed28f2cf6e33ad423ec31fd4700a1457b94be557ea5a7c6e \
+            "$RUNNER_TEMP/pap-package-mount/codex.tar.gz" | sha256sum --check --strict
+      - name: Verify actual isolated read-only non-executable mount
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -n -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 \
+            /bin/bash scripts/pinned_package_mount_probe.sh \
+            "$RUNNER_TEMP/pap-package-mount/codex.tar.gz" \
+            "$PWD/target/debug/examples/verify_staged_mount"

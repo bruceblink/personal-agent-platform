@@ -1,6 +1,6 @@
 # Phase 1-D3 — 历史快照只读客户端
 
-日期：2026-12-10。状态：完整 D3 实现候选，Sprite 工程与实际原生窗口验收通过，待 PR/主线验收后关闭。基线 main `f807d96a04eddd54265d810ff58911ff6b90037f`。D2 已完成 PR #27 主线复验（Rust CI 48505943754、Desktop CI 48505943680），S4-B package 子切片 PR #28 已完成主线 CI 48510461591。逐 Git blob 核对最新 main 51 个工程源和构建文件。
+日期：2026-12-10。状态：D3 已完成正式验收并关闭。基线 main `f807d96a04eddd54265d810ff58911ff6b90037f`。D2 已完成 PR #27 主线复验（Rust CI 48505943754、Desktop CI 48505943680），S4-B package 子切片 PR #28 已完成主线 CI 48510461591。逐 Git blob 核对最新 main 51 个工程源和构建文件。
 
 ## 合同与边界
 
@@ -67,3 +67,7 @@ D3 历史窗口脚本使用独立 Xvfb 增加 -noreset，禁止最后连接断�
 由于 D3 须生成修复 head 并重新验收，独立无路径交叠的 PR #30 已先合并为 `8f78a9564e237ff5ddc459cb5aa1be6c8f399fd7`。其 [Rust PR CI 48558098614](https://github.com/bruceblink/personal-agent-platform/actions/runs/48558098614) Linux 172、macOS/Windows 各 144 项成功、普通源码复审已登记；合并树与受测候选一致。该提交独立主线 CI 记录尚未出现，不提前关闭子切片。此次 D3 修复同步其完整 Runtime 变更，根/桌面锁不变。
 
 Sprite `/workspace/personal-agent-platform-d3-xserver-repair`：56 个旧修复 head 工程 blob 已核对，组合候选实际 fmt/check/Clippy/test root 172/172、desktop 27/27，D1/D2 原生回归通过。修复后独立 D3 原生窗口烟测连续两次成功，8 个真实应用启动及最终断开后共 9 次 X Server readiness 成功，D3_X11_REPEATED_LAUNCH=PASS，WAL header/sidecar 两独立拒绝、D3 交互及完整 fixture 字节不变全部通过。证据 .pap-xserver-history-first、.pap-xserver-history-second、.pap-xserver-demo；日志 /tmp/pap-d3-xserver-repair-first.log、/tmp/pap-d3-xserver-repair-second.log、/tmp/pap-d3-xserver-demo.log、/tmp/pap-d3-xserver-root.log。尚需最终 head 的完整 Rust/Desktop CI 及主线复验。
+
+## 2026-12-11 最终合并及组合主线验收
+
+D3 [PR #29](https://github.com/bruceblink/personal-agent-platform/pull/29) 与 S4-B 归档密封 [PR #30](https://github.com/bruceblink/personal-agent-platform/pull/30) 已合并，组合主线 `6ff799a793f4e552d0889cef95aa729ea7ba32c6` 的 [Rust CI 48677094588](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094588) Linux 172、macOS/Windows 各144、固定隔离协议10项，[Desktop CI 48677094498](https://github.com/bruceblink/personal-agent-platform/actions/runs/48677094498) Linux/macOS 各27及 Linux 原生 D1/D2/D3、WAL/X11/文件字节不变验证均成功。 精确 D3 head `64c618b5019baadce5da41d0e4b4775997e23bf6`，PR Rust CI 48560331111 与 Desktop CI 48560331121 成功，macOS 重跑 job 149552975655、Linux job 149552979932 各27项零失败零忽略。普通源码复审 6281050678 为获授权研发会话，非独立第三方审核；自动 Codex 复审因仓库认证失败未通过，原 P2 实质修复、线程已解决，未将自动失败计成功。合并树 `b3e34757130f757d3ca05a74decdb694db46c8a5` 与最终受测候选相同，D3 临时分支已清理。保留原 CI 失败和取消记录；macOS/Windows 原生窗口未验证。D3 正式关闭，D4 依赖 S5。
