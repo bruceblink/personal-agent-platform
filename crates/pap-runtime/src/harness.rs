@@ -3,6 +3,8 @@
 //! Protocol acknowledgements and terminal notifications are not OS reclamation
 //! evidence. No process launcher, credential access, real model, or tool I/O
 //! is present in this module.
+#[cfg(target_os = "linux")]
+pub mod child_profile;
 mod framing;
 pub mod inbox;
 #[cfg(target_os = "linux")]
