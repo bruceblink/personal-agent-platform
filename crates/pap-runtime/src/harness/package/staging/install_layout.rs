@@ -267,6 +267,19 @@ pub struct ReadOnlyPreparedLayout {
 }
 
 impl ReadOnlyPreparedLayout {
+    /// Bind a separately opened fixed installation root to this exact
+    /// frozen mount and backing inode. Never accept an equivalent copy,
+    /// bind alias, or caller-supplied serialized identity as evidence.
+    /// Only the harness's fixed-location verifier can call this.
+    pub(in crate::harness) fn verify_bound_root(
+        &self,
+        observed: &OwnedFd,
+    ) -> Result<(), StageError> {
+        self.identity.check_root(observed)?;
+        self.verify_integrity()?;
+        self.identity.check_root(observed)
+    }
+
     pub fn executable_count(&self) -> usize {
         EXECUTABLES.len()
     }
@@ -284,6 +297,55 @@ mod tests {
         "42 1 0:123 / /private ro,nosuid,nodev,noexec - tmpfs tmpfs ro,size=786432k,nr_inodes=128";
     const RW: &str =
         "42 1 0:123 / /private rw,nosuid,nodev,noexec - tmpfs tmpfs rw,size=786432k,nr_inodes=128";
+
+    #[test]
+    fn binding_rejects_another_backing_inode_before_content_recheck() {
+        // Synthetic evidence construction is confined to this unit test.
+        // No real frozen layout is manufactured or accepted by production.
+        use std::fs::{self, File};
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path =
+            std::env::temp_dir().join(format!("pap-frozen-binding-{}-{now}", std::process::id()));
+        fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                for name in ["a", "b"] {
+                    fs::set_permissions(self.0.join(name), fs::Permissions::from_mode(0o700))
+                        .unwrap();
+                }
+                fs::remove_dir_all(&self.0).unwrap();
+            }
+        }
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(path.join("a"))
+            .unwrap();
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(path.join("b"))
+            .unwrap();
+        let fixture = Cleanup(path);
+        for name in ["a", "b"] {
+            fs::set_permissions(fixture.0.join(name), fs::Permissions::from_mode(0o555)).unwrap();
+        }
+        let first: OwnedFd = File::open(fixture.0.join("a")).unwrap().into();
+        let other: OwnedFd = File::open(fixture.0.join("b")).unwrap().into();
+        let identity = TreeIdentity::capture(&first).unwrap();
+        let layout = ReadOnlyPreparedLayout {
+            root: first,
+            identity,
+        };
+        assert_eq!(
+            layout.verify_bound_root(&other),
+            Err(StageError::InvalidTree)
+        );
+    }
 
     #[test]
     fn fixed_profile_grants_only_three_required_entry_modes() {

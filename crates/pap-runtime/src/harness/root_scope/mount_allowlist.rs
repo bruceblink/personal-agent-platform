@@ -35,6 +35,11 @@ pub enum MountAllowlistError {
     MountFlagsMismatch,
     FilesystemMismatch,
     ScopeChanged,
+    InvalidInstallParent,
+    UnexpectedRootEntry,
+    MissingRootEntry,
+    RootBudgetMismatch,
+    Package(crate::harness::package::StageError),
     Io(io::ErrorKind),
 }
 impl From<RootScopeError> for MountAllowlistError {
@@ -126,10 +131,17 @@ fn parse_line(line: &str) -> Result<MountRecord<'_>, MountAllowlistError> {
     })
 }
 fn parse_table(info: &str) -> Result<[MountRecord<'_>; 3], MountAllowlistError> {
+    parse_table_for(info, &PATHS)
+}
+
+fn parse_table_for<'a>(
+    info: &'a str,
+    paths: &[&str; 3],
+) -> Result<[MountRecord<'a>; 3], MountAllowlistError> {
     let mut records = [None; 3];
     for line in info.lines() {
         let record = parse_line(line)?;
-        let index = PATHS
+        let index = paths
             .iter()
             .position(|path| *path == record.path)
             .ok_or(MountAllowlistError::UnexpectedMount)?;
@@ -323,6 +335,9 @@ impl SyntheticMountAllowlist {
         self.recheck(scope, root)
     }
 }
+
+mod frozen;
+pub use frozen::FrozenPackageMount;
 
 #[cfg(test)]
 mod tests;
