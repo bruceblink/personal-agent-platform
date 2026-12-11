@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定合成根挂载白名单
 
-日期：2026-12-11。状态：实现候选，待普通源码审查、适用 PR CI、合并及真实主线挂载白名单验收。功能基线 main 6ced9fac2dc6e58975f5bc5286b429c4789e43aa（PR #43，两套主线 CI 48794907624/48794907646 均通过）；纯文档收口 PR #44 合并为 7a7aafd076b0881498fe6700853128562944d8f1，源码基线不变。本子切片不关闭完整 S4-B。
+日期：2026-12-11。状态：PR #45 已合并，固定合成根挂载白名单子切片正式验收关闭。功能基线 main 6ced9fac2dc6e58975f5bc5286b429c4789e43aa（PR #43，两套主线 CI 48794907624/48794907646 均通过）；纯文档收口 PR #44 合并为 7a7aafd076b0881498fe6700853128562944d8f1，源码基线不变。本子切片不关闭完整 S4-B。
 
 ## 固定合成验收合同
 
@@ -32,3 +32,15 @@ cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline
 ## 退出条件
 
 普通源码复审、精确候选全部适用 Rust/Desktop PR CI、合并、主线实际 PAP_SYNTHETIC_MOUNT_ALLOWLIST=PASS 与原 root/cwd/FD/profile/namespace/mount/协议及完整工程 CI 均通过后才关闭本子切片。生产包 mount allowlist/exec 合同、网络、可信 Launcher、独占 supervisor、aggregate 资源限制、driver 和 S4-C/D 真实回收/端到端证据仍待完成；S5/D4 原依赖不变。不授予真实账户或生产执行权限。
+
+## 2026-12-11 最终验收关闭
+
+[PR #45](https://github.com/bruceblink/personal-agent-platform/pull/45) 固定合成根挂载白名单子切片已验收关闭。main `9016d3c1dac07b7993887836688676b089be50f5`，[Rust CI 48799504846](https://github.com/bruceblink/personal-agent-platform/actions/runs/48799504846) Linux Workspace229+parser3、macOS/Windows各144、既有协议10项、两真实 mount、namespace/profile/FD/root scope 和新合成挂载白名单；[Desktop CI 48799504918](https://github.com/bruceblink/personal-agent-platform/actions/runs/48799504918) 两平台各27、Linux native/WAL/X11/fixture bytes 均通过，macOS 重跑实际成功。[真实 mount job150033430007](https://github.com/bruceblink/personal-agent-platform/actions/runs/48799504846/job/150033430007) 实际核验三挂载、父挂载身份、private propagation、/usr 只读视图、额外挂载拒绝及恢复、子进程挂载范围。完整 S4-B 仍需固定冻结包挂载合同、网络边界、可信 Launcher、独占 supervisor、aggregate 资源限制及协议 driver；合成根和只读 /usr 视图不证明生产挂载树、持续隔离或完整进程树回收。
+
+精确 head `9c91146b0ff2ca0b5bd134df10bf64839204f824`，普通源码复审6299858874（获授权研发会话，非独立第三方）；合并时自动 Code/Security Review 尚运行，未计为通过，最新 Code Review 仍运行，Security Review completed、摘要未列发现数量（既有非阻塞配置），无未解决线程。适用 PR Rust/Desktop CI 48797075232/48797075165 实际通过。合并 tree `35fe4194999d223d31b13bd04a01ee83bdcf1349` 与受测候选一致，源分支清理。主线 Rust 五作业及 Desktop 两作业全部成功，macOS Rust job150033429914 实际144/144；原 macOS Desktop job150033428123 被取消，日志404 BlobNotFound，未计成功；仅请求该作业重跑，attempt2 的 job150043349660 实际27/27，Linux job150043352983 保留27/27和 D1/D2/D3/WAL/X11/fixture bytes PASS 证据。测试零失败零忽略。实际 mount 日志：
+
+```text
+PAP_SYNTHETIC_MOUNT_ALLOWLIST=PASS mounts=3 parent_identity_bound=true private_propagation=true usr_view_readonly=true unexpected_mount_rejected=true recovery_verified=true child_mounts_verified=true
+```
+
+原10项协议无真实账户，既有真实 mount/namespace/profile/FD/root scope 验收保留。仅关闭合成挂载白名单，不授予真实执行权限，不宣称生产挂载树或完整隔离。下一切片为固定冻结包挂载绑定。PR #30 旧已合并源分支仍待清理。
