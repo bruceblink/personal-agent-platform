@@ -84,6 +84,8 @@ jobs:
           bash -n scripts/root_scope_probe.sh
           bash -n scripts/frozen_installation_probe.sh
           bash -n scripts/loopback_topology_probe.sh
+          bash -n scripts/build_synthetic_entry_fixture.sh
+          bash -n scripts/synthetic_entry_probe.sh
           python3 -m py_compile scripts/pinned_package_manifest.py
       - name: Formatting
         run: cargo fmt --all -- --check
@@ -98,6 +100,13 @@ jobs:
       - name: Test mount acceptance parser
         if: runner.os == 'Linux'
         run: cargo test -p pap-runtime --example verify_staged_mount --locked --offline
+      - name: Verify fixed synthetic entry without privileges
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test -p pap-runtime --example verify_synthetic_entry --locked --offline
+          bash scripts/build_synthetic_entry_fixture.sh "$RUNNER_TEMP/pap-synthetic-entry-fixture"
 
   # The privileged launcher is trusted test infrastructure, not a sandbox for
   # arbitrary PR code. PRs check its syntax; reviewed main runs the real probe.
@@ -175,6 +184,8 @@ jobs:
           cargo build -p pap-runtime --example verify_namespace_scope --locked --offline
           cargo build -p pap-runtime --example verify_frozen_installation --locked --offline
           cargo build -p pap-runtime --example verify_loopback_topology --locked --offline
+          cargo build -p pap-runtime --example verify_synthetic_entry --locked --offline
+          bash scripts/build_synthetic_entry_fixture.sh "$RUNNER_TEMP/pap-synthetic-entry-fixture"
       - name: Download and independently verify pinned archive
         shell: bash
         run: |
@@ -224,3 +235,13 @@ jobs:
           sudo -n -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 \
             /bin/bash scripts/loopback_topology_probe.sh \
             "$PWD/target/debug/examples/verify_loopback_topology"
+
+      - name: Verify actual fixed synthetic executable entry
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -n -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 \
+            /bin/bash scripts/synthetic_entry_probe.sh \
+            "$PWD/target/debug/examples/verify_namespace_scope" \
+            "$PWD/target/debug/examples/verify_synthetic_entry" \
+            "$RUNNER_TEMP/pap-synthetic-entry-fixture/entry-fixture"
