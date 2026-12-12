@@ -52,12 +52,18 @@ timeout --signal=TERM --kill-after=5s 45s \
         done
         install -m 0555 "$probe" "$root/probe"
         install -m 0555 "$fixture" "$root/entry-fixture"
+        # A fixed identical-byte copy is solely the negative identity fixture.
+        install -m 0555 "$fixture" "$root/entry-fixture-copy"
+        cmp "$root/entry-fixture" "$root/entry-fixture-copy"
+        [[ $(stat -c %i "$root/entry-fixture") != $(stat -c %i "$root/entry-fixture-copy") ]]
         mount -t proc -o nosuid,nodev,noexec proc "$root/proc"
         cd "$root"
         pivot_root . old-root
         cd /
         umount -l /old-root
         rmdir /old-root
+        # Superblock freeze, not merely a read-only bind alias.
+        mount -t tmpfs -o remount,ro,nosuid,nodev tmpfs /
         cd /work
         exec /probe "$baseline" "$outer" "$digest"
     ' _ "$probe" "$fixture" "$state" "$baseline" "$outer" "$parent_mount" "$digest" "$parent_net"
