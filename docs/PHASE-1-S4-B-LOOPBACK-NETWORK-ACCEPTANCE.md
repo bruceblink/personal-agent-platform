@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定 Loopback 网络拓扑核验
 
-日期：2026-12-11。状态：实现候选，待普通源码复审、适用 PR CI、合并及真实主线验收。前置 PR #47 已在 main 966836a47665f9251f8e8d568660249112e29f95 全部验收通过，并由纯文档 PR #48 收口；当前功能基线为 main 3a2f39d0bf8255e8022489e2aad1b7dc2bc5c48d（tree 47d650d6c5080482cb6083d628efcb0fd0d53637）。先前候选、CI 取消及重跑过程见下方历史证据。未关闭本网络子切片或完整 S4-B。
+日期：2026-12-11；验收关闭日期：2026-12-12。状态：本网络子切片已验收关闭。前置 PR #47 经 PR #48 收口；本切片 PR #49 精确 head `5599c6a340a6d0a6fa28ce97a6f4cb65d375d8f6` 合并为 main `341c423a128c1e8b539dc1bb470f0d54c6a8421d`。两套 PR CI 与两套实际主线 CI 通过。保留以下历史候选、失败与重跑记录。完整 S4-B 尚未关闭。
 
 ## 实现合同
 
@@ -107,3 +107,25 @@ Rust 1.100.1，实际运行根 Workspace fmt/check/Clippy (-D warnings)/test、�
 自动源码审查 thread PRRT_kwDOWCLAUc7C-Gqa（comment 4890540654）提出 fresh namespace 会自动产生 ff00::/8 本地组播路由。复核 Linux 上游固定源码 [net/ipv6/addrconf.c](https://linux.googlesource.com/linux/kernel/git/torvalds/linux/+/cdb3033e191fd03da2d7da23b9cd448dfa180a8e/net/ipv6/addrconf.c)：addrconf_add_dev 仅在非 IFF_LOOPBACK 且非 L3 master 时调用 addrconf_add_mroute；不将默认组播路由视为纯 lo profile 必须允许的内容。实际 Sprite kernel 6.12.119-fly 的独立 user/net namespace 启用 lo 后，IPv6 全表仅有 local ::1/128（table local，proto kernel，metric 0），原程序通过。随后在该一次性私有 namespace 显式添加 multicast ff00::/8 dev lo table local proto kernel metric 256，实际内核显示该路由，程序准确返回 UnexpectedRoute；移除后恢复通过。proto kernel 标记并非来源证明。故不采纳扩大白名单或按类型忽略路由的建议；不同内核若确有差异，仍 fail closed，须依据实际 CI 证据另行审查。未修改运行时判定逻辑。
 
 在 parser 中增加原因注释、新增一项 IPv6 RTN_MULTICAST 合成拒绝回归，并扩展原真实私有 namespace 脚本，要求 PAP_LOOPBACK_MULTICAST_ROUTE=PASS explicit_multicast_rejected=true recovery_verified=true。全部实际验收：Rust 1.100.1，root fmt/check/Clippy -D warnings/test 249/249；网络专项13/13（含于 root）；独立 mount parser3/3；两个例程构建与 bash -n 成功。真实完整网络 probe 含上述新 marker、原接口/地址/路由/策略规则负向、IPv4-only/恢复、合成 TCP、外部 namespace 身份不变全部通过。独立桌面 fmt/check/Clippy/test 27/27。日志 /tmp/pap-loopback-multicast-root.log、/tmp/pap-loopback-multicast-probe.log、/tmp/pap-loopback-multicast-desktop.log。两套 Cargo.lock、CI 配置、Policy、Schema 不变；未重新执行本地原生窗口及完整 PID1 降权子进程真实集成，仍需新精确候选 PR CI 和合并后真实主线验收。不重复重跑旧 head 的已取消作业，修订 head 触发两套完整 PR CI。
+
+
+## 2026-12-12 主线正式验收与收口
+
+[PR #49](https://github.com/bruceblink/personal-agent-platform/pull/49) 固定 Loopback 网络拓扑与单播策略路由核验子切片已验收关闭。main `341c423a128c1e8b539dc1bb470f0d54c6a8421d`，[Rust CI 48906998587](https://github.com/bruceblink/personal-agent-platform/actions/runs/48906998587) Linux Workspace249+parser3、macOS/Windows各144、原协议10项及既有特权探针；[Desktop CI 48906998475](https://github.com/bruceblink/personal-agent-platform/actions/runs/48906998475) 两平台各27、Linux native/WAL/X11/fixture bytes 均通过。[真实网络 job150412391929](https://github.com/bruceblink/personal-agent-platform/actions/runs/48906998587/job/150412391929) 实际核验私有 PID1/降权独占子进程网络范围、IPv4-only、IPv4/IPv6 单播策略、非法接口/地址/路由/组播路由拒绝及恢复、合成 TCP 与外部 netns 身份不变。该结果仅为受控时点观察，不证明持续网络隔离、任意 socket family/继承 socket 安全或完整进程树回收。
+
+- 合并前 PR CI [Rust 48877483144](https://github.com/bruceblink/personal-agent-platform/actions/runs/48877483144) 与 [Desktop 48877483102](https://github.com/bruceblink/personal-agent-platform/actions/runs/48877483102) 全部适用作业通过；最终普通复审 6306731114，自动 Code Review 对精确 head 无发现，审查线程全部解决。旧 Security Review 非当前 head、非强制门禁，不计作新验收；PR 的两项 main-only 作业 skipped 不计通过。
+- 受测 tree `23de7a11e1bc6b170704b38e35b7ca51c2402cd5` 与合并 main tree 完全一致；92个工程/验收 blob 与 Sprite 逐一一致。源分支已删除。[合并回执](https://github.com/bruceblink/personal-agent-platform/pull/49#issuecomment-7640222584)。
+- main Rust 5/5、Desktop 2/2。实际日志核验 Linux root249（其中网络13）+parser3、macOS/Windows root各144、独立 Desktop两平台各27；既有固定协议 [job150412391446](https://github.com/bruceblink/personal-agent-platform/actions/runs/48906998587/job/150412391446) 10/10；[Linux Desktop job150412391302](https://github.com/bruceblink/personal-agent-platform/actions/runs/48906998475/job/150412391302) 原生 D1/D2/D3、WAL、X11 与 fixture bytes 不变通过。
+- 实际特权 job150412391929 同时保留原 namespace/profile/stdio/root scope/合成挂载/冻结安装树门禁，新增下列实际标记：
+
+```text
+PAP_OWNED_LOOPBACK_SCOPE=PASS pid1=true private_namespace=true owned_child_profile=true stdio_verified=true direct_child_reaped=true
+PAP_LOOPBACK_TOPOLOGY=PASS ipv4=true ipv6=false
+PAP_LOOPBACK_TOPOLOGY=PASS ipv4=true ipv6=true
+PAP_LOOPBACK_MULTICAST_ROUTE=PASS explicit_multicast_rejected=true recovery_verified=true
+PAP_LOOPBACK_POLICY_RULES=PASS ipv4_extra_rejected=true ipv6_extra_rejected=true recovery_verified=true
+PAP_LOOPBACK_TCP_FIXTURE=PASS
+PAP_OUTER_NETNS_UNCHANGED=PASS
+```
+
+- 关闭本子切片，不开放生产 Harness 执行。下一切片为受控最小执行入口，仍需可信 Launcher、独占 supervisor、持续网络/FD 安全、aggregate 资源限制与协议 driver；S4-C/D、S5/D4 原依赖不变。
