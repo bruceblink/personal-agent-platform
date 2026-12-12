@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定三入口只读执行视图
 
-日期：2026-12-12。状态：实现候选；本地静态检查已通过，待普通代码审查、PR CI 及 main 实际验收。基线为 PR #58 后 main `a3d5441da01c8f7bb6cf2a0bf0a0c4b89921b9de`。设计依据：[ADR 0008](adr/0008-fixed-codex-executable-view-and-trusted-launcher.md)。
+日期：2026-12-12。状态：已验收关闭（2026-12-13 核查）。基线为 PR #58 后 main `a3d5441da01c8f7bb6cf2a0bf0a0c4b89921b9de`。设计依据：[ADR 0008](adr/0008-fixed-codex-executable-view-and-trusted-launcher.md)。
 
 ## 范围
 
@@ -30,3 +30,16 @@ cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 ## 退出条件
 
 普通代码审查和适用 PR CI 通过后才能合并。main 必须核验原有实际隔离验收、三平台 Rust 与桌面回归，以及新 PAP_FROZEN_EXEC_VIEW=PASS 和 PAP_FROZEN_EXEC_VIEW_NEGATIVE=PASS 实际标记。若发现代码缺陷、证据不一致、挂载不兼容或超时，停止后续启动切片，修复并复验，不放宽门禁。未实际执行包内程序；不将执行视图核验表述为可信 Launcher 或完整 Harness 已验收。
+
+## 实际主线验收与关闭
+
+[PR #59](https://github.com/bruceblink/personal-agent-platform/pull/59) 固定三入口只读执行视图子切片已验收关闭。main `561715280e3afe8a7a1df7d37bf19f2d7cf13561` 与候选 tree `0c2ec0ea3f70470459349c2ea2f302180279eb6f` 一致；[Rust CI 48977477717](https://github.com/bruceblink/personal-agent-platform/actions/runs/48977477717) 五作业成功，Linux Workspace259+parser3+example2、macOS/Windows各144、固定协议10项；[Desktop CI 48977477732](https://github.com/bruceblink/personal-agent-platform/actions/runs/48977477732) 两平台各27及 Linux D1/D2/D3/WAL/X11/fixture bytes PASS。[真实特权 job 150642179908](https://github.com/bruceblink/personal-agent-platform/actions/runs/48977477717/job/150642179908) 实际核验 `PAP_FROZEN_EXEC_VIEW=PASS`、`PAP_FROZEN_EXEC_VIEW_NEGATIVE=PASS`、七挂载、原始包/第二目录 noexec、三文件只读 exec、额外挂载与 flags 变更拒绝及恢复；保留旧门禁，未执行任何包内程序。
+
+普通复审：[记录](https://github.com/bruceblink/personal-agent-platform/pull/59#issuecomment-7652056049)。PR 两套适用 CI 48974095405/48974095421 成功，主线专用作业在 PR 上 skipped 不计通过。合并后重新拉取 main 树摘要与候选一致，源分支已清理。自动 Code Review completed 无发现/未解决项；Security Review completed，摘要未提供发现数量。真实主线作业实际通过，新增 marker：
+
+```text
+PAP_FROZEN_EXEC_VIEW=PASS original_package_noexec=true alias_root_noexec=true fixed_files_exec=3 all_files_readonly=true
+PAP_FROZEN_EXEC_VIEW_NEGATIVE=PASS unexpected_mount_rejected=true changed_file_flags_rejected=true recovery_verified=true
+```
+
+此子切片关闭；不证明 App Server 启动、原子执行绑定、持续隔离、完整进程树回收或 S4-B 完整验收。下一切片遵循 ADR 0008 与开发计划：固定独占 App Server 启动、合成本地协议。禁止使用真实账户或外部模型，不扩大授权。回滚依原 ADR，保留原只读/noexec 冻结合同。

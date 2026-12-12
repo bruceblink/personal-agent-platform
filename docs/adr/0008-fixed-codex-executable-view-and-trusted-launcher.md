@@ -1,6 +1,6 @@
 # ADR 0008 — 固定 Codex 入口的只读执行视图与可信 Launcher
 
-日期：2026-12-12。状态：接受，待实现与实际隔离验收。适用范围：Phase 1-S4-B trusted Linux launcher 的第一执行切片。
+日期：2026-12-12。状态：接受；固定三入口只读执行视图已验收关闭，可信 Launcher 启动及后续隔离合同待实施与实际验收。适用范围：Phase 1-S4-B trusted Linux launcher 的第一执行切片。
 
 ## 背景
 
@@ -11,13 +11,17 @@
 ## 决策
 
 1. 原始固定安装 `/opt/codex-package` 保持 root-owned、readonly、nosuid、nodev、noexec；其 tmpfs superblock 保持只读。完整发行包内容与三个入口身份在创建执行视图前重新核验。
-2. 在同一可信私有根内创建固定的第二目录视图，例如 `/run/pap-exec`。该目录视图绑定同一发行包树，整体仍为 readonly、nosuid、nodev、noexec。
+2. 在同一可信私有根内创建固定的第二目录视图，`/opt/pap-exec`（已验收固定位置）。该目录视图绑定同一发行包树，整体仍为 readonly、nosuid、nodev、noexec。
 3. 仅为固定三个已核验入口建立文件级 bind mount：`bin/codex`、`bin/codex-exec-server`、`codex-resources/bwrap`。每个文件级 mount 必须保持同一设备与 inode、root:root、0555、单硬链接、固定大小和摘要；挂载点自身为只读、nosuid、nodev、exec。其他包文件、目录和根目录继续 noexec。不得为整个目录树清除 noexec。
 4. 执行前由固定路径和已保留文件描述符再次核验 mount ID、设备、inode、owner、mode、size、摘要、ELF profile、父包 mount 和 superblock 状态。mountinfo 必须只包含声明的固定执行别名；额外 mount、符号链接、替换 inode、可写别名或意外 exec 路径一律拒绝。
 5. Trusted Launcher 只提供固定 Codex 0.167.0 App Server 启动面。argv 固定为 `app-server --listen stdio://`；环境、工作目录、Home、stdio、UID/GID、capability、no_new_privs、RLIMIT、墙钟时间和输出预算由受信宿主明确构造。不得接受模型或外部调用者提供的任意可执行路径、命令、参数、环境变量、工作目录或原始 FD。
 6. 先在一次性 Linux mount/net/PID/IPC/UTS namespace 中启动固定二进制，使用本地合成模型端点与合成数据。不得访问真实账户、API key、外部模型或办公数据。第一步仅验证固定二进制启动和 App Server 协议，不把它视为完整工具沙箱或生产 Adapter。
 7. 进程由独占 supervisor 持有。App Server stdout、stderr、stdin 必须与固定 FIFO/pipe identity 绑定；所有输出同时排空并受总量和单帧预算约束。interrupt ack、turn 终态和直接子进程退出分别记录。只有 supervisor 回收私有 PID namespace 内全部后代并核验空 namespace 后，才可记录资源回收。
 8. 任一 namespace、mount、摘要、身份、权限、预算、FD 或回收条件不能证明时，默认拒绝启动或保持 OutcomeUnknown。禁止在宿主机、共享 App Server 或其他未验收平台回退执行。
+
+## 实施进度
+
+2026-12-13 核对 [PR #59](https://github.com/bruceblink/personal-agent-platform/pull/59) 主线验收：固定三入口只读执行视图已关闭，详见 [专项验收](../PHASE-1-S4-B-FIXED-EXECUTABLE-VIEW-ACCEPTANCE.md)。后续启动、运行时身份、协议驱动与回收仍待验证。
 
 ## 不在本 ADR 内
 
