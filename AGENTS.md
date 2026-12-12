@@ -40,4 +40,4 @@ Phase 1 已合并合成 CLI 的 events、ack、get、cancel、submit；本次目
 
 ## 验收
 
-记录实际使用的工具链、命令、退出状态、测试范围、失败和未验证事项。Rust 工程初始化后，至少执行 cargo fmt --all -- --check、cargo check --workspace --all-targets、cargo clippy --workspace --all-targets -- -D warnings、cargo test --workspace。环境不支持的检查明确标记为未运行。任何真实外部账户或 GUI 操作必须另有授权。
+记录实际使用的工具链、命令、退出状态、测试范围、失败和未验证事项。2026-12-12 所有者明确调整当前 Sprite 开发环境的验收分工：本地仅执行 Cargo Format、Check、Clippy（cargo fmt --all -- --check、cargo check --workspace --all-targets --locked、cargo clippy --workspace --all-targets --locked -- -D warnings）；可使用已缓存的锁定依赖离线运行。Workspace 测试、专项测试、桌面构建与交互回归、真实隔离及特权探针统一交由 GitHub Actions 的适用 PR/main 作业执行。本地不重复执行这些测试；保留既有普通审查、PR CI、合并及 main 实际验收门禁，不将 skipped、未运行或历史结果记为当前通过。任何真实外部账户或 GUI 操作必须另有授权。

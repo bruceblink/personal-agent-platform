@@ -1,5 +1,5 @@
 //! Main-only acceptance of a fixed frozen package mounted inside a private
-//! root. No executable from the package is run; all mounts remain noexec.
+//! root. No package executable is run; only three fixed file aliases are exec.
 //! The trusted disposable CI script alone constructs the bounded tmpfs tree.
 #[cfg(target_os = "linux")]
 mod linux {
@@ -28,6 +28,47 @@ mod linux {
             OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
             Mode::empty(),
         )
+    }
+
+    fn run_mount(args: &[&str]) -> Result<(), Box<dyn std::error::Error>> {
+        let output = std::process::Command::new("/usr/bin/mount")
+            .args(args)
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("LANG", "C.UTF-8")
+            .output()?;
+        if !output.status.success() {
+            return Err(format!(
+                "trusted fixed mount operation failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            )
+            .into());
+        }
+        Ok(())
+    }
+
+    // This reviewed-main probe uses the trusted host mount utility before
+    // pivot_root. The original package remains readonly/noexec. Only the
+    // three fixed file-level aliases explicitly clear noexec.
+    fn create_exec_view(package: &Path) -> Result<(), Box<dyn std::error::Error>> {
+        let parent = package.parent().ok_or("missing fixed package parent")?;
+        let alias = parent.join("pap-exec");
+        fs::create_dir(&alias)?;
+        let package = package.to_str().ok_or("invalid package path")?;
+        let alias = alias.to_str().ok_or("invalid execution alias path")?;
+        run_mount(&["--bind", package, alias])?;
+        run_mount(&["-o", "remount,bind,ro,nosuid,nodev,noexec", alias])?;
+        for path in [
+            "bin/codex",
+            "bin/codex-exec-server",
+            "codex-resources/bwrap",
+        ] {
+            let source = format!("{package}/{path}");
+            let target = format!("{alias}/{path}");
+            run_mount(&["--bind", &source, &target])?;
+            run_mount(&["-o", "remount,bind,ro,nosuid,nodev,exec", &target])?;
+        }
+        Ok(())
     }
 
     fn probe(
@@ -107,6 +148,7 @@ mod linux {
         if frozen.executable_count() != 3 {
             return Err("unexpected prepared modes".into());
         }
+        create_exec_view(&package_path)?;
 
         // No path to the old root is needed after this transition. The
         // package's typed retained fd remains attached to the same mount.
@@ -127,6 +169,16 @@ mod linux {
         if binding.count() != 3 {
             return Err("unexpected fixed entrypoint binding count".into());
         }
+        let exec_view = binding
+            .verify_exec_view(&scope, &root)
+            .map_err(|e| format!("fixed execution view: {e:?}"))?;
+        if exec_view.count() != 3 {
+            return Err("unexpected fixed execution view count".into());
+        }
+        exec_view
+            .recheck(&scope, &root)
+            .map_err(|e| format!("fixed execution view recheck: {e:?}"))?;
+        println!("PAP_FROZEN_EXEC_VIEW=PASS original_package_noexec=true alias_root_noexec=true fixed_files_exec=3 all_files_readonly=true");
         println!("PAP_FROZEN_EXECUTABLE_PROFILE=PASS entries=3 noexec=true");
         let package = directory(Path::new("/opt/codex-package"))?;
         // Actual write denial, even for the trusted root supervisor.
@@ -145,14 +197,14 @@ mod linux {
 
         fs::create_dir("/unexpected-entry")?;
         let extra_entry_rejected = matches!(
-            binding.recheck(&scope, &root),
+            exec_view.recheck(&scope, &root),
             Err(MountAllowlistError::UnexpectedRootEntry)
         );
         fs::remove_dir("/unexpected-entry")?;
         if !extra_entry_rejected {
             return Err("unexpected ordinary root entry was not explicitly rejected".into());
         }
-        binding
+        exec_view
             .recheck(&scope, &root)
             .map_err(|e| format!("root shape recovery: {e:?}"))?;
 
@@ -168,27 +220,68 @@ mod linux {
         let replaced = matches!(
             FrozenPackageMount::verify_current(&scope, &root, &frozen),
             Err(MountAllowlistError::DuplicateMount
+                | MountAllowlistError::IdentityMismatch
                 | MountAllowlistError::Package(StageError::InvalidTree))
         );
         let bound_replacement_rejected = matches!(
-            binding.recheck(&scope, &root),
+            exec_view.recheck(&scope, &root),
             Err(MountAllowlistError::ScopeChanged
                 | MountAllowlistError::DuplicateMount
+                | MountAllowlistError::IdentityMismatch
                 | MountAllowlistError::Package(StageError::InvalidTree))
         );
         unmount("/opt/codex-package", UnmountFlags::empty())?;
         if !replaced || !bound_replacement_rejected {
             return Err("stacked replacement mount not explicitly rejected".into());
         }
-        binding
+        exec_view
             .recheck(&scope, &root)
             .map_err(|e| format!("frozen installation recovery: {e:?}"))?;
+
+        fs::create_dir("/work/pap-unexpected-mount")?;
+        mount(
+            "tmpfs",
+            "/work/pap-unexpected-mount",
+            "tmpfs",
+            MountFlags::NOSUID | MountFlags::NODEV | MountFlags::NOEXEC,
+            Some(c"size=64k,nr_inodes=8,mode=0700"),
+        )?;
+        let unexpected_mount_rejected = matches!(
+            exec_view.recheck(&scope, &root),
+            Err(MountAllowlistError::UnexpectedMount)
+        );
+        unmount("/work/pap-unexpected-mount", UnmountFlags::empty())?;
+        fs::remove_dir("/work/pap-unexpected-mount")?;
+        if !unexpected_mount_rejected {
+            return Err("unexpected execution-view mount was not rejected".into());
+        }
+        exec_view
+            .recheck(&scope, &root)
+            .map_err(|e| format!("execution-view mount recovery: {e:?}"))?;
+        // Tighten exactly one fixed file alias to noexec, then prove the
+        // saved executable-view evidence rejects it. Never execute it.
+        let entry = "/opt/pap-exec/bin/codex";
+        let alias_flags =
+            MountFlags::BIND | MountFlags::RDONLY | MountFlags::NOSUID | MountFlags::NODEV;
+        mount_remount(entry, alias_flags | MountFlags::NOEXEC, "")?;
+        let noexec_rejected = matches!(
+            exec_view.recheck(&scope, &root),
+            Err(MountAllowlistError::MountFlagsMismatch)
+        );
+        mount_remount(entry, alias_flags, "")?;
+        if !noexec_rejected {
+            return Err("changed fixed file mount flags were not rejected".into());
+        }
+        exec_view
+            .recheck(&scope, &root)
+            .map_err(|e| format!("execution-view flag recovery: {e:?}"))?;
+        println!("PAP_FROZEN_EXEC_VIEW_NEGATIVE=PASS unexpected_mount_rejected=true changed_file_flags_rejected=true recovery_verified=true");
         println!("PAP_FROZEN_ENTRYPOINT_BINDING=PASS entries=3 digest_elf_checked=true retained_fd_identity_bound=true fixed_path_recheck=true replacement_rejected=true extra_root_entry_rejected=true recovery_verified=true noexec=true");
         if !matches!(fs::symlink_metadata("/usr"), Err(e) if e.kind()==std::io::ErrorKind::NotFound)
         {
             return Err("unexpected host interpreter path".into());
         }
-        println!("PAP_FROZEN_PACKAGE_MOUNT=PASS entries=52 mounts=3 package_identity_bound=true noexec=true superblock_ro=true kernel_create_denied=EROFS replacement_rejected=true extra_root_entry_rejected=true root_budget_verified=true recovery_verified=true host_usr_absent=true");
+        println!("PAP_FROZEN_PACKAGE_MOUNT=PASS entries=52 mounts=7 package_identity_bound=true original_noexec=true superblock_ro=true kernel_create_denied=EROFS replacement_rejected=true extra_root_entry_rejected=true root_budget_verified=true recovery_verified=true host_usr_absent=true");
         Ok(())
     }
 

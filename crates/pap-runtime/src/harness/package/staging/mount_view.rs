@@ -58,7 +58,7 @@ impl TreeIdentity {
             && self.gid == other.gid
     }
 
-    fn same_backing_inode(self, other: Self) -> bool {
+    pub(super) fn same_backing_inode(self, other: Self) -> bool {
         self.device == other.device
             && self.inode == other.inode
             && self.uid == other.uid
