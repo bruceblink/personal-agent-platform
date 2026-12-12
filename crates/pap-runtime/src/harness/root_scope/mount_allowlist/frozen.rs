@@ -9,9 +9,10 @@ use super::{
     DirectoryIdentity, MountAllowlistError, MountRecord, RootScope, SupervisorScope,
     PROC_SUPER_MAGIC, TMPFS_MAGIC,
 };
+use crate::harness::namespace::{current_procfs, proc_directory};
 use crate::harness::package::{BoundEntrypoints, ReadOnlyPreparedLayout};
 use rustix::fs::{
-    fstatfs, fstatvfs, openat2, statx, AtFlags, FileType, Mode, OFlags, ResolveFlags,
+    fstatfs, fstatvfs, openat, openat2, statx, AtFlags, FileType, Mode, OFlags, ResolveFlags,
     StatVfsMountFlags, StatxAttributes, StatxFlags,
 };
 use std::os::fd::OwnedFd;
@@ -536,7 +537,42 @@ pub struct FrozenExecutableView<'binding, 'mount, 'layout> {
     identities: [ExecutableFileIdentity; 3],
 }
 
+fn match_app_server_identity(
+    expected: ExecutableFileIdentity,
+    running: ExecutableFileIdentity,
+) -> Result<(), MountAllowlistError> {
+    if expected != running {
+        return Err(MountAllowlistError::IdentityMismatch);
+    }
+    Ok(())
+}
+
 impl FrozenExecutableView<'_, '_, '_> {
+    /// The retained first alias is the fixed Codex executable, not the
+    /// exec-server or bwrap helper. Observe the kernel executable object
+    /// of a live child owned by the trusted supervisor. No bare PID or FD
+    /// is available to public callers; this is not atomic exec evidence.
+    pub(in crate::harness) fn observe_owned_app_server(
+        &self,
+        pid: u32,
+    ) -> Result<(), MountAllowlistError> {
+        let expected = self.identities[0];
+        let proc = current_procfs()?;
+        let process = proc_directory(&proc, &pid.to_string())?;
+        for _ in 0..2 {
+            match_app_server_identity(expected, observe_exec_file(&self.files[0])?)?;
+            // Follow only the fixed, kernel-provided exe magic link.
+            let running = openat(
+                &process,
+                "exe",
+                OFlags::PATH | OFlags::CLOEXEC,
+                Mode::empty(),
+            )?;
+            match_app_server_identity(expected, observe_exec_file(&running)?)?;
+        }
+        match_app_server_identity(expected, observe_exec_file(&self.files[0])?)
+    }
+
     pub fn count(&self) -> usize {
         self.files.len()
     }

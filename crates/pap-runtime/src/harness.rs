@@ -4,6 +4,8 @@
 //! evidence. No process launcher, credential access, real model, or tool I/O
 //! is present in this module.
 #[cfg(target_os = "linux")]
+pub mod app_server_launch;
+#[cfg(target_os = "linux")]
 pub mod child_profile;
 #[cfg(target_os = "linux")]
 pub mod fd_boundary;
