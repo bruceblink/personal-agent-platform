@@ -35,6 +35,10 @@ fn main() -> std::process::ExitCode {
         stage
             .verify_integrity()
             .map_err(|e| format!("staging recheck failed: {e:?}"))?;
+        stage
+            .verify_executable_profiles()
+            .map_err(|e| format!("entrypoint profile: {e:?}"))?;
+        println!("PAP_STAGED_EXECUTABLE_PROFILE=PASS entries=3");
         Ok((stage.entries(), stage.payload_bytes()))
     };
     match result() {

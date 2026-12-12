@@ -188,6 +188,20 @@ impl<'a> FrozenPackageMount<'a> {
         Ok(result)
     }
 
+    /// Verify the fixed three ELF profiles while the installation remains
+    /// frozen and noexec. No executable descriptor or launch token escapes.
+    pub fn verify_executable_profiles(
+        &self,
+        scope: &SupervisorScope,
+        root: &RootScope,
+    ) -> Result<(), MountAllowlistError> {
+        self.recheck(scope, root)?;
+        self.layout
+            .verify_executable_profiles()
+            .map_err(MountAllowlistError::Package)?;
+        self.recheck(scope, root)
+    }
+
     pub fn recheck(
         &self,
         scope: &SupervisorScope,
