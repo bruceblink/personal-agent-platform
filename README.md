@@ -130,7 +130,7 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked -- --snapshot /path/t
 - [x] Phase 1-S2 — CLI 合同与完整回归（PR #16、#17、#18）。
 - [x] 主线并发竞争回归修复与验收（PR #19）。
 - [x] Phase 1-S3 — Capability Gateway 与 Tasks/System（PR #23，主线验收通过）。
-- [ ] **Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期：** S4-A 已验收；S4-B 传输、发行包校验和归档密封已验收，安全暂存、真实只读 tmpfs、最小权限布局冻结、独占直接子进程、namespace 身份、固定子进程降权/资源核验、继承 FD 边界、root/cwd 身份、固定合成根挂载白名单、冻结包挂载合同及固定 Loopback 网络拓扑与单播策略路由核验、固定执行入口 ELF 格式核验与固定合成程序最小执行验证、固定合成可执行安装冻结与运行时身份核验已验收；真实 Harness 最小执行入口、可信隔离 Launcher、持续网络/FD 安全、aggregate 资源限额、独占 supervisor 及 driver 待完成，保留 S4-C/D。
+- [ ] **Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期：** S4-A 已验收；S4-B 传输、发行包校验和归档密封已验收，安全暂存、真实只读 tmpfs、最小权限布局冻结、独占直接子进程、namespace 身份、固定子进程降权/资源核验、继承 FD 边界、root/cwd 身份、固定合成根挂载白名单、冻结包挂载合同及固定 Loopback 网络拓扑与单播策略路由核验、固定执行入口 ELF 格式核验与固定合成程序最小执行验证、固定合成可执行安装冻结与运行时身份核验、固定发行包执行前入口身份绑定已验收；可信隔离 Launcher、持续网络/FD 安全、aggregate 资源限额、独占 supervisor 及 driver 待完成，保留 S4-C/D。
 - [ ] Phase 1-S5 — Manager、REST/CLI 与 SSE。
 - [ ] Phase 1-S6 — 持久化调度器。
 - [ ] Phase 1-S7 — 完整 MVP 验收。
@@ -219,6 +219,7 @@ events/get 仅接受可信 host 提供的稳定独立 rollback-mode 快照，最
 - [Phase 1-S4-B 固定执行入口 ELF 格式核验](docs/PHASE-1-S4-B-EXECUTABLE-PROFILE-ACCEPTANCE.md)
 - [Phase 1-S4-B 固定合成程序最小执行验证](docs/PHASE-1-S4-B-SYNTHETIC-MINIMAL-ENTRY-ACCEPTANCE.md)
 - [Phase 1-S4-B 固定合成可执行安装冻结与运行时身份核验](docs/PHASE-1-S4-B-SYNTHETIC-FROZEN-IDENTITY-ACCEPTANCE.md)
+- [Phase 1-S4-B 固定发行包执行前入口身份绑定](docs/PHASE-1-S4-B-FROZEN-ENTRYPOINT-BINDING-ACCEPTANCE.md)
 - [Phase 1-S4 Harness 验收](docs/PHASE-1-S4-HARNESS-ACCEPTANCE.md)
 - [Phase 1-S3 Capability Gateway 验收](docs/PHASE-1-S3-GATEWAY-ACCEPTANCE.md)
 - [领域与授权合同](docs/DOMAIN-CONTRACTS.md)

@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定发行包执行前入口身份绑定
 
-日期：2026-12-12。状态：本地实现候选，待精确候选普通复审、适用 PR CI、合并及主线实际隔离验收。基线为 PR #56 验收收口后的 main 68689f60b1c5e7e2cf153ef53af0bdc9f3021f36（tree 651b2625f4e241ece2eb09f0565a88484f6c489a）。
+日期：2026-12-12。状态：本子切片已验收关闭；不关闭完整 S4-B。基线为 PR #56 验收收口后的 main 68689f60b1c5e7e2cf153ef53af0bdc9f3021f36（tree 651b2625f4e241ece2eb09f0565a88484f6c489a）。
 
 ## 范围与合同
 
@@ -32,3 +32,22 @@ PRIVILEGED_PROBE_EXIT=0
 ## 退出条件
 
 精确候选普通源码审查、三平台 Rust CI、Linux/macOS Desktop CI 后才允许合并。合并后须实际核对主线新增 PAP_FROZEN_ENTRYPOINT_BINDING=PASS 及全部既有实际特权探针和桌面门禁，才关闭本执行前身份绑定子切片。若发现阻塞缺陷，独立修复或必要时回退本候选。后续需可信的实际执行入口与 Launcher、独占 supervisor、持续隔离、资源总量、完整进程树回收和协议 driver。完整 S4-B、真实 Harness 执行权限及 S5/D4 尚未关闭。
+
+## 2026-12-12 PR 与主线最终验收
+
+- [PR #57](https://github.com/bruceblink/personal-agent-platform/pull/57) 精确候选 head `b56eaf66ee01273d6683f150535ef057f3ef8e4e`、base `68689f60b1c5e7e2cf153ef53af0bdc9f3021f36`。完整八文件候选 tree `7e4999a803096b7d8007e2b8e41c09965fe6901e` 与实际 Sprite 受测树一致。普通代码复核 [6311968339](https://github.com/bruceblink/personal-agent-platform/pull/57#pullrequestreview-6311968339) 与自动代码审查均完成，自动代码审查明确无发现及无未解决发现；无 review threads。独立 Security Review 已完成，但未提供独立发现计数；按现行治理政策不作为独立强制门禁。
+- 候选 [Rust CI 48953064033](https://github.com/bruceblink/personal-agent-platform/actions/runs/48953064033) 与 [Desktop CI 48953063969](https://github.com/bruceblink/personal-agent-platform/actions/runs/48953063969) 全部成功。Linux Workspace258+parser3+entry binding 负向测试、macOS/Windows各144、Desktop两平台各27、Linux原生D1/D2/D3/WAL/X11/fixture bytes通过；PR 专用特权作业按合同 skipped，不计为通过。
+- Rebase 合并为 main `aef973325206e645d398836362c9bf16a43471f7`，源分支已清理。主线 [Rust CI 48961385234](https://github.com/bruceblink/personal-agent-platform/actions/runs/48961385234) 五作业成功，Linux Workspace258/258、mount parser3/3、合成入口2/2、macOS/Windows各144/144；固定协议 [job 150591162997](https://github.com/bruceblink/personal-agent-platform/actions/runs/48961385234/job/150591162997) 成功。
+- [Desktop CI 48961385249](https://github.com/bruceblink/personal-agent-platform/actions/runs/48961385249) 两平台各27/27；Linux [job 150591163128](https://github.com/bruceblink/personal-agent-platform/actions/runs/48961385249/job/150591163128) 原生D1导航、D2交互、D3历史交互与 fixture bytes 不变均通过；macOS构建和测试成功，macOS原生窗口未实测。
+- [主线特权 job 150591162926](https://github.com/bruceblink/personal-agent-platform/actions/runs/48961385234/job/150591162926) 原始日志包含：
+
+```text
+PAP_FROZEN_EXECUTABLE_PROFILE=PASS entries=3 noexec=true
+PAP_FROZEN_ENTRYPOINT_BINDING=PASS entries=3 digest_elf_checked=true retained_fd_identity_bound=true fixed_path_recheck=true replacement_rejected=true extra_root_entry_rejected=true recovery_verified=true noexec=true
+PAP_FROZEN_PACKAGE_MOUNT=PASS entries=52 mounts=3 package_identity_bound=true noexec=true superblock_ro=true kernel_create_denied=EROFS replacement_rejected=true extra_root_entry_rejected=true root_budget_verified=true recovery_verified=true host_usr_absent=true
+PAP_SYNTHETIC_ROOT_FROZEN=PASS root_mount_ro=true superblock_ro=true kernel_write_denied=EROFS
+PAP_SYNTHETIC_FROZEN_IDENTITY=PASS root_mount_ro=true superblock_ro=true kernel_write_denied=EROFS running_image_bound=true same_bytes_other_inode_rejected=true both_children_reaped=true reaped_child_rejected=true
+PAP_SYNTHETIC_MINIMAL_ENTRY=PASS fixed_image=true wrong_digest_rejected=true readiness=true fixed_profile=true stdio_verified=true root_mounts_verified=true loopback_verified=true natural_direct_child_reaped=true image_unchanged=true
+```
+
+结论：只关闭固定发行包执行前入口身份绑定子切片。固定发行包原安装仍 readonly/noexec；本切片未运行任何 Codex 包内程序，不证明真实 App Server 启动、可信 Launcher、持续隔离或完整进程树回收。下一切片采用 ADR 0008 的固定三入口只读执行别名与受控 Launcher，先在独立 Linux namespace 中执行固定 Codex `--version`/App Server 本地合成协议，不接真实账户、API key 或外部模型。若门禁失败，保持 noexec 并停止，不回退已验收的包身份绑定。
