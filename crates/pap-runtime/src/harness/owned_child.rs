@@ -7,6 +7,7 @@
 //! A direct-child exit is NOT a ResourcesReclaimed or task-result token.
 use super::child_profile::{self, ProfileError};
 use super::fd_boundary::{self, FdBoundaryError, PipeContract};
+use super::loopback::{LoopbackError, LoopbackScope};
 use super::namespace::{NamespaceError, SupervisorScope};
 use super::root_scope::{MountAllowlistError, RootScope, RootScopeError, SyntheticMountAllowlist};
 use super::transport::{StdioTransport, TransportError, TransportLimits, MAX_POLL_WAIT};
@@ -36,6 +37,7 @@ pub enum ChildError {
     TransportAlreadyTaken,
     Transport(TransportError),
     Namespace(NamespaceError),
+    Loopback(LoopbackError),
     Profile(ProfileError),
     FdBoundary(FdBoundaryError),
     RootScope(RootScopeError),
@@ -260,6 +262,21 @@ impl OwnedDirectChild {
         let result = mounts.observe_owned_pid(scope, root, self.child.id());
         self.verify_filesystem_scope(scope, root)?;
         result.map_err(ChildError::MountAllowlist)
+    }
+
+    /// Observe loopback-only topology while this actual live child is in
+    /// the fixed credential and supervisor namespace profile. The scope
+    /// recheck reads all kernel link/address/route tables; it is not a
+    /// socket authorization or continuous network enforcement.
+    pub fn verify_loopback_scope(
+        &mut self,
+        scope: &SupervisorScope,
+        network: &LoopbackScope,
+    ) -> Result<(), ChildError> {
+        self.verify_fixed_profile(scope)?;
+        let result = network.recheck(scope);
+        self.verify_fixed_profile(scope)?;
+        result.map_err(ChildError::Loopback)
     }
 
     /// Consume the three piped endpoints once. Failure never releases child
