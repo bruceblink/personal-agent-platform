@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定执行入口 ELF 格式核验
 
-日期：2026-12-12。状态：实现候选，Sprite 本地验收通过，待普通复审、适用 PR CI、合并及真实主线验收。前置 PR #49 主线 341c423a128c1e8b539dc1bb470f0d54c6a8421d 两套 CI 及实际网络门禁已通过，纯文档 PR #50 收口为 main 4206d46d84b066d402efd230882e2ed42118be11（tree 8f7fa709f4b370d700016ff409c55c7efc88fc39）。本切片是受控最小执行入口的前置格式核验，不关闭整个执行入口或完整 S4-B。
+日期及验收关闭日期：2026-12-12。状态：本 ELF 格式核验子切片已验收关闭。PR #51 head `ca2382f838f090f150618a4f03c786ae801943f9` 合并为 main `db8a16057b9dab5f3a3f6e05d5e62958d49abff8`；tree `61d43daa7d20b5b23fa084176770ce9fadb5f62b` 与候选一致。完整最小执行入口和 S4-B 尚未关闭。以下保留原候选及本地验收历史。
 
 ## 合同
 
@@ -26,3 +26,21 @@ PINNED_PACKAGE_STAGING=PASS entries=52 payload_bytes=540530246
 ```
 
 本地未运行需要私有 procfs、pivot_root 与真实只读挂载的完整特权入口探针，不宣称 PAP_FROZEN_EXECUTABLE_PROFILE=PASS。需新精确候选普通审查、适用 PR CI、合并后实际主线全部门禁；完整最小执行入口、可信 Launcher、独占 Supervisor、aggregate 资源限制、持续网络/FD 安全及协议 driver 仍待验收，不改变 S4-C/D、S5/D4 依赖。
+
+
+## 2026-12-12 主线正式验收与收口
+
+[PR #51](https://github.com/bruceblink/personal-agent-platform/pull/51) 固定执行入口 ELF 格式核验子切片已验收关闭。main `db8a16057b9dab5f3a3f6e05d5e62958d49abff8`，[Rust CI 48924871625](https://github.com/bruceblink/personal-agent-platform/actions/runs/48924871625) 五作业通过，Linux Workspace254+parser3、macOS/Windows各144、固定协议10项；[Desktop CI 48924871652](https://github.com/bruceblink/personal-agent-platform/actions/runs/48924871652) 两平台各27，Linux 原生 D1/D2/D3、WAL 和快照字节完整性通过。[真实特权 job150472792739](https://github.com/bruceblink/personal-agent-platform/actions/runs/48924871625/job/150472792739) 实际验证 `PAP_FROZEN_EXECUTABLE_PROFILE=PASS entries=3 noexec=true`，保留全部旧挂载、namespace、profile、FD、root/cwd、网络验收。该结果只证明固定 ELF 格式和冻结安装绑定，不证明实际执行、可信 Launcher 或完整隔离。
+
+- 合并前 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/48918048692) 和 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/48918048686) 全部适用作业通过；普通自动审查对精确 head 无发现，无未解决线程。非强制 Security Review 不作独立通过结论。PR main-only 作业 skipped 不计实际通过。
+- 候选 94 个工程/验收 blob 与 Sprite 一致，合并树与候选一致；源分支已清理。[补充原生窗口验收](https://github.com/bruceblink/personal-agent-platform/pull/51#pullrequestreview-6309735821)、[合并回执](https://github.com/bruceblink/personal-agent-platform/pull/51#issuecomment-7643352877)。
+- main 5/5 Rust 作业和 2/2 Desktop 作业实际通过；固定协议 job150472793023 十项 PASS。Linux Desktop job150472792922 原生 D1/D2/D3、WAL header/sidecar 拒绝与 fixture bytes unchanged PASS；macOS Desktop job150472792707 27/27。
+- 主线特权 job150472792739 的实际标记：
+
+```text
+PAP_FROZEN_EXECUTABLE_PROFILE=PASS entries=3 noexec=true
+PAP_FROZEN_PACKAGE_MOUNT=PASS entries=52 mounts=3 package_identity_bound=true noexec=true superblock_ro=true kernel_create_denied=EROFS replacement_rejected=true extra_root_entry_rejected=true root_budget_verified=true recovery_verified=true host_usr_absent=true
+PAP_OWNED_LOOPBACK_SCOPE=PASS pid1=true private_namespace=true owned_child_profile=true stdio_verified=true direct_child_reaped=true
+```
+
+- 关闭本子切片，下一步是独立的受控最小执行验证；固定合成程序先行，不启动真实发行包，不改变原冻结 noexec 合同。仍需可信 Launcher、独占 supervisor、aggregate 资源、持续网络/FD 安全、协议 driver 与真实回收证据。
