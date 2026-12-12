@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定合成可执行安装冻结与运行时身份核验
 
-日期：2026-12-12。状态：本地实现候选，待精确候选普通审查、PR CI、合并及主线实际隔离验收。基线为 PR #54 文档收口后 main d446e3be4185c53ac540e20b082684e57a60131c（tree bf439162ae49a59277d1c8e885821ead3762f84c）。
+日期：2026-12-12。状态：本子切片已验收关闭；不关闭完整 S4-B。基线为 PR #54 文档收口后 main d446e3be4185c53ac540e20b082684e57a60131c（tree bf439162ae49a59277d1c8e885821ead3762f84c）。
 
 ## 范围与合同
 
@@ -29,3 +29,20 @@ PRIVILEGED_PROBE_EXIT=1
 ## 退出条件
 
 精确候选必须完成普通源码审查、三平台 Rust CI、Linux/macOS Desktop CI；主线真实特权作业需实际出现 PAP_SYNTHETIC_ROOT_FROZEN=PASS、PAP_SYNTHETIC_FROZEN_IDENTITY=PASS（运行中身份绑定、同字节不同 inode 拒绝、两个直接子进程回收与回收后拒绝）以及原 PAP_SYNTHETIC_MINIMAL_ENTRY=PASS 和 PAP_SYNTHETIC_ENTRY_OUTER_UNCHANGED=PASS。不得用部分冻结 PASS 代替运行时身份验收。历史固定协议、挂载和桌面实际门禁保留。遇到实质缺陷通过独立修复或回退本候选，不回退已关闭子切片。完整 S4-B、真实 Harness Launcher/supervisor 与 S5/D4 均未关闭。
+
+## 2026-12-12 最终 PR 与主线验收
+
+- [PR #55](https://github.com/bruceblink/personal-agent-platform/pull/55) 精确 head `0720e2257bb5fb8420a95be4ede2e975c6b5b1a4`、base `d446e3be4185c53ac540e20b082684e57a60131c`。本地与远端七文件候选 tree `4cdb786edf3dd4c0d903ca4ae798c9d792ac8235` 一致。普通源码复核 [6311630642](https://github.com/bruceblink/personal-agent-platform/pull/55#pullrequestreview-6311630642) 和最终复审 [6311868861](https://github.com/bruceblink/personal-agent-platform/pull/55#pullrequestreview-6311868861) 已登记，未发现阻塞缺陷，未解决 review threads 为零；自动普通审查与独立 Security Review 仍 running，未计为通过。
+- 精确候选 [Rust CI 48946446035](https://github.com/bruceblink/personal-agent-platform/actions/runs/48946446035) 与 [Desktop CI 48946446025](https://github.com/bruceblink/personal-agent-platform/actions/runs/48946446025) 实际成功。Linux 257+parser3+example2、macOS/Windows 各144、Desktop 两平台各27、Linux 原生 D1/D2/D3/WAL/X11/fixture bytes 通过；两个 main 专用特权作业 skipped，不计为通过。额外 Sprite 同 UID 固定程序与同字节副本的实际 O_PATH /proc/PID/exe 身份比较、自然退出与回收通过，不替代降权隔离验收。
+- Rebase 合并为 main `cba36df1cf68298733a62b88699e48155af42d27`，实际 fetch tree 与受测候选一致、diff 为空，源分支已清理。主线 [Rust CI 48951062972](https://github.com/bruceblink/personal-agent-platform/actions/runs/48951062972) 五作业全部通过：Linux Workspace 257/257、挂载 parser 3/3、合成例程 2/2、macOS/Windows 各144/144，零失败零忽略。固定协议 [job 150558147400](https://github.com/bruceblink/personal-agent-platform/actions/runs/48951062972/job/150558147400) 原始日志十项 PASS。
+- [Desktop CI 48951062993](https://github.com/bruceblink/personal-agent-platform/actions/runs/48951062993) 两平台各27/27，Linux [job 150558147213](https://github.com/bruceblink/personal-agent-platform/actions/runs/48951062993/job/150558147213) 原生 D1/D2/D3、WAL header/sidecar 拒绝、X11 重复启动、fixture bytes 不变均有实际 PASS；macOS 构建和测试成功，原生窗口未实测。
+- [主线特权 job 150558147588](https://github.com/bruceblink/personal-agent-platform/actions/runs/48951062972/job/150558147588) 实际保留全部历史 mount、namespace、profile、FD、root/cwd、固定 ELF、冻结发行包及 loopback 证据，新增原始日志（UTC）如下。
+
+```text
+2026-12-12T08:16:51.1843665Z PAP_SYNTHETIC_ROOT_FROZEN=PASS root_mount_ro=true superblock_ro=true kernel_write_denied=EROFS
+2026-12-12T08:16:51.2033110Z PAP_SYNTHETIC_FROZEN_IDENTITY=PASS root_mount_ro=true superblock_ro=true kernel_write_denied=EROFS running_image_bound=true same_bytes_other_inode_rejected=true both_children_reaped=true reaped_child_rejected=true
+2026-12-12T08:16:51.2034713Z PAP_SYNTHETIC_MINIMAL_ENTRY=PASS fixed_image=true wrong_digest_rejected=true readiness=true fixed_profile=true stdio_verified=true root_mounts_verified=true loopback_verified=true natural_direct_child_reaped=true image_unchanged=true
+2026-12-12T08:16:51.2123061Z PAP_SYNTHETIC_ENTRY_OUTER_UNCHANGED=PASS
+```
+
+仅关闭本固定合成子切片。Sprite 缺少 CAP_SYS_PTRACE 的失败记录保留。实际发行包仍为 readonly/noexec，未开启真实 Harness 执行权限。下一切片为真实 Harness 最小执行入口的固定发行包执行前身份绑定，之后可信 Launcher、独占 supervisor、持续网络/FD 隔离、aggregate 资源限制、完整进程树回收和协议 driver。若后续发现实质缺陷或证据不符，重开本子切片，提交独立修复或必要时回退 PR #55，不回退既有验收成果。纯文档收口遵循既定过滤规则，不把未触发代码 CI 当作通过。
