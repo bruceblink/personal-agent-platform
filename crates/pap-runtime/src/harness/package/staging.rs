@@ -15,6 +15,7 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::os::fd::{AsFd, OwnedFd};
 
+mod elf_profile;
 mod install_layout;
 mod manifest;
 pub use install_layout::{PreparedPackageLayout, ReadOnlyPreparedLayout};
@@ -53,6 +54,7 @@ pub enum StageError {
     ReadOnlyMountRequired,
     DedicatedInstallMountRequired,
     InvalidInstallLayout,
+    InvalidExecutableProfile,
     Io(io::ErrorKind),
 }
 impl From<io::Error> for StageError {
@@ -86,6 +88,15 @@ impl StagedPackage {
     pub fn verify_integrity(&self) -> Result<(), StageError> {
         self.identity.check_root(&self.root)?;
         verify_tree(&self.root, manifest::ENTRIES)
+    }
+
+    /// Read-only diagnostic of the fixed pinned entrypoint ELF profile.
+    /// The stage remains non-executable and requires an exclusive trusted
+    /// parent. This is not a launch authorization.
+    pub fn verify_executable_profiles(&self) -> Result<(), StageError> {
+        self.verify_integrity()?;
+        install_layout::verify_executable_profiles(&self.root, self.identity, false)?;
+        self.verify_integrity()
     }
 
     /// Project the fixed minimal permissions only on a trusted host's

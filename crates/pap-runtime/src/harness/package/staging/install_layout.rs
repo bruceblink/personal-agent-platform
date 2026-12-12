@@ -203,6 +203,35 @@ fn project_modes(
     Ok(())
 }
 
+pub(super) fn verify_executable_profiles(
+    root: &OwnedFd,
+    identity: TreeIdentity,
+    prepared: bool,
+) -> Result<(), StageError> {
+    identity.check_root(root)?;
+    for path in EXECUTABLES {
+        let entry = manifest::ENTRIES
+            .iter()
+            .find(|e| e.path == path && !e.directory)
+            .ok_or(StageError::InvalidInstallLayout)?;
+        let (parent, name) = parent_dir(root, path)?;
+        let mut file = open_file(&parent, name)?;
+        identity.check_member(&file)?;
+        let mode = if prepared { 0o555 } else { FINAL_FILE };
+        mode_matches(&file, false, mode, Some(entry.size))?;
+        if super::verify_file(file.try_clone()?, entry.size, false, entry.content_sha256)
+            .map_err(|_| StageError::InvalidTree)?
+            != entry.size
+        {
+            return Err(StageError::InvalidTree);
+        }
+        super::elf_profile::verify(&mut file, entry.size)?;
+        identity.check_member(&file)?;
+        mode_matches(&file, false, mode, Some(entry.size))?;
+    }
+    identity.check_root(root)
+}
+
 fn verify_layout(root: &OwnedFd, entries: &[Entry]) -> Result<(), StageError> {
     verify_tree_modes(root, entries, directory_mode, file_mode)
 }
@@ -267,6 +296,12 @@ pub struct ReadOnlyPreparedLayout {
 }
 
 impl ReadOnlyPreparedLayout {
+    pub(in crate::harness) fn verify_executable_profiles(&self) -> Result<(), StageError> {
+        require_dedicated_mount(&self.root, self.identity, true)?;
+        verify_executable_profiles(&self.root, self.identity, true)?;
+        require_dedicated_mount(&self.root, self.identity, true)
+    }
+
     /// Bind a separately opened fixed installation root to this exact
     /// frozen mount and backing inode. Never accept an equivalent copy,
     /// bind alias, or caller-supplied serialized identity as evidence.

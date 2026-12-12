@@ -121,6 +121,10 @@ mod linux {
             RootScope::verify_current(&scope, outer).map_err(|e| format!("private root: {e:?}"))?;
         let installed = FrozenPackageMount::verify_current(&scope, &root, &frozen)
             .map_err(|e| format!("fixed installation: {e:?}"))?;
+        installed
+            .verify_executable_profiles(&scope, &root)
+            .map_err(|e| format!("frozen entrypoint profiles: {e:?}"))?;
+        println!("PAP_FROZEN_EXECUTABLE_PROFILE=PASS entries=3 noexec=true");
         let package = directory(Path::new("/opt/codex-package"))?;
         // Actual write denial, even for the trusted root supervisor.
         if !matches!(
