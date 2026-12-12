@@ -8,7 +8,7 @@ use super::{
     DirectoryIdentity, MountAllowlistError, MountRecord, RootScope, SupervisorScope,
     PROC_SUPER_MAGIC, TMPFS_MAGIC,
 };
-use crate::harness::package::ReadOnlyPreparedLayout;
+use crate::harness::package::{BoundEntrypoints, ReadOnlyPreparedLayout};
 use rustix::fs::{
     fstatfs, fstatvfs, openat2, Dir, Mode, OFlags, ResolveFlags, StatVfsMountFlags, StatxAttributes,
 };
@@ -202,6 +202,25 @@ impl<'a> FrozenPackageMount<'a> {
         self.recheck(scope, root)
     }
 
+    /// Bind the three fixed digest/ELF-verified entrypoints to this exact
+    /// frozen installation. This cannot launch, remount or export FDs.
+    pub fn bind_entrypoints(
+        &self,
+        scope: &SupervisorScope,
+        root: &RootScope,
+    ) -> Result<FrozenEntrypointBinding<'_, 'a>, MountAllowlistError> {
+        self.recheck(scope, root)?;
+        let binding = FrozenEntrypointBinding {
+            mount: self,
+            images: self
+                .layout
+                .bind_entrypoints()
+                .map_err(MountAllowlistError::Package)?,
+        };
+        binding.recheck(scope, root)?;
+        Ok(binding)
+    }
+
     pub fn recheck(
         &self,
         scope: &SupervisorScope,
@@ -225,6 +244,40 @@ impl<'a> FrozenPackageMount<'a> {
         verify_table(&read_mountinfo(std::process::id())?, &ids)?;
         root.recheck(scope)?;
         Ok(())
+    }
+}
+
+/// Point-in-time pre-execution identity evidence, tied to the retained
+/// frozen layout and verified mount. Not a launch permit or executable FD.
+pub struct FrozenEntrypointBinding<'mount, 'layout> {
+    mount: &'mount FrozenPackageMount<'layout>,
+    images: BoundEntrypoints,
+}
+
+impl FrozenEntrypointBinding<'_, '_> {
+    pub fn count(&self) -> usize {
+        self.images.count()
+    }
+
+    pub fn recheck(
+        &self,
+        scope: &SupervisorScope,
+        root: &RootScope,
+    ) -> Result<(), MountAllowlistError> {
+        self.mount.recheck(scope, root)?;
+        let (ids, opened) = observe_installed()?;
+        if ids != self.mount.ids {
+            return Err(MountAllowlistError::ScopeChanged);
+        }
+        self.mount
+            .layout
+            .recheck_entrypoints(&opened, &self.images)
+            .map_err(MountAllowlistError::Package)?;
+        if observe_installed()?.0 != ids {
+            return Err(MountAllowlistError::ScopeChanged);
+        }
+        verify_table(&read_mountinfo(std::process::id())?, &ids)?;
+        root.recheck(scope).map_err(MountAllowlistError::Root)
     }
 }
 
