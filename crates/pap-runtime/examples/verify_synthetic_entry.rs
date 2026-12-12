@@ -5,13 +5,17 @@
 mod linux {
     use pap_runtime::harness::{
         loopback::LoopbackScope,
-        namespace::{NamespaceSnapshot, SupervisorScope},
-        owned_child::{DirectChildExit, DirectChildState, OwnedDirectChild},
+        namespace::{NamespaceError, NamespaceSnapshot, SupervisorScope},
+        owned_child::{
+            ChildError, DirectChildExit, DirectChildState, ExecutableIdentityError,
+            OwnedDirectChild,
+        },
         root_scope::{OuterRoot, RootScope, SyntheticMountAllowlist},
         transport::{StdioTransport, TransportLimits},
         DecodeLimits, FrameKind,
     };
     use rustix::fs::{open, openat2, Mode, OFlags, ResolveFlags};
+    use rustix::io::Errno;
     use sha2::{Digest, Sha256};
     use std::{
         fs::{File, Metadata},
@@ -22,7 +26,19 @@ mod linux {
     };
 
     const NAME: &str = "entry-fixture";
-    const PATH: &str = "/entry-fixture";
+    #[derive(Clone, Copy)]
+    enum Fixture {
+        Expected,
+        SameBytesCopy,
+    }
+    impl Fixture {
+        fn path(self) -> &'static str {
+            match self {
+                Self::Expected => "/entry-fixture",
+                Self::SameBytesCopy => "/entry-fixture-copy",
+            }
+        }
+    }
     const MAX_IMAGE_BYTES: u64 = 65536;
     const READY: &[u8] = b"{\"method\":\"pap/fixtureReady\",\"params\":{}}\n";
     type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -56,7 +72,7 @@ mod linux {
             size: m.len(),
         })
     }
-    fn observe_entry(root: &OwnedFd, digest: &str) -> Result<Identity> {
+    fn observe_entry(root: &OwnedFd, digest: &str) -> Result<(Identity, File)> {
         if !valid_digest(digest) {
             return Err("invalid trusted fixture digest".into());
         }
@@ -92,12 +108,12 @@ mod linux {
         {
             return Err("fixed synthetic entry content or identity mismatch".into());
         }
-        Ok(before)
+        Ok((before, file))
     }
 
     // Not a production launch API. The trusted disposable CI parent owns
     // this one fixed process, root, mount setup and namespace teardown.
-    fn spawn_fixture() -> Result<OwnedDirectChild> {
+    fn spawn_fixture(fixture: Fixture) -> Result<OwnedDirectChild> {
         let child = Command::new("/usr/bin/prlimit")
             .args([
                 "--cpu=120:120",
@@ -114,7 +130,7 @@ mod linux {
                 "--inh-caps=-all",
                 "--ambient-caps=-all",
                 "--no-new-privs",
-                PATH,
+                fixture.path(),
             ])
             .env_clear()
             .current_dir("/work")
@@ -180,43 +196,46 @@ mod linux {
         }
     }
 
-    fn verify(ns: &str, outer: &str, digest: &str) -> Result<()> {
-        // Fail before any fixed-path open or launch when not the private PID1.
-        let baseline = NamespaceSnapshot::from_trusted_handoff(ns)
-            .map_err(|e| format!("namespace baseline: {e:?}"))?;
-        let outer =
-            OuterRoot::from_trusted_handoff(outer).map_err(|e| format!("root baseline: {e:?}"))?;
-        let scope = SupervisorScope::verify_current(baseline)
-            .map_err(|e| format!("supervisor rejected: {e:?}"))?;
-        let root = RootScope::verify_current(&scope, outer)
-            .map_err(|e| format!("root rejected: {e:?}"))?;
-        let mounts = SyntheticMountAllowlist::verify_current(&scope, &root)
-            .map_err(|e| format!("synthetic mounts rejected: {e:?}"))?;
-        let network = LoopbackScope::verify_current(&scope)
-            .map_err(|e| format!("loopback rejected: {e:?}"))?;
-        let root_fd = open(
-            "/",
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-            Mode::empty(),
-        )?;
-        let identity = observe_entry(&root_fd, digest)?;
-        // Actual content mismatch must fail before a process is started.
-        let wrong = if digest.starts_with('0') {
-            "1".repeat(64)
-        } else {
-            "0".repeat(64)
-        };
-        match observe_entry(&root_fd, &wrong) {
-            Err(e) if e.to_string() == "fixed synthetic entry content or identity mismatch" => {}
-            _ => return Err("wrong synthetic digest was not explicitly rejected".into()),
+    fn require_kernel_readonly(root: &OwnedFd) -> Result<()> {
+        let resolve = ResolveFlags::BENEATH
+            | ResolveFlags::NO_XDEV
+            | ResolveFlags::NO_SYMLINKS
+            | ResolveFlags::NO_MAGICLINKS;
+        // Fixed, non-truncating open and exclusive creation attempts inside
+        // the disposable synthetic root. Any result other than EROFS fails.
+        if !matches!(
+            openat2(
+                root,
+                NAME,
+                OFlags::WRONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW,
+                Mode::empty(),
+                resolve
+            ),
+            Err(Errno::ROFS)
+        ) || !matches!(
+            openat2(
+                root,
+                "pap-frozen-write-probe",
+                OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC | OFlags::NOFOLLOW,
+                Mode::RUSR | Mode::WUSR,
+                resolve
+            ),
+            Err(Errno::ROFS)
+        ) {
+            return Err("synthetic root is not kernel-enforced readonly".into());
         }
-        mounts
-            .recheck(&scope, &root)
-            .map_err(|e| format!("prelaunch mounts changed: {e:?}"))?;
-        network
-            .recheck(&scope)
-            .map_err(|e| format!("prelaunch network changed: {e:?}"))?;
-        let mut owner = spawn_fixture()?;
+        Ok(())
+    }
+
+    fn execute_fixture(
+        scope: &SupervisorScope,
+        root: &RootScope,
+        mounts: &SyntheticMountAllowlist,
+        network: &LoopbackScope,
+        verified_file: &File,
+        fixture: Fixture,
+    ) -> Result<()> {
+        let mut owner = spawn_fixture(fixture)?;
         let mut transport = owner
             .take_transport(TransportLimits {
                 decode: DecodeLimits {
@@ -233,22 +252,96 @@ mod linux {
             .map_err(|e| format!("synthetic transport adoption: {e:?}"))?;
         wait_ready(&mut transport)?;
         owner
-            .verify_stdio_boundary(&scope, &transport)
+            .verify_stdio_boundary(scope, &transport)
             .map_err(|e| format!("synthetic stdio and profile: {e:?}"))?;
         owner
-            .verify_synthetic_mount_allowlist(&scope, &root, &mounts)
+            .verify_synthetic_mount_allowlist(scope, root, mounts)
             .map_err(|e| format!("synthetic child root and mounts: {e:?}"))?;
         owner
-            .verify_loopback_scope(&scope, &network)
+            .verify_loopback_scope(scope, network)
             .map_err(|e| format!("synthetic child loopback: {e:?}"))?;
+        let observed = owner.verify_frozen_synthetic_executable(scope, root, mounts, verified_file);
+        match (fixture, observed) {
+            (Fixture::Expected, Ok(()))
+            | (
+                Fixture::SameBytesCopy,
+                Err(ChildError::ExecutableIdentity(ExecutableIdentityError::RunningMismatch)),
+            ) => {}
+            (_, other) => {
+                return Err(format!("unexpected running executable identity: {other:?}").into())
+            }
+        }
         finish(&mut owner, &mut transport)?;
+        if !matches!(
+            owner.verify_frozen_synthetic_executable(scope, root, mounts, verified_file),
+            Err(ChildError::Namespace(NamespaceError::ChildNotRunning))
+        ) {
+            return Err("reaped child executable observation was not rejected".into());
+        }
+        Ok(())
+    }
+
+    fn verify(ns: &str, outer: &str, digest: &str) -> Result<()> {
+        // Fail before any fixed-path open or launch when not the private PID1.
+        let baseline = NamespaceSnapshot::from_trusted_handoff(ns)
+            .map_err(|e| format!("namespace baseline: {e:?}"))?;
+        let outer =
+            OuterRoot::from_trusted_handoff(outer).map_err(|e| format!("root baseline: {e:?}"))?;
+        let scope = SupervisorScope::verify_current(baseline)
+            .map_err(|e| format!("supervisor rejected: {e:?}"))?;
+        let root = RootScope::verify_current(&scope, outer)
+            .map_err(|e| format!("root rejected: {e:?}"))?;
+        let mounts = SyntheticMountAllowlist::verify_frozen_current(&scope, &root)
+            .map_err(|e| format!("synthetic mounts rejected: {e:?}"))?;
+        let network = LoopbackScope::verify_current(&scope)
+            .map_err(|e| format!("loopback rejected: {e:?}"))?;
+        let root_fd = open(
+            "/",
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )?;
+        let (identity, verified_file) = observe_entry(&root_fd, digest)?;
+        require_kernel_readonly(&root_fd)?;
+        println!("PAP_SYNTHETIC_ROOT_FROZEN=PASS root_mount_ro=true superblock_ro=true kernel_write_denied=EROFS");
+        // Actual content mismatch must fail before a process is started.
+        let wrong = if digest.starts_with('0') {
+            "1".repeat(64)
+        } else {
+            "0".repeat(64)
+        };
+        match observe_entry(&root_fd, &wrong) {
+            Err(e) if e.to_string() == "fixed synthetic entry content or identity mismatch" => {}
+            _ => return Err("wrong synthetic digest was not explicitly rejected".into()),
+        }
+        mounts
+            .recheck(&scope, &root)
+            .map_err(|e| format!("prelaunch mounts changed: {e:?}"))?;
+        network
+            .recheck(&scope)
+            .map_err(|e| format!("prelaunch network changed: {e:?}"))?;
+        execute_fixture(
+            &scope,
+            &root,
+            &mounts,
+            &network,
+            &verified_file,
+            Fixture::Expected,
+        )?;
+        execute_fixture(
+            &scope,
+            &root,
+            &mounts,
+            &network,
+            &verified_file,
+            Fixture::SameBytesCopy,
+        )?;
         mounts
             .recheck(&scope, &root)
             .map_err(|e| format!("final synthetic mounts: {e:?}"))?;
         network
             .recheck(&scope)
             .map_err(|e| format!("final synthetic network: {e:?}"))?;
-        if observe_entry(&root_fd, digest)? != identity {
+        if observe_entry(&root_fd, digest)?.0 != identity {
             return Err("synthetic executable changed during execution".into());
         }
         if !matches!(
@@ -257,6 +350,8 @@ mod linux {
         ) {
             return Err("old root path unexpectedly present".into());
         }
+        require_kernel_readonly(&root_fd)?;
+        println!("PAP_SYNTHETIC_FROZEN_IDENTITY=PASS root_mount_ro=true superblock_ro=true kernel_write_denied=EROFS running_image_bound=true same_bytes_other_inode_rejected=true both_children_reaped=true reaped_child_rejected=true");
         println!("PAP_SYNTHETIC_MINIMAL_ENTRY=PASS fixed_image=true wrong_digest_rejected=true readiness=true fixed_profile=true stdio_verified=true root_mounts_verified=true loopback_verified=true natural_direct_child_reaped=true image_unchanged=true");
         Ok(())
     }

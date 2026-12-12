@@ -17,7 +17,10 @@ use rustix::process::{
     pidfd_open, pidfd_send_signal, waitid, Pid, PidfdFlags, Signal, WaitId, WaitIdOptions,
     WaitIdStatus,
 };
-use std::io;
+use std::{fs::File, io};
+
+mod executable;
+pub use executable::ExecutableIdentityError;
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::process::ExitStatusExt;
 use std::process::Child;
@@ -42,6 +45,7 @@ pub enum ChildError {
     FdBoundary(FdBoundaryError),
     RootScope(RootScopeError),
     MountAllowlist(MountAllowlistError),
+    ExecutableIdentity(ExecutableIdentityError),
     Io(io::ErrorKind),
 }
 
@@ -262,6 +266,28 @@ impl OwnedDirectChild {
         let result = mounts.observe_owned_pid(scope, root, self.child.id());
         self.verify_filesystem_scope(scope, root)?;
         result.map_err(ChildError::MountAllowlist)
+    }
+
+    /// Observe the live child's kernel executable identity against the
+    /// retained digest-verified file in the fixed frozen synthetic root.
+    /// No arbitrary path, PID, spawn capability or authorization token is
+    /// accepted. The trusted host must keep the fixture quiescent.
+    pub fn verify_frozen_synthetic_executable(
+        &mut self,
+        scope: &SupervisorScope,
+        root: &RootScope,
+        mounts: &SyntheticMountAllowlist,
+        verified_file: &File,
+    ) -> Result<(), ChildError> {
+        if !mounts.is_frozen_root() {
+            return Err(ChildError::ExecutableIdentity(
+                ExecutableIdentityError::NotFrozenRoot,
+            ));
+        }
+        self.verify_synthetic_mount_allowlist(scope, root, mounts)?;
+        let result = executable::observe_owned_pid(self.child.id(), verified_file);
+        self.verify_synthetic_mount_allowlist(scope, root, mounts)?;
+        result.map_err(ChildError::ExecutableIdentity)
     }
 
     /// Observe loopback-only topology while this actual live child is in

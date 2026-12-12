@@ -178,9 +178,12 @@ fn read_state(value: &str, readonly: bool) -> bool {
     let opposite = if readonly { "rw" } else { "ro" };
     has_option(value, expected) && !has_option(value, opposite)
 }
-fn verify_record_policy(records: &[MountRecord<'_>; 3]) -> Result<(), MountAllowlistError> {
+fn verify_record_policy(
+    records: &[MountRecord<'_>; 3],
+    frozen_root: bool,
+) -> Result<(), MountAllowlistError> {
     for (index, record) in records.iter().enumerate() {
-        if !read_state(record.options, index == 1)
+        if !read_state(record.options, index == 1 || (index == 0 && frozen_root))
             || !has_option(record.options, "nosuid")
             || !has_option(record.options, "nodev")
             || has_option(record.options, "noexec") != (index == 2)
@@ -189,7 +192,7 @@ fn verify_record_policy(records: &[MountRecord<'_>; 3]) -> Result<(), MountAllow
         }
         // The synthetic /usr bind is readonly at the mount, not necessarily
         // at the superblock. Do not assert global backing immutability.
-        if index != 1 && !read_state(record.super_options, false) {
+        if index != 1 && !read_state(record.super_options, index == 0 && frozen_root) {
             return Err(MountAllowlistError::MountFlagsMismatch);
         }
         if index == 1
@@ -250,7 +253,7 @@ fn read_mountinfo(pid: u32) -> Result<String, MountAllowlistError> {
     }
     String::from_utf8(bytes).map_err(|_| MountAllowlistError::InvalidRecord)
 }
-fn observe_mounts() -> Result<[DirectoryIdentity; 3], MountAllowlistError> {
+fn observe_mounts(frozen_root: bool) -> Result<[DirectoryIdentity; 3], MountAllowlistError> {
     let root = current_root()?;
     let usr = open_fixed(&root, "usr")?;
     let proc = open_fixed(&root, "proc")?;
@@ -266,7 +269,8 @@ fn observe_mounts() -> Result<[DirectoryIdentity; 3], MountAllowlistError> {
         }
         let flags = fstatvfs(fd)?.f_flag;
         if !flags.contains(StatVfsMountFlags::NOSUID | StatVfsMountFlags::NODEV)
-            || flags.contains(StatVfsMountFlags::RDONLY) != (index == 1)
+            || flags.contains(StatVfsMountFlags::RDONLY)
+                != (index == 1 || (index == 0 && frozen_root))
             || flags.contains(StatVfsMountFlags::NOEXEC) != (index == 2)
         {
             return Err(MountAllowlistError::MountFlagsMismatch);
@@ -280,9 +284,13 @@ fn observe_mounts() -> Result<[DirectoryIdentity; 3], MountAllowlistError> {
     ids.try_into()
         .map_err(|_| MountAllowlistError::IdentityMismatch)
 }
-fn verify_table(info: &str, ids: &[DirectoryIdentity; 3]) -> Result<(), MountAllowlistError> {
+fn verify_table(
+    info: &str,
+    ids: &[DirectoryIdentity; 3],
+    frozen_root: bool,
+) -> Result<(), MountAllowlistError> {
     let records = parse_table(info)?;
-    verify_record_policy(&records)?;
+    verify_record_policy(&records, frozen_root)?;
     for (record, identity) in records.iter().zip(ids) {
         if record.id != identity.mount || record.device != identity.object.device {
             return Err(MountAllowlistError::IdentityMismatch);
@@ -295,15 +303,39 @@ fn verify_table(info: &str, ids: &[DirectoryIdentity; 3]) -> Result<(), MountAll
 /// Requires an already verified RootScope and live PID1 supervisor.
 pub struct SyntheticMountAllowlist {
     ids: [DirectoryIdentity; 3],
+    frozen_root: bool,
 }
 impl SyntheticMountAllowlist {
     pub fn verify_current(
         scope: &SupervisorScope,
         root: &RootScope,
     ) -> Result<Self, MountAllowlistError> {
+        Self::verify_mode(scope, root, false)
+    }
+
+    /// The fixed synthetic executable probe freezes the entire tmpfs root
+    /// (including /work). The older writable-root profile remains separate.
+    /// Both the mount and its superblock must be readonly.
+    pub fn verify_frozen_current(
+        scope: &SupervisorScope,
+        root: &RootScope,
+    ) -> Result<Self, MountAllowlistError> {
+        Self::verify_mode(scope, root, true)
+    }
+
+    pub(in crate::harness) fn is_frozen_root(&self) -> bool {
+        self.frozen_root
+    }
+
+    fn verify_mode(
+        scope: &SupervisorScope,
+        root: &RootScope,
+        frozen_root: bool,
+    ) -> Result<Self, MountAllowlistError> {
         root.recheck(scope)?;
         let result = Self {
-            ids: observe_mounts()?,
+            ids: observe_mounts(frozen_root)?,
+            frozen_root,
         };
         result.recheck(scope, root)?;
         Ok(result)
@@ -314,11 +346,15 @@ impl SyntheticMountAllowlist {
         root: &RootScope,
     ) -> Result<(), MountAllowlistError> {
         root.recheck(scope)?;
-        if observe_mounts()? != self.ids {
+        if observe_mounts(self.frozen_root)? != self.ids {
             return Err(MountAllowlistError::ScopeChanged);
         }
-        verify_table(&read_mountinfo(std::process::id())?, &self.ids)?;
-        if observe_mounts()? != self.ids {
+        verify_table(
+            &read_mountinfo(std::process::id())?,
+            &self.ids,
+            self.frozen_root,
+        )?;
+        if observe_mounts(self.frozen_root)? != self.ids {
             return Err(MountAllowlistError::ScopeChanged);
         }
         root.recheck(scope)?;
@@ -331,7 +367,7 @@ impl SyntheticMountAllowlist {
         pid: u32,
     ) -> Result<(), MountAllowlistError> {
         self.recheck(scope, root)?;
-        verify_table(&read_mountinfo(pid)?, &self.ids)?;
+        verify_table(&read_mountinfo(pid)?, &self.ids, self.frozen_root)?;
         self.recheck(scope, root)
     }
 }

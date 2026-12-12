@@ -1,7 +1,7 @@
 use super::*;
 const GOOD:&str="40 1 0:12 / / rw,nosuid,nodev - tmpfs tmpfs rw,size=131072k\n41 40 8:1 /usr /usr ro,nosuid,nodev - ext4 /dev/sda1 rw\n42 40 0:13 / /proc rw,nosuid,nodev,noexec - proc proc rw\n";
 fn check(info: &str) -> Result<(), MountAllowlistError> {
-    verify_record_policy(&parse_table(info)?)
+    verify_record_policy(&parse_table(info)?, false)
 }
 #[test]
 fn fixed_three_mounts_and_readonly_bind() {
@@ -95,4 +95,26 @@ fn kernel_mountinfo_from_actual_process_is_readable_but_not_assumed_allowed() {
     assert!(!data.is_empty());
     // The ordinary test process has not entered the fixed synthetic root.
     assert!(parse_table(&data).is_err());
+}
+
+#[test]
+fn frozen_root_requires_readonly_mount_and_superblock_without_relaxing_legacy() {
+    let frozen = GOOD
+        .replace(" / / rw,nosuid,nodev", " / / ro,nosuid,nodev")
+        .replace("tmpfs tmpfs rw", "tmpfs tmpfs ro");
+    let check_frozen = |info: &str| verify_record_policy(&parse_table(info)?, true);
+    assert_eq!(check_frozen(&frozen), Ok(()));
+    assert_eq!(check(&frozen), Err(MountAllowlistError::MountFlagsMismatch));
+    for bad in [
+        GOOD.to_owned(),
+        frozen.replace("tmpfs tmpfs ro", "tmpfs tmpfs rw"),
+        frozen.replace(" / / ro,nosuid,nodev", " / / rw,nosuid,nodev"),
+        frozen.replace(" / / ro,nosuid,nodev", " / / ro,nosuid,nodev,noexec"),
+        frozen.replace(" / / ro,nosuid,nodev", " / / ro,nodev"),
+    ] {
+        assert_eq!(
+            check_frozen(&bad),
+            Err(MountAllowlistError::MountFlagsMismatch)
+        );
+    }
 }
