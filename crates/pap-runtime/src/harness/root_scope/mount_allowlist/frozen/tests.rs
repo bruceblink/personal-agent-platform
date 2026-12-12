@@ -186,3 +186,68 @@ fn root_and_opt_names_are_exact() {
         Err(MountAllowlistError::UnexpectedRootEntry)
     );
 }
+
+#[test]
+fn running_app_server_requires_exact_file_mount_identity() {
+    assert_eq!(
+        format!("/opt/pap-exec/{}", FILE_PATHS[0]),
+        crate::harness::app_server_launch::APP_SERVER_PATH
+    );
+
+    let expected = ExecutableFileIdentity {
+        device: (0, 13),
+        inode: 101,
+        mount: 44,
+        uid: 0,
+        gid: 0,
+        mode: 0o555,
+        links: 1,
+        size: 1024,
+    };
+    assert_eq!(match_app_server_identity(expected, expected), Ok(()));
+    // Same backing inode reached via the original noexec mount or via
+    // an unapproved bind alias is not the approved executable mount.
+    for other in [
+        ExecutableFileIdentity {
+            mount: 41,
+            ..expected
+        },
+        ExecutableFileIdentity {
+            mount: 99,
+            ..expected
+        },
+        ExecutableFileIdentity {
+            inode: 102,
+            ..expected
+        },
+        ExecutableFileIdentity {
+            device: (0, 14),
+            ..expected
+        },
+        ExecutableFileIdentity {
+            size: 1025,
+            ..expected
+        },
+        ExecutableFileIdentity {
+            uid: 65534,
+            ..expected
+        },
+        ExecutableFileIdentity {
+            gid: 65534,
+            ..expected
+        },
+        ExecutableFileIdentity {
+            links: 2,
+            ..expected
+        },
+        ExecutableFileIdentity {
+            mode: 0o755,
+            ..expected
+        },
+    ] {
+        assert_eq!(
+            match_app_server_identity(expected, other),
+            Err(MountAllowlistError::IdentityMismatch)
+        );
+    }
+}

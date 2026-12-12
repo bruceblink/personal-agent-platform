@@ -5,11 +5,14 @@
 //! exclusive direct child; isolation, authorization, resource limits and
 //! complete namespace/tree reclamation remain separate required proofs.
 //! A direct-child exit is NOT a ResourcesReclaimed or task-result token.
+use super::app_server_launch::{self, LaunchProfileError};
 use super::child_profile::{self, ProfileError};
 use super::fd_boundary::{self, FdBoundaryError, PipeContract};
 use super::loopback::{LoopbackError, LoopbackScope};
 use super::namespace::{NamespaceError, SupervisorScope};
-use super::root_scope::{MountAllowlistError, RootScope, RootScopeError, SyntheticMountAllowlist};
+use super::root_scope::{
+    FrozenExecutableView, MountAllowlistError, RootScope, RootScopeError, SyntheticMountAllowlist,
+};
 use super::transport::{StdioTransport, TransportError, TransportLimits, MAX_POLL_WAIT};
 use rustix::event::{poll, PollFd, PollFlags, Timespec};
 use rustix::io::{fcntl_getfd, Errno, FdFlags};
@@ -46,6 +49,7 @@ pub enum ChildError {
     RootScope(RootScopeError),
     MountAllowlist(MountAllowlistError),
     ExecutableIdentity(ExecutableIdentityError),
+    LaunchProfile(LaunchProfileError),
     Io(io::ErrorKind),
 }
 
@@ -288,6 +292,37 @@ impl OwnedDirectChild {
         let result = executable::observe_owned_pid(self.child.id(), verified_file);
         self.verify_synthetic_mount_allowlist(scope, root, mounts)?;
         result.map_err(ChildError::ExecutableIdentity)
+    }
+
+    /// Check the fixed executable alias and exact startup argv/environment
+    /// of the retained live child. Verify the existing scope, credentials,
+    /// root/cwd, loopback and frozen mount contracts before and after.
+    /// Failure retains ownership. This point-in-time observation neither
+    /// launches a child nor proves FD isolation or resource reclamation.
+    pub fn verify_fixed_app_server_launch(
+        &mut self,
+        scope: &SupervisorScope,
+        root: &RootScope,
+        network: &LoopbackScope,
+        view: &FrozenExecutableView<'_, '_, '_>,
+    ) -> Result<(), ChildError> {
+        self.verify_filesystem_scope(scope, root)?;
+        self.verify_loopback_scope(scope, network)?;
+        view.recheck(scope, root)
+            .map_err(ChildError::MountAllowlist)?;
+        let observed = (|| {
+            view.observe_owned_app_server(self.child.id())
+                .map_err(ChildError::MountAllowlist)?;
+            app_server_launch::observe_owned_pid(self.child.id())
+                .map_err(ChildError::LaunchProfile)?;
+            view.observe_owned_app_server(self.child.id())
+                .map_err(ChildError::MountAllowlist)
+        })();
+        view.recheck(scope, root)
+            .map_err(ChildError::MountAllowlist)?;
+        self.verify_loopback_scope(scope, network)?;
+        self.verify_filesystem_scope(scope, root)?;
+        observed
     }
 
     /// Observe loopback-only topology while this actual live child is in
