@@ -121,9 +121,12 @@ mod linux {
             RootScope::verify_current(&scope, outer).map_err(|e| format!("private root: {e:?}"))?;
         let installed = FrozenPackageMount::verify_current(&scope, &root, &frozen)
             .map_err(|e| format!("fixed installation: {e:?}"))?;
-        installed
-            .verify_executable_profiles(&scope, &root)
-            .map_err(|e| format!("frozen entrypoint profiles: {e:?}"))?;
+        let binding = installed
+            .bind_entrypoints(&scope, &root)
+            .map_err(|e| format!("frozen entrypoint binding: {e:?}"))?;
+        if binding.count() != 3 {
+            return Err("unexpected fixed entrypoint binding count".into());
+        }
         println!("PAP_FROZEN_EXECUTABLE_PROFILE=PASS entries=3 noexec=true");
         let package = directory(Path::new("/opt/codex-package"))?;
         // Actual write denial, even for the trusted root supervisor.
@@ -142,14 +145,14 @@ mod linux {
 
         fs::create_dir("/unexpected-entry")?;
         let extra_entry_rejected = matches!(
-            installed.recheck(&scope, &root),
+            binding.recheck(&scope, &root),
             Err(MountAllowlistError::UnexpectedRootEntry)
         );
         fs::remove_dir("/unexpected-entry")?;
         if !extra_entry_rejected {
             return Err("unexpected ordinary root entry was not explicitly rejected".into());
         }
-        installed
+        binding
             .recheck(&scope, &root)
             .map_err(|e| format!("root shape recovery: {e:?}"))?;
 
@@ -167,13 +170,20 @@ mod linux {
             Err(MountAllowlistError::DuplicateMount
                 | MountAllowlistError::Package(StageError::InvalidTree))
         );
+        let bound_replacement_rejected = matches!(
+            binding.recheck(&scope, &root),
+            Err(MountAllowlistError::ScopeChanged
+                | MountAllowlistError::DuplicateMount
+                | MountAllowlistError::Package(StageError::InvalidTree))
+        );
         unmount("/opt/codex-package", UnmountFlags::empty())?;
-        if !replaced {
+        if !replaced || !bound_replacement_rejected {
             return Err("stacked replacement mount not explicitly rejected".into());
         }
-        installed
+        binding
             .recheck(&scope, &root)
             .map_err(|e| format!("frozen installation recovery: {e:?}"))?;
+        println!("PAP_FROZEN_ENTRYPOINT_BINDING=PASS entries=3 digest_elf_checked=true retained_fd_identity_bound=true fixed_path_recheck=true replacement_rejected=true extra_root_entry_rejected=true recovery_verified=true noexec=true");
         if !matches!(fs::symlink_metadata("/usr"), Err(e) if e.kind()==std::io::ErrorKind::NotFound)
         {
             return Err("unexpected host interpreter path".into());

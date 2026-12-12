@@ -9,6 +9,7 @@
 mod sealed;
 mod staging;
 pub use sealed::{seal_pinned_archive, SealedArchive, PINNED_LINUX_ARCHIVE_BYTES};
+pub(in crate::harness) use staging::BoundEntrypoints;
 pub use staging::{
     stage_pinned_package, PreparedPackageLayout, ReadOnlyPackageView, ReadOnlyPreparedLayout,
     StageError, StagedPackage,

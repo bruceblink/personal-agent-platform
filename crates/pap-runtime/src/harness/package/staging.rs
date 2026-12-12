@@ -18,6 +18,7 @@ use std::os::fd::{AsFd, OwnedFd};
 mod elf_profile;
 mod install_layout;
 mod manifest;
+pub(in crate::harness) use install_layout::BoundEntrypoints;
 pub use install_layout::{PreparedPackageLayout, ReadOnlyPreparedLayout};
 mod mount_view;
 pub use mount_view::ReadOnlyPackageView;

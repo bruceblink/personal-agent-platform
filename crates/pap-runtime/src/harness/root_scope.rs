@@ -288,7 +288,9 @@ impl RootScope {
 }
 
 mod mount_allowlist;
-pub use mount_allowlist::{FrozenPackageMount, MountAllowlistError, SyntheticMountAllowlist};
+pub use mount_allowlist::{
+    FrozenEntrypointBinding, FrozenPackageMount, MountAllowlistError, SyntheticMountAllowlist,
+};
 
 #[cfg(test)]
 mod tests;

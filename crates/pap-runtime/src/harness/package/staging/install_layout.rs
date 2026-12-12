@@ -203,6 +203,37 @@ fn project_modes(
     Ok(())
 }
 
+// Retain the actual verified descriptor instead of returning only a digest
+// assertion. All callers still operate within the existing noexec contract.
+fn open_verified_executable(
+    root: &OwnedFd,
+    identity: TreeIdentity,
+    path: &'static str,
+    prepared: bool,
+) -> Result<(File, TreeIdentity, u64), StageError> {
+    let entry = manifest::ENTRIES
+        .iter()
+        .find(|e| e.path == path && !e.directory)
+        .ok_or(StageError::InvalidInstallLayout)?;
+    let (parent, name) = parent_dir(root, path)?;
+    let mut file = open_file(&parent, name)?;
+    identity.check_member(&file)?;
+    let exact = TreeIdentity::capture(&file)?;
+    let mode = if prepared { 0o555 } else { FINAL_FILE };
+    mode_matches(&file, false, mode, Some(entry.size))?;
+    if super::verify_file(file.try_clone()?, entry.size, false, entry.content_sha256)
+        .map_err(|_| StageError::InvalidTree)?
+        != entry.size
+    {
+        return Err(StageError::InvalidTree);
+    }
+    super::elf_profile::verify(&mut file, entry.size)?;
+    exact.check_root(&file)?;
+    identity.check_member(&file)?;
+    mode_matches(&file, false, mode, Some(entry.size))?;
+    Ok((file, exact, entry.size))
+}
+
 pub(super) fn verify_executable_profiles(
     root: &OwnedFd,
     identity: TreeIdentity,
@@ -210,26 +241,36 @@ pub(super) fn verify_executable_profiles(
 ) -> Result<(), StageError> {
     identity.check_root(root)?;
     for path in EXECUTABLES {
-        let entry = manifest::ENTRIES
-            .iter()
-            .find(|e| e.path == path && !e.directory)
-            .ok_or(StageError::InvalidInstallLayout)?;
-        let (parent, name) = parent_dir(root, path)?;
-        let mut file = open_file(&parent, name)?;
-        identity.check_member(&file)?;
-        let mode = if prepared { 0o555 } else { FINAL_FILE };
-        mode_matches(&file, false, mode, Some(entry.size))?;
-        if super::verify_file(file.try_clone()?, entry.size, false, entry.content_sha256)
-            .map_err(|_| StageError::InvalidTree)?
-            != entry.size
-        {
-            return Err(StageError::InvalidTree);
-        }
-        super::elf_profile::verify(&mut file, entry.size)?;
-        identity.check_member(&file)?;
-        mode_matches(&file, false, mode, Some(entry.size))?;
+        open_verified_executable(root, identity, path, prepared)?;
     }
     identity.check_root(root)
+}
+
+struct BoundImage {
+    file: File,
+    identity: TreeIdentity,
+    bytes: u64,
+}
+
+// Identity comparison is independent of content equality. Keep the original
+// read-only descriptor alive and compare the reopened fixed path to it.
+fn check_same_image(image: &BoundImage, observed: &File) -> Result<(), StageError> {
+    image.identity.check_root(&image.file)?;
+    image.identity.check_root(observed)?;
+    mode_matches(&image.file, false, 0o555, Some(image.bytes))?;
+    mode_matches(observed, false, 0o555, Some(image.bytes))
+}
+
+/// Internal retained evidence for exactly the three fixed pinned images.
+/// No descriptor, caller path, launch command or authorization is exposed.
+pub(in crate::harness) struct BoundEntrypoints {
+    images: [BoundImage; 3],
+}
+
+impl BoundEntrypoints {
+    pub(in crate::harness) fn count(&self) -> usize {
+        self.images.len()
+    }
 }
 
 fn verify_layout(root: &OwnedFd, entries: &[Entry]) -> Result<(), StageError> {
@@ -315,6 +356,57 @@ impl ReadOnlyPreparedLayout {
         self.identity.check_root(observed)
     }
 
+    /// Capture each digest/ELF-checked image on the same frozen noexec
+    /// mount. The returned evidence is internal to the fixed-root verifier.
+    pub(in crate::harness) fn bind_entrypoints(&self) -> Result<BoundEntrypoints, StageError> {
+        require_dedicated_mount(&self.root, self.identity, true)?;
+        let mut images = Vec::with_capacity(EXECUTABLES.len());
+        for path in EXECUTABLES {
+            let (file, identity, bytes) =
+                open_verified_executable(&self.root, self.identity, path, true)?;
+            if !mount_flags_ok(fstatvfs(&file)?.f_flag, true) {
+                return Err(StageError::ReadOnlyMountRequired);
+            }
+            images.push(BoundImage {
+                file,
+                identity,
+                bytes,
+            });
+        }
+        let binding = BoundEntrypoints {
+            images: images
+                .try_into()
+                .map_err(|_| StageError::InvalidInstallLayout)?,
+        };
+        self.recheck_entrypoints(&self.root, &binding)?;
+        Ok(binding)
+    }
+
+    /// Match retained descriptors to the three fixed names opened from a
+    /// separately verified installed root. Never return a descriptor.
+    pub(in crate::harness) fn recheck_entrypoints(
+        &self,
+        observed_root: &OwnedFd,
+        binding: &BoundEntrypoints,
+    ) -> Result<(), StageError> {
+        require_dedicated_mount(&self.root, self.identity, true)?;
+        require_dedicated_mount(observed_root, self.identity, true)?;
+        for (path, image) in EXECUTABLES.into_iter().zip(&binding.images) {
+            let (parent, name) = parent_dir(observed_root, path)?;
+            let current = open_file(&parent, name)?;
+            self.identity.check_member(&image.file)?;
+            self.identity.check_member(&current)?;
+            if !mount_flags_ok(fstatvfs(&image.file)?.f_flag, true)
+                || !mount_flags_ok(fstatvfs(&current)?.f_flag, true)
+            {
+                return Err(StageError::ReadOnlyMountRequired);
+            }
+            check_same_image(image, &current)?;
+        }
+        require_dedicated_mount(observed_root, self.identity, true)?;
+        require_dedicated_mount(&self.root, self.identity, true)
+    }
+
     pub fn executable_count(&self) -> usize {
         EXECUTABLES.len()
     }
@@ -332,6 +424,59 @@ mod tests {
         "42 1 0:123 / /private ro,nosuid,nodev,noexec - tmpfs tmpfs ro,size=786432k,nr_inodes=128";
     const RW: &str =
         "42 1 0:123 / /private rw,nosuid,nodev,noexec - tmpfs tmpfs rw,size=786432k,nr_inodes=128";
+
+    #[test]
+    fn retained_entrypoint_rejects_same_bytes_different_inode_and_mode_change() {
+        use std::fs::{self, File, Permissions};
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path =
+            std::env::temp_dir().join(format!("pap-bound-image-{}-{now}", std::process::id()));
+        fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                fs::remove_dir_all(&self.0).unwrap();
+            }
+        }
+        let fixture = Cleanup(path);
+        let original = fixture.0.join("entry");
+        let copy = fixture.0.join("copy");
+        for name in [&original, &copy] {
+            fs::write(name, b"abc").unwrap();
+            fs::set_permissions(name, Permissions::from_mode(0o555)).unwrap();
+        }
+        let file = File::open(&original).unwrap();
+        let image = BoundImage {
+            identity: TreeIdentity::capture(&file).unwrap(),
+            file,
+            bytes: 3,
+        };
+        assert_eq!(
+            check_same_image(&image, &File::open(&original).unwrap()),
+            Ok(())
+        );
+        assert_eq!(
+            check_same_image(&image, &File::open(&copy).unwrap()),
+            Err(StageError::InvalidTree)
+        );
+        fs::rename(&original, fixture.0.join("old")).unwrap();
+        fs::rename(&copy, &original).unwrap();
+        assert_eq!(
+            check_same_image(&image, &File::open(&original).unwrap()),
+            Err(StageError::InvalidTree)
+        );
+        let old = fixture.0.join("old");
+        fs::set_permissions(&old, Permissions::from_mode(0o444)).unwrap();
+        assert_eq!(
+            check_same_image(&image, &File::open(&old).unwrap()),
+            Err(StageError::InvalidTree)
+        );
+    }
 
     #[test]
     fn binding_rejects_another_backing_inode_before_content_recheck() {
