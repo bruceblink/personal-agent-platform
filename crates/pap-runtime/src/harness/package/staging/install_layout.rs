@@ -125,6 +125,114 @@ fn dedicated_mount(info: &str, device: &str, id: u64, readonly: bool) -> bool {
     count == 1
 }
 
+const EXEC_VIEW_MOUNTS: [(&str, &str, bool); 5] = [
+    ("/opt/codex-package", "/", true),
+    ("/opt/pap-exec", "/", true),
+    ("/opt/pap-exec/bin/codex", "/bin/codex", false),
+    (
+        "/opt/pap-exec/bin/codex-exec-server",
+        "/bin/codex-exec-server",
+        false,
+    ),
+    (
+        "/opt/pap-exec/codex-resources/bwrap",
+        "/codex-resources/bwrap",
+        false,
+    ),
+];
+
+// The original package mount stays noexec. Only the three exact file-level
+// bind mounts may clear noexec. The higher-level FrozenPackageMount parser
+// independently verifies the full seven-mount topology and parent IDs.
+fn dedicated_mount_with_exec_aliases(info: &str, device: &str, id: u64) -> bool {
+    let mut seen = [false; EXEC_VIEW_MOUNTS.len()];
+    let mut count = 0;
+    for line in info.lines() {
+        let Some((left, right)) = line.split_once(" - ") else {
+            return false;
+        };
+        let fields: Vec<_> = left.split_ascii_whitespace().collect();
+        let fs: Vec<_> = right.split_ascii_whitespace().collect();
+        if fields.len() < 6 || fs.len() != 3 {
+            return false;
+        }
+        if fields[2] != device {
+            continue;
+        }
+        let Some(index) = EXEC_VIEW_MOUNTS
+            .iter()
+            .position(|(path, _, _)| *path == fields[4])
+        else {
+            return false;
+        };
+        let (path, root, noexec) = EXEC_VIEW_MOUNTS[index];
+        let opposite = "rw";
+        if seen[index]
+            || fields.len() != 6
+            || fields[3] != root
+            || fs[0] != "tmpfs"
+            || !matches!(fields[0].parse::<u64>(), Ok(id) if id != 0)
+            || !matches!(fields[1].parse::<u64>(), Ok(id) if id != 0)
+            || !["ro", "nosuid", "nodev"]
+                .iter()
+                .all(|flag| option_present(fields[5], flag))
+            || option_present(fields[5], opposite)
+            || option_present(fields[5], "noexec") != noexec
+            || !option_present(fs[2], "ro")
+            || option_present(fs[2], "rw")
+            || (index == 0 && fields[0].parse::<u64>().ok() != Some(id))
+            || path != fields[4]
+        {
+            return false;
+        }
+        seen[index] = true;
+        count += 1;
+    }
+    count == EXEC_VIEW_MOUNTS.len() && seen.into_iter().all(|v| v)
+}
+
+fn require_dedicated_mount_with_exec_aliases(
+    root: &OwnedFd,
+    identity: TreeIdentity,
+) -> Result<(), StageError> {
+    identity.check_root(root)?;
+    let stat = observation(root)?;
+    let vfs = fstatvfs(root)?;
+    let size = vfs
+        .f_blocks
+        .checked_mul(vfs.f_frsize)
+        .ok_or(StageError::DedicatedInstallMountRequired)?;
+    if stat.stx_uid != 0
+        || stat.stx_gid != 0
+        || !stat
+            .stx_attributes_mask
+            .contains(StatxAttributes::MOUNT_ROOT)
+        || !stat.stx_attributes.contains(StatxAttributes::MOUNT_ROOT)
+        || !mount_flags_ok(vfs.f_flag, true)
+        || !(MIN_TMPFS_BYTES..=MAX_TMPFS_BYTES).contains(&size)
+        || vfs.f_files == 0
+        || vfs.f_files > MAX_INODES
+    {
+        return Err(StageError::DedicatedInstallMountRequired);
+    }
+    let mountinfo = File::open("/proc/self/mountinfo")?;
+    if fstatfs(&mountinfo)?.f_type as i64 != PROC_SUPER_MAGIC {
+        return Err(StageError::DedicatedInstallMountRequired);
+    }
+    let mut bytes = Vec::new();
+    mountinfo.take(MAX_MOUNTINFO + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_MOUNTINFO {
+        return Err(StageError::DedicatedInstallMountRequired);
+    }
+    let info =
+        std::str::from_utf8(&bytes).map_err(|_| StageError::DedicatedInstallMountRequired)?;
+    let device = format!("{}:{}", stat.stx_dev_major, stat.stx_dev_minor);
+    if !dedicated_mount_with_exec_aliases(info, &device, stat.stx_mnt_id) {
+        return Err(StageError::DedicatedInstallMountRequired);
+    }
+    identity.check_root(root)
+}
+
 fn require_dedicated_mount(
     root: &OwnedFd,
     identity: TreeIdentity,
@@ -271,6 +379,24 @@ impl BoundEntrypoints {
     pub(in crate::harness) fn count(&self) -> usize {
         self.images.len()
     }
+
+    pub(in crate::harness) fn verify_exec_alias(
+        &self,
+        index: usize,
+        alias: impl std::os::fd::AsFd,
+    ) -> Result<(), StageError> {
+        let image = self
+            .images
+            .get(index)
+            .ok_or(StageError::InvalidInstallLayout)?;
+        image.identity.check_root(&image.file)?;
+        let observed = TreeIdentity::capture(&alias)?;
+        if !image.identity.same_backing_inode(observed) {
+            return Err(StageError::InvalidTree);
+        }
+        mode_matches(&alias, false, 0o555, Some(image.bytes))?;
+        Ok(())
+    }
 }
 
 fn verify_layout(root: &OwnedFd, entries: &[Entry]) -> Result<(), StageError> {
@@ -337,29 +463,63 @@ pub struct ReadOnlyPreparedLayout {
 }
 
 impl ReadOnlyPreparedLayout {
-    pub(in crate::harness) fn verify_executable_profiles(&self) -> Result<(), StageError> {
-        require_dedicated_mount(&self.root, self.identity, true)?;
+    pub(in crate::harness) fn verify_executable_profiles_with_exec_aliases(
+        &self,
+    ) -> Result<(), StageError> {
+        require_dedicated_mount_with_exec_aliases(&self.root, self.identity)?;
         verify_executable_profiles(&self.root, self.identity, true)?;
-        require_dedicated_mount(&self.root, self.identity, true)
+        require_dedicated_mount_with_exec_aliases(&self.root, self.identity)
     }
 
-    /// Bind a separately opened fixed installation root to this exact
-    /// frozen mount and backing inode. Never accept an equivalent copy,
-    /// bind alias, or caller-supplied serialized identity as evidence.
-    /// Only the harness's fixed-location verifier can call this.
-    pub(in crate::harness) fn verify_bound_root(
+    /// Check the directory alias against the same immutable backing inode.
+    /// The caller must separately verify the original tree's full digest and
+    /// the seven-mount topology, before and after this identity check.
+    pub(in crate::harness) fn verify_alias_root_with_exec_aliases(
+        &self,
+        observed: &OwnedFd,
+    ) -> Result<(), StageError> {
+        let identity = TreeIdentity::capture(observed)?;
+        if !self.identity.same_backing_inode(identity) {
+            return Err(StageError::InvalidTree);
+        }
+        require_dedicated_mount_with_exec_aliases(&self.root, self.identity)?;
+        let stat = observation(observed)?;
+        let flags = fstatvfs(observed)?.f_flag;
+        if !stat
+            .stx_attributes_mask
+            .contains(StatxAttributes::MOUNT_ROOT)
+            || !stat.stx_attributes.contains(StatxAttributes::MOUNT_ROOT)
+            || !mount_flags_ok(flags, true)
+        {
+            return Err(StageError::DedicatedInstallMountRequired);
+        }
+        require_dedicated_mount_with_exec_aliases(&self.root, self.identity)?;
+        if !self
+            .identity
+            .same_backing_inode(TreeIdentity::capture(observed)?)
+        {
+            return Err(StageError::InvalidTree);
+        }
+        Ok(())
+    }
+
+    /// Bind the fixed original root to the retained mount and inode and
+    /// rehash the full package. The alias must never substitute for this root.
+    pub(in crate::harness) fn verify_bound_root_with_exec_aliases(
         &self,
         observed: &OwnedFd,
     ) -> Result<(), StageError> {
         self.identity.check_root(observed)?;
-        self.verify_integrity()?;
+        self.verify_integrity_with_exec_aliases()?;
         self.identity.check_root(observed)
     }
 
     /// Capture each digest/ELF-checked image on the same frozen noexec
     /// mount. The returned evidence is internal to the fixed-root verifier.
-    pub(in crate::harness) fn bind_entrypoints(&self) -> Result<BoundEntrypoints, StageError> {
-        require_dedicated_mount(&self.root, self.identity, true)?;
+    pub(in crate::harness) fn bind_entrypoints_with_exec_aliases(
+        &self,
+    ) -> Result<BoundEntrypoints, StageError> {
+        require_dedicated_mount_with_exec_aliases(&self.root, self.identity)?;
         let mut images = Vec::with_capacity(EXECUTABLES.len());
         for path in EXECUTABLES {
             let (file, identity, bytes) =
@@ -378,19 +538,19 @@ impl ReadOnlyPreparedLayout {
                 .try_into()
                 .map_err(|_| StageError::InvalidInstallLayout)?,
         };
-        self.recheck_entrypoints(&self.root, &binding)?;
+        self.recheck_entrypoints_with_exec_aliases(&self.root, &binding)?;
         Ok(binding)
     }
 
     /// Match retained descriptors to the three fixed names opened from a
     /// separately verified installed root. Never return a descriptor.
-    pub(in crate::harness) fn recheck_entrypoints(
+    pub(in crate::harness) fn recheck_entrypoints_with_exec_aliases(
         &self,
         observed_root: &OwnedFd,
         binding: &BoundEntrypoints,
     ) -> Result<(), StageError> {
-        require_dedicated_mount(&self.root, self.identity, true)?;
-        require_dedicated_mount(observed_root, self.identity, true)?;
+        require_dedicated_mount_with_exec_aliases(&self.root, self.identity)?;
+        require_dedicated_mount_with_exec_aliases(observed_root, self.identity)?;
         for (path, image) in EXECUTABLES.into_iter().zip(&binding.images) {
             let (parent, name) = parent_dir(observed_root, path)?;
             let current = open_file(&parent, name)?;
@@ -403,8 +563,8 @@ impl ReadOnlyPreparedLayout {
             }
             check_same_image(image, &current)?;
         }
-        require_dedicated_mount(observed_root, self.identity, true)?;
-        require_dedicated_mount(&self.root, self.identity, true)
+        require_dedicated_mount_with_exec_aliases(observed_root, self.identity)?;
+        require_dedicated_mount_with_exec_aliases(&self.root, self.identity)
     }
 
     pub fn executable_count(&self) -> usize {
@@ -414,6 +574,12 @@ impl ReadOnlyPreparedLayout {
         require_dedicated_mount(&self.root, self.identity, true)?;
         verify_layout(&self.root, manifest::ENTRIES)?;
         require_dedicated_mount(&self.root, self.identity, true)
+    }
+
+    pub(in crate::harness) fn verify_integrity_with_exec_aliases(&self) -> Result<(), StageError> {
+        require_dedicated_mount_with_exec_aliases(&self.root, self.identity)?;
+        verify_layout(&self.root, manifest::ENTRIES)?;
+        require_dedicated_mount_with_exec_aliases(&self.root, self.identity)
     }
 }
 
@@ -522,9 +688,46 @@ mod tests {
             identity,
         };
         assert_eq!(
-            layout.verify_bound_root(&other),
+            layout.verify_bound_root_with_exec_aliases(&other),
             Err(StageError::InvalidTree)
         );
+        assert_eq!(
+            layout.verify_alias_root_with_exec_aliases(&other),
+            Err(StageError::InvalidTree)
+        );
+    }
+
+    #[test]
+    fn exec_alias_mount_parser_rejects_malformed_ids_and_extra_views() {
+        let mut lines = String::new();
+        for (i, (path, root, noexec)) in EXEC_VIEW_MOUNTS.iter().enumerate() {
+            let flag = if *noexec { ",noexec" } else { "" };
+            use std::fmt::Write;
+            writeln!(
+                lines,
+                "{} 40 0:13 {root} {path} ro,nosuid,nodev{flag} - tmpfs tmpfs ro",
+                41 + i
+            )
+            .unwrap();
+        }
+        assert!(dedicated_mount_with_exec_aliases(&lines, "0:13", 41));
+        for bad in ["invalid", "0", "18446744073709551616"] {
+            assert!(!dedicated_mount_with_exec_aliases(
+                &lines.replace("42 40", &format!("{bad} 40")),
+                "0:13",
+                41
+            ));
+        }
+        assert!(!dedicated_mount_with_exec_aliases(
+            &lines.replace("42 40", "42 invalid"),
+            "0:13",
+            41
+        ));
+        assert!(!dedicated_mount_with_exec_aliases(
+            &format!("{lines}99 40 0:13 / /unexpected ro,nosuid,nodev,noexec - tmpfs tmpfs ro\n"),
+            "0:13",
+            41
+        ));
     }
 
     #[test]

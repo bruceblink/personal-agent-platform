@@ -373,7 +373,7 @@ impl SyntheticMountAllowlist {
 }
 
 mod frozen;
-pub use frozen::{FrozenEntrypointBinding, FrozenPackageMount};
+pub use frozen::{FrozenEntrypointBinding, FrozenExecutableView, FrozenPackageMount};
 
 #[cfg(test)]
 mod tests;
