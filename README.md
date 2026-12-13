@@ -9,12 +9,12 @@
 截至 2026-12-13，PAP 处于 **Agent 基础设施与原生工作台阶段**，工程版本为 `0.1.0`（开发版本，尚无正式 Tag 或 GitHub Release）。
 
 - Phase 0、Phase 0-G、Phase 1-S1/S2/S3/S4-A 与 Phase 1-D1/D2/D3 已验收关闭；S4-B 已验收多个有界子切片，完整 S4、Runtime MVP 与完整桌面产品仍未验收。
-- 最近关闭的功能切片：[PR #59](https://github.com/bruceblink/personal-agent-platform/pull/59)，固定三入口只读执行视图。受测主线提交 [561715280e3afe8a7a1df7d37bf19f2d7cf13561](https://github.com/bruceblink/personal-agent-platform/commit/561715280e3afe8a7a1df7d37bf19f2d7cf13561) 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/48977477717) 五作业通过（Linux Workspace 259 + parser 3 + example 2、macOS/Windows 各 144、固定协议 10 项）；[Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/48977477732) 两平台各 27，Linux 原生 D1/D2/D3 与历史快照/WAL 证据通过。
-- [真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/48977477717/job/150642179908) 已核验七挂载、原始包/第二目录 noexec、三文件只读 exec、额外挂载及 flags 变更拒绝与恢复。未执行包内程序，不证明可信 Launcher 或完整隔离。
-- 2026-12-13 核查主线为 [aa445b80a7792ae2b3f8b1d0b5dd97a773546a95](https://github.com/bruceblink/personal-agent-platform/commit/aa445b80a7792ae2b3f8b1d0b5dd97a773546a95)。该提交为纯文档验收收口，不把其父提交的 CI 记为该 SHA 的新运行结果。
+- 最近关闭的功能子切片：[PR #61](https://github.com/bruceblink/personal-agent-platform/pull/61)，固定 App Server 启动合同与运行中身份核验。受测主线 [b797d6766fd7c5c75b7ba47c07012c695252d91d](https://github.com/bruceblink/personal-agent-platform/commit/b797d6766fd7c5c75b7ba47c07012c695252d91d) 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260) 五作业与 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261290) 两作业均成功，Linux 新增四项合成回归通过。
+- [真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260/job/150925964440) 保留已验收的挂载/namespace/凭据/FD/root/cwd/网络/固定入口及合成执行探针；本次不实际启动 Codex 发行包，不证明真实 Harness、持续隔离或完整进程树回收。
+- 主线已合并联合架构设计候选 [ADR 0009](docs/adr/0009-ramag-desktop-worker-integration.md)。J0 仍须双方权威计划及门禁对齐，不提前启用 Worker、Computer Use 或真实执行。
 - 技术基线：Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体；桌面端固定 GPUI Kit 0.13.0（独立 Workspace 与锁文件）。
 - 唯一长期分支为 main。普通审查、适用 CI、实际安全回归及单一责任主体协调规则不变；详见 [AGENTS.md](AGENTS.md)。
-- 独立于 Ramag Platform、Diskloom 和 ForgeLab。自有代码采用 GPL-3.0-only；商标清查与产品分发策略待确定。
+- 与 Ramag Platform、Diskloom 和 ForgeLab 保持独立。Ramag Platform 计划作为可选 Desktop Worker，通过经授权的版本化公开执行合同接入；不共享内部状态、凭据或发布周期。当前尚未交付真实 Worker 集成。自有代码采用 GPL-3.0-only；商标清查与产品分发策略待确定。
 
 历史验收、在途工作、依赖及下一实施切片以 [主线开发计划](docs/DEVELOPMENT_PLAN.md) 为唯一权威实施队列。本 README 不重复维护历史 CI 流水账，也不把未合并候选或合成探针记为已交付功能。
 
@@ -142,7 +142,7 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked -- --snapshot /path/t
 - [x] Phase 1-S2 — CLI 合同与完整回归（PR #16、#17、#18）。
 - [x] 主线并发竞争回归修复与验收（PR #19）。
 - [x] Phase 1-S3 — Capability Gateway 与 Tasks/System（PR #23，主线验收通过）。
-- [ ] **Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期：** S4-A 已验收；S4-B 传输、发行包校验和归档密封已验收，安全暂存、真实只读 tmpfs、最小权限布局冻结、独占直接子进程、namespace 身份、固定子进程降权/资源核验、继承 FD 边界、root/cwd 身份、固定合成根挂载白名单、冻结包挂载合同及固定 Loopback 网络拓扑与单播策略路由核验、固定执行入口 ELF 格式核验与固定合成程序最小执行验证、固定合成可执行安装冻结与运行时身份核验、固定发行包执行前入口身份绑定、固定三入口只读执行视图已验收；可信隔离 Launcher、持续网络/FD 安全、aggregate 资源限额、独占 supervisor 及 driver 待完成，保留 S4-C/D。
+- [ ] **Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期：** S4-A 已验收；S4-B 传输、发行包校验和归档密封已验收，安全暂存、真实只读 tmpfs、最小权限布局冻结、独占直接子进程、namespace 身份、固定子进程降权/资源核验、继承 FD 边界、root/cwd 身份、固定合成根挂载白名单、冻结包挂载合同及固定 Loopback 网络拓扑与单播策略路由核验、固定执行入口 ELF 格式核验与固定合成程序最小执行验证、固定合成可执行安装冻结与运行时身份核验、固定发行包执行前入口身份绑定、固定三入口只读执行视图、固定 App Server 启动合同与运行中身份核验子切片已验收；可信隔离 Launcher、持续网络/FD 安全、aggregate 资源限额、独占 supervisor 及 driver 待完成，保留 S4-C/D。
 - [ ] Phase 1-S5 — Manager、REST/CLI 与 SSE。
 - [ ] Phase 1-S6 — 持久化调度器。
 - [ ] Phase 1-S7 — 完整 MVP 验收。

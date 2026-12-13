@@ -13,6 +13,7 @@
 - Phase 1-S3：固定合成 Tasks/System Capability Gateway。
 - Phase 1-S4-A：固定 Harness 适配合同；S4-B 已逐步验收有界传输、固定发行包校验、密封、安全暂存与只读挂载、最小权限冻结、进程身份及直接回收、namespace、固定凭据与资源限制、stdio FD、root/cwd、挂载白名单、冻结安装绑定及 Loopback 拓扑。
 - Phase 1-S4-B：固定 ELF 入口核验、固定合成程序受控执行、合成程序冻结和运行时身份、发行包执行前入口绑定、固定三入口只读执行视图（[PR #59](https://github.com/bruceblink/personal-agent-platform/pull/59)）。固定发行包内程序未执行。
+- Phase 1-S4-B：固定 App Server 启动合同与运行中身份核验（[PR #61](https://github.com/bruceblink/personal-agent-platform/pull/61)）；仅合成合同及既有隔离回归，不启动发行包程序。
 - Phase 1-D1/D2/D3：GPUI Kit 原生窗口、合成交互及受限 SQLite 历史快照只读模式；桌面依赖与锁文件独立。
 
 ### Changed
@@ -20,6 +21,7 @@
 - 确立单一 main、普通代码审查、适用 CI 与实际安全回归；已知纯文档 diff 不触发普通 Rust CI，不视为通过。
 - 服务端 S3–S7 与桌面 D1–D4 按依赖双轨推进；D4 依赖 S5。桌面状态不得替代权威 Runtime 状态。
 - 建立版本、部署和发布文档入口。
+- 归档 PAP–Ramag 联合执行架构候选 J0/0.2；双方独立运行、以版本化协议协作，J0 正式生效仍待权威计划对齐。
 
 ### Fixed
 
@@ -39,4 +41,4 @@
 
 ### Evidence
 
-最近已关闭功能切片的受测主线为 [561715280e3afe8a7a1df7d37bf19f2d7cf13561](https://github.com/bruceblink/personal-agent-platform/commit/561715280e3afe8a7a1df7d37bf19f2d7cf13561)，对应 [Rust CI 48977477717](https://github.com/bruceblink/personal-agent-platform/actions/runs/48977477717) 和 [Desktop CI 48977477732](https://github.com/bruceblink/personal-agent-platform/actions/runs/48977477732)。该历史证据不是将来正式版本的门禁证据。
+最近已关闭功能子切片的受测主线为 [b797d6766fd7c5c75b7ba47c07012c695252d91d](https://github.com/bruceblink/personal-agent-platform/commit/b797d6766fd7c5c75b7ba47c07012c695252d91d)，对应 [Rust CI 49065261260](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260) 和 [Desktop CI 49065261290](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261290)，七项作业成功。[特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260/job/150925964440) 保留既有隔离探针；新增四项合成回归通过。该证据仅覆盖此 SHA 的受测范围，不是后续正式版本的门禁证据。
