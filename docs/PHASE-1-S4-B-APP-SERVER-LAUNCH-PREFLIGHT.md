@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定 App Server 启动合同与运行中身份核验
 
-日期：2026-12-13。状态：实现候选，待 PR CI、普通复审及适用主线回归。前置：[固定执行视图验收](PHASE-1-S4-B-FIXED-EXECUTABLE-VIEW-ACCEPTANCE.md)，ADR [0008](adr/0008-fixed-codex-executable-view-and-trusted-launcher.md)。
+日期：2026-12-13。状态：受限合同与观察子切片已验收关闭；真实 Launcher/实际启动仍未验收。前置：[固定执行视图验收](PHASE-1-S4-B-FIXED-EXECUTABLE-VIEW-ACCEPTANCE.md)，ADR [0008](adr/0008-fixed-codex-executable-view-and-trusted-launcher.md)。
 
 ## 实现范围
 
@@ -10,6 +10,10 @@
 - 新增四项回归：固定 argv、环境精确白名单、异常/超长记录、执行别名身份不一致。数据均为合成。
 
 ## 验收与边界
+
+[PR #61](https://github.com/bruceblink/personal-agent-platform/pull/61) 的固定 App Server 启动合同与运行中身份核验子切片已合并并按受限范围验收；受测 main [b797d6766fd7c5c75b7ba47c07012c695252d91d](https://github.com/bruceblink/personal-agent-platform/commit/b797d6766fd7c5c75b7ba47c07012c695252d91d)，[Rust CI 49065261260](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260) 五作业和 [Desktop CI 49065261290](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261290) 两作业均成功；Linux 新增四项合成回归均通过，既有真实特权隔离探针保留。只关闭合同/观察子切片，不证明真实启动、原子执行绑定、持续隔离或完整回收。
+
+Linux PR job [150850423402](https://github.com/bruceblink/personal-agent-platform/actions/runs/49042014290/job/150850423402) 与主线 job [150925963940](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260/job/150925963940) 均记录四项新增合成测试通过。主线 [真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260/job/150925964440) 实际出现 PAP_FROZEN_EXEC_VIEW、PAP_FROZEN_EXEC_VIEW_NEGATIVE、PAP_FROZEN_ENTRYPOINT_BINDING、PAP_STDIO_BOUNDARY、PAP_SYNTHETIC_MINIMAL_ENTRY 等 PASS marker；保留旧门禁，不将既有探针冒充真实 Codex 启动验证。
 
 在 Sprite pap-phase0、Rust 1.100.1 执行 cargo fmt --all -- --check、cargo check --workspace --all-targets --locked --offline、cargo clippy --workspace --all-targets --locked --offline -- -D warnings 和 git diff --check。全部退出0。按现行分工，本地未运行 Workspace 测试、桌面或真实特权探针，交给现有 CI。
 
