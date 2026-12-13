@@ -266,14 +266,8 @@ fn prepared_stdio_rejects_changed_pairing_and_flags() {
     assert_eq!(pipes.verify_endpoints(), Ok(()));
 }
 
-#[test]
-fn prepared_stdio_preserves_actual_child_pipe_identity_and_eof() {
-    let pipes = PreparedStdio::allocate().unwrap();
-    let PreparedStdio {
-        parent: [stdin, stdout, stderr],
-        child: [input, output, errors],
-        contract,
-    } = pipes;
+fn prepared_fixture() -> (u32, OwnedDirectChild, PreparedParentStdio) {
+    let (parent, [input, output, errors]) = PreparedStdio::allocate().unwrap().split().unwrap();
     const CHILD: &str = r#"
 import errno, os
 for name in os.listdir('/proc/self/fd'):
@@ -282,23 +276,57 @@ for name in os.listdir('/proc/self/fd'):
         try: os.close(fd)
         except OSError as e:
             if e.errno != errno.EBADF: raise
+os.write(2, b'ready')
 data = os.read(0, 4096)
-os.write(1, data)
-os.write(2, b'probe')
+if data:
+    os.write(1, data)
+    os.write(2, b'probe')
 while os.read(0, 4096): pass
 "#;
     let child = Command::new("/usr/bin/python3")
         .args(["-I", "-S", "-c", CHILD])
         .env_clear()
-        .stdin(Stdio::from(input))
-        .stdout(Stdio::from(output))
-        .stderr(Stdio::from(errors))
+        .stdin(input)
+        .stdout(output)
+        .stderr(errors)
         .spawn()
         .unwrap();
     let pid = child.id();
     let owner = OwnedDirectChild::adopt(child).unwrap();
-    let mut io = StdioTransport::new(stdin, stdout, stderr, TransportLimits::default()).unwrap();
+    // The fixed ordinary fixture proves readiness before attempting binding.
+    // This does not supply a production readiness protocol.
+    let fd = &parent.parent[2];
+    rustix::fs::fcntl_setfl(fd, fcntl_getfl(fd).unwrap() | OFlags::NONBLOCK).unwrap();
+    let mut ready = [0u8; 5];
+    let mut offset = 0;
+    let end = Instant::now() + Duration::from_secs(3);
+    while offset < ready.len() {
+        assert!(Instant::now() < end);
+        match rustix::io::read(fd, &mut ready[offset..]) {
+            Ok(0) => panic!("fixture readiness closed"),
+            Ok(n) => offset += n,
+            Err(Errno::AGAIN | Errno::INTR) => std::thread::sleep(Duration::from_millis(1)),
+            Err(e) => panic!("fixture readiness: {e}"),
+        }
+    }
+    assert_eq!(&ready, b"ready");
+    (pid, owner, parent)
+}
+
+#[test]
+fn prepared_stdio_preserves_actual_child_pipe_identity_and_eof() {
+    let (pid, mut owner, parent) = prepared_fixture();
+    let contract = parent.contract;
+    let mut io = owner
+        .take_prepared_transport_for_fixture(parent, TransportLimits::default())
+        .unwrap();
     assert_eq!(io.pipe_contract().unwrap(), contract);
+    let (spare, streams) = PreparedStdio::allocate().unwrap().split().unwrap();
+    drop(streams);
+    assert!(matches!(
+        owner.take_prepared_transport_for_fixture(spare, TransportLimits::default()),
+        Err(crate::harness::owned_child::ChildError::TransportAlreadyTaken)
+    ));
     io.enqueue(b"{\"id\":1,\"result\":{}}\n".to_vec()).unwrap();
     let end = Instant::now() + Duration::from_secs(3);
     let mut frames = 0;
@@ -310,7 +338,34 @@ while os.read(0, 4096): pass
     }
     assert_eq!(frames, 1);
     assert_eq!(observe_owned_pid(pid, contract), Ok(()));
-    // EOF is possible only after the last parent input writer is closed.
-    // The fixed fixture naturally exits, and the retained owner reaps it.
     finish(owner, io);
+}
+
+#[test]
+fn prepared_handoff_wrong_child_rejects_without_releasing_owner() {
+    use crate::harness::owned_child::ChildError;
+    let (_, mut first, first_parent) = prepared_fixture();
+    let (_, mut second, second_parent) = prepared_fixture();
+    assert!(matches!(
+        first.take_prepared_transport_for_fixture(second_parent, TransportLimits::default()),
+        Err(ChildError::FdBoundary(FdBoundaryError::ChildPipeMismatch(
+            0
+        )))
+    ));
+    assert!(matches!(
+        first.take_prepared_transport_for_fixture(first_parent, TransportLimits::default()),
+        Err(ChildError::TransportAlreadyTaken)
+    ));
+    for owner in [&mut first, &mut second] {
+        owner.request_stop().unwrap();
+        let end = Instant::now() + Duration::from_secs(3);
+        loop {
+            match owner.poll_exit(Duration::from_millis(50)).unwrap() {
+                DirectChildState::Reaped(_) => break,
+                DirectChildState::OwnershipLost => panic!("fixture child ownership lost"),
+                _ if Instant::now() >= end => panic!("fixture child not reaped"),
+                _ => {}
+            }
+        }
+    }
 }

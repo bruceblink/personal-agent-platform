@@ -160,11 +160,54 @@ impl PreparedStdio {
         Ok(())
     }
 
+    /// Consume the six prepared endpoints exactly once. The trusted launcher
+    /// must install the returned child streams in stdin/stdout/stderr order,
+    /// retain the parent half, and independently establish a live child at a
+    /// controlled preflight point. This supplies no command or spawn authority.
+    pub fn into_handoff(
+        self,
+        scope: &SupervisorScope,
+    ) -> Result<(PreparedParentStdio, [std::process::Stdio; 3]), FdBoundaryError> {
+        self.recheck(scope)?;
+        self.split()
+    }
+
+    fn split(self) -> Result<(PreparedParentStdio, [std::process::Stdio; 3]), FdBoundaryError> {
+        self.verify_endpoints()?;
+        let Self {
+            parent,
+            child,
+            contract,
+        } = self;
+        Ok((
+            PreparedParentStdio { parent, contract },
+            child.map(std::process::Stdio::from),
+        ))
+    }
+
     /// Point-in-time verification. No caller-supplied path, PID or pipe ID.
     pub fn recheck(&self, scope: &SupervisorScope) -> Result<(), FdBoundaryError> {
         verify_supervisor_inheritance(scope)?;
         self.verify_endpoints()?;
         verify_supervisor_inheritance(scope)
+    }
+}
+
+/// Opaque, single-use parent half of a verified prepared handoff. Callers
+/// cannot substitute raw descriptors or manufacture expected pipe identities.
+#[must_use = "bind to the verified direct child or drop the parent endpoints"]
+pub struct PreparedParentStdio {
+    parent: [OwnedFd; 3],
+    contract: PipeContract,
+}
+
+impl PreparedParentStdio {
+    pub(super) fn into_endpoints(self) -> Result<([OwnedFd; 3], PipeContract), FdBoundaryError> {
+        let Self { parent, contract } = self;
+        if PipeContract::capture(&parent[0], &parent[1], &parent[2])? != contract {
+            return Err(FdBoundaryError::ParentPipeMismatch);
+        }
+        Ok((parent, contract))
     }
 }
 

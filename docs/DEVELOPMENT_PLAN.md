@@ -268,6 +268,11 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
+2026-12-13 增量：PR #68 已合并，确切受测 main `6736fc4cd74bcb1d6c87076d0b36b4fd9239f7ad` 的 [Rust CI 49092323387](https://github.com/bruceblink/personal-agent-platform/actions/runs/49092323387) 与 [Desktop CI 49092323418](https://github.com/bruceblink/personal-agent-platform/actions/runs/49092323418) 七作业全部通过；PR Linux Runtime 183 项回归通过，main 特权作业 [151011427564](https://github.com/bruceblink/personal-agent-platform/actions/runs/49092323387/job/151011427564) 实际出现 `PAP_PREPARED_STDIO=PASS pipes=3 endpoints=6 cloexec=true identities_bound=true dropped=true`，保留原 FD、冻结根、七挂载与合成执行验收。关闭受限管道准备子切片，不关闭真实 Launcher。
+
+本轮端点移交与绑定候选：`PreparedStdio::into_handoff` 经作用域/端点再核验后消耗六端点，返回不透明、单次消费的父端与有序子端标准流。`OwnedDirectChild::take_prepared_transport` 只在可信稳定预检点绑定保留的直接子进程，先后核验固定 profile 和实际管道身份，拒绝混用普通 Child 管道、错误配对和重复尝试；失败保留 child 所有权。增加实际合成子进程与错误配对/回收测试、冻结安装探针的移交与释放检查。Sprite 仅执行 fmt/check/clippy，实际测试及新特权 marker 待适用 CI。不新增生产 spawn、不运行 Codex、不关闭 S4-B；后续仍需固定受信任启动、降权、连续隔离与整树回收。
+
+
 2026-12-13 增量：PR #67 已合并。受测 main `b0e97b56334c6417f41522826dec4d0109375e32` 的 [Rust CI 49089322331](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322331) 五作业及 [Desktop CI 49089322444](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322444) 两作业全部通过；Linux Runtime 181 项测试通过，原自身 FD 回归通过。[特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322331/job/151001997007) 实际出现 `PAP_SUPERVISOR_FD_PREFLIGHT=PASS inheritable_non_stdio=0` 和七挂载/冻结入口等既有标记。关闭受限自身 FD 预检子切片，不关闭完整 S4-B。
 
 下一实现子切片：可信监督进程预先构造三条独立匿名标准输入/输出/错误管道，六端点保持 CLOEXEC，保存并复核配对身份、方向和作用域。新增实际合成子进程继承与 EOF 回收回归，以及既有冻结安装探针中的管道预构造/释放检查。该候选不启动 Codex，不构造通用命令执行入口，不把普通合成子进程当作冻结根内真实启动。生产集成到 OwnedDirectChild、可信降权、实际固定入口执行、协议与整树回收仍待后续。详见[FD 边界验收记录](PHASE-1-S4-B-FD-BOUNDARY-ACCEPTANCE.md)。
