@@ -4,6 +4,7 @@
 //! The trusted supervisor must quiesce the child at a controlled preflight
 //! point and independently prohibit later unauthorized FD creation/transfer.
 use super::namespace::{current_procfs, proc_directory, NamespaceError, SupervisorScope};
+use rustix::event::{poll, PollFd, PollFlags, Timespec};
 use rustix::fs::{
     fcntl_getfl, fstat, fstatfs, openat, openat2, readlinkat_raw, Dir, FileType, Mode, OFlags,
     ResolveFlags, PROC_SUPER_MAGIC,
@@ -13,6 +14,7 @@ use std::{
     fs::File,
     io::{self, Read},
     os::fd::{AsFd, OwnedFd},
+    time::Duration,
 };
 
 const PIPEFS_MAGIC: i64 = 0x5049_5045;
@@ -27,6 +29,7 @@ pub enum FdBoundaryError {
     ParentPipeMismatch,
     TransportUnavailable,
     WrongTransport,
+    PreflightStreamUnexpected,
     UnexpectedDescriptor,
     MissingDescriptor,
     ChildPipeMismatch(u8),
@@ -202,6 +205,47 @@ pub struct PreparedParentStdio {
 }
 
 impl PreparedParentStdio {
+    /// Observe only stdout readability at the trusted preflight point.
+    /// No bytes, raw descriptor or process authority are returned. Reject
+    /// early stderr activity and closed/error streams before binding.
+    /// Each kernel wait is capped at 50ms; callers own the overall deadline.
+    pub fn poll_stdout_ready(
+        &self,
+        scope: &SupervisorScope,
+        wait: Duration,
+    ) -> Result<bool, FdBoundaryError> {
+        verify_supervisor_inheritance(scope)?;
+        let ready = self.poll_stdout_inner(wait)?;
+        verify_supervisor_inheritance(scope)?;
+        Ok(ready)
+    }
+
+    fn poll_stdout_inner(&self, wait: Duration) -> Result<bool, FdBoundaryError> {
+        self.recheck_endpoints()?;
+        let timeout = Timespec {
+            tv_sec: 0,
+            tv_nsec: wait.min(Duration::from_millis(50)).subsec_nanos().into(),
+        };
+        let mut fds = [
+            PollFd::new(&self.parent[1], PollFlags::IN),
+            PollFd::new(&self.parent[2], PollFlags::IN),
+        ];
+        match poll(&mut fds, Some(&timeout)) {
+            Ok(_) => {}
+            Err(Errno::INTR) => return Ok(false),
+            Err(error) => return Err(error.into()),
+        }
+        let stdout = fds[0].revents();
+        let stderr = fds[1].revents();
+        if !stderr.is_empty()
+            || stdout.intersects(PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL)
+        {
+            return Err(FdBoundaryError::PreflightStreamUnexpected);
+        }
+        self.recheck_endpoints()?;
+        Ok(stdout.contains(PollFlags::IN))
+    }
+
     pub(super) fn recheck_endpoints(&self) -> Result<(), FdBoundaryError> {
         if PipeContract::capture(&self.parent[0], &self.parent[1], &self.parent[2])?
             != self.contract

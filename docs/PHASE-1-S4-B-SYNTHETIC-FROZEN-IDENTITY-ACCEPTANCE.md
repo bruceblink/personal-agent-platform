@@ -46,3 +46,14 @@ PRIVILEGED_PROBE_EXIT=1
 ```
 
 仅关闭本固定合成子切片。Sprite 缺少 CAP_SYS_PTRACE 的失败记录保留。实际发行包仍为 readonly/noexec，未开启真实 Harness 执行权限。下一切片为真实 Harness 最小执行入口的固定发行包执行前身份绑定，之后可信 Launcher、独占 supervisor、持续网络/FD 隔离、aggregate 资源限制、完整进程树回收和协议 driver。若后续发现实质缺陷或证据不符，重开本子切片，提交独立修复或必要时回退 PR #55，不回退既有验收成果。纯文档收口遵循既定过滤规则，不把未触发代码 CI 当作通过。
+
+
+## 2026-12-13：真实特权合成准备管道移交候选
+
+[PR #70](https://github.com/bruceblink/personal-agent-platform/pull/70) 已合并，确切受测 main `63476278ee5fb0bbc5258f33aadd2407288d2bf0` 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49096374300) 与 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49096374315) 七项全部通过，PR Linux Runtime 185 项测试通过。[主线特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49096374300/job/151024211431) 实际记录 PAP_FIXED_APP_SERVER_COMMAND、PAP_PREPARED_STDIO_HANDOFF、PAP_FROZEN_PACKAGE_MOUNT 和 PAP_SYNTHETIC_MINIMAL_ENTRY PASS。固定命令准备不等于实际 Codex 启动。
+
+本候选新增 PreparedParentStdio::poll_stdout_ready：持有父端身份、前后核验监督作用域和 FD 边界，单次 poll 最多 50 ms，只观察 stdout 可读性，不返回数据或原始 FD；提前 stderr 活动、输出关闭或错误一律拒绝。整体就绪 deadline 由已有固定合成探针管理。负向普通测试验证未消费字节、提前错误流和关闭流拒绝。
+
+现有 reviewed-main verify_synthetic_entry 探针改为准备三条匿名管道、单次移交 child 标准流，固定 prlimit/setpriv 合成包装启动仍保持原参数和清洁环境。在稳定就绪点以 retained owner 绑定实际固定凭据/资源 profile、三管道身份和已准备父端，随后解析合成就绪帧，执行原 root/mount/network/固定镜像身份检查、同字节不同 inode 反例、EOF/直接子进程回收及原始镜像不变验证。两个 fixture 均完成后追加预期 `PAP_SYNTHETIC_PREPARED_HANDOFF=PASS prebind_no_read=true actual_profile=true actual_pipes_bound=true both_children_reaped=true`；未删除原标记。未运行此新特权路径，不将编译当验收。
+
+Sprite Linux stable 1.100.1：cargo fmt --all -- --check、cargo check --workspace --all-targets --locked --offline、cargo clippy --workspace --all-targets --locked --offline -- -D warnings 与 git diff --check 通过。按既定分工实际 Workspace/特权验收由适用 PR/main CI 执行。未执行固定发行包、未证明生产启动前约束、真实 Agent 权限或整树回收；回滚限本次 readiness 与合成 probe 组合、测试和记录。
