@@ -2,9 +2,9 @@
 
 - 日期：2026-12-13
 - 设计修订：J0/0.2（产品方向经所有者确认；架构可行性评估通过；工程验证待完成）
-- 状态：设计候选，待双方普通审查及主线计划同步；不表示 Worker、真实 Harness 或 Computer Use 已实现、获准或验收。
+- 状态：J0 设计与计划验收通过；双方关闭记录均进入 main 并回读后正式关闭。不表示 Worker、真实 Harness 或 Computer Use 已实现、获准或验收。
 - 审计基线：PAP [aa445b80](https://github.com/bruceblink/personal-agent-platform/commit/aa445b80a7792ae2b3f8b1d0b5dd97a773546a95)，Ramag [af3010af](https://github.com/bruceblink/ramag-platform/commit/af3010af233cd81c97680f8b1124a6dfaf25f59b)。
-- Ramag 实施设计：[Ramag Desktop Worker 集成](https://github.com/bruceblink/ramag-platform/blob/main/docs/09-pap-desktop-worker-integration.md)（主线链接待配对 PR 合并；审查候选见 [Ramag #45](https://github.com/bruceblink/ramag-platform/pull/45)）。
+- Ramag 实施设计：[Ramag Desktop Worker 集成](https://github.com/bruceblink/ramag-platform/blob/main/docs/09-pap-desktop-worker-integration.md)（[Ramag #45](https://github.com/bruceblink/ramag-platform/pull/45) 已合并）。
 - 本 ADR 是联合架构的决策来源，不是第二份实施队列。PAP 以 [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md) 为实施队列，Ramag 以其 docs/01-development-plan.md 为实施队列。
 
 ## 1. 决策与非目标
@@ -49,6 +49,8 @@ J5 保留 PAP 已规划的隔离 Windows 合成 Office 闭环；Ramag 的 macOS 
 
 ## 7. 实施队列同步与治理
 
-不另建执行队列；将 J0–J7 依赖映射与上述验收条件写入 PAP DEVELOPMENT_PLAN.md 的现有 Phase 段落/当前执行队列，并将 Ramag docs/01-development-plan.md 的维护限定修订为已授权能力优先方向，保留历史记录、0.11.0 发布和在途维护。双方 README 可先标记联合方向为设计候选；待权威计划同步后再更新为正式主线定位和独立性例外。J0 正式生效及关闭条件不变：配对设计审查、双方权威计划一致、现有在途变更无冲突。依据所有者本次验收合并指令，允许先将已审查且不冲突的 Markdown 设计候选归入主线，以保存联合设计；此次仅为候选文档交付，不是 J0 正式生效或关闭，不改变当前权威计划，不授权启动 J1 或实际执行。若两仓库只合并其一，仍保持候选状态。每个联合里程碑记录双方固定提交、合同版本、实际验证命令、正负向证据、未验证项、回滚及兼容性；禁止越级、把历史证据当当前验证、改变真实设备授权或发布权限。
+保留 PAP DEVELOPMENT_PLAN.md 与 Ramag docs/01-development-plan.md 为各自唯一实施队列，不另建计划。原阶段候选先归档、不提前执行的历史决策见合并 PR #63；联合里程碑采用固定 SHA、合同版本、实际正负向证据、未验证项及回滚条件。独立存储、凭据、发布和安全门禁不变。
 
-2026-12-13 核查时 PAP #61 修改 DEVELOPMENT_PLAN.md，#62 修改 README/发布文档，Ramag #44 修改主线计划。遵守不并行修改同一文件的现行治理。当前纯文档候选不覆盖这些在途 PR，也不授权合并它们；待其收口并确认写入者协调后，将上述映射原子增量写入各自计划，再关闭 J0。架构评估不需要等待完整真实 Harness 验收，但真实 Worker/Computer Use 不得越过其前置门禁。
+2026-12-13 联合 J0 验收（设计版本 J0/0.2，非 wire v1）：PAP [#63](https://github.com/bruceblink/personal-agent-platform/pull/63)、[#64](https://github.com/bruceblink/personal-agent-platform/pull/64) 与 Ramag [#45](https://github.com/bruceblink/ramag-platform/pull/45)、[#47](https://github.com/bruceblink/ramag-platform/pull/47) 已合并。固定回读基线 PAP [47730b435c5a64e55f335987a4e9851bd1b1e07a](https://github.com/bruceblink/personal-agent-platform/commit/47730b435c5a64e55f335987a4e9851bd1b1e07a)、Ramag [521f09992b265f01bb107d6e93e8c2290cf1e1fe](https://github.com/bruceblink/ramag-platform/commit/521f09992b265f01bb107d6e93e8c2290cf1e1fe)；两份权威计划、README、架构设计及 J0–J7 依赖一致。PAP #61 受测 b797d6766fd7c5c75b7ba47c07012c695252d91d 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260) 五作业及 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261290) 两作业全部成功；真实 Launcher 和完整 S4-B 仍未验收。Ramag #46 受测 6bee18590234b3c382d04c149f2c42c54611e0a1 的 [主线 CI](https://github.com/bruceblink/ramag-platform/actions/runs/49067652576) 四作业全部成功，三个平台 Kafka 64 项回归各通过，#44/#46 P2 已关闭。CI 证据仅对应各自受测 SHA；后续纯文档不触发新 CI，不是 Release SHA 证据。
+
+PAP #65 为独立发布预检候选，不涉及本次计划/架构/README。Ramag Sprite 未推送 04b9bcf253349a48acc6ac85632af6cb07809e84 维护候选只在历史区域追加计划记录，原分支和工作树保留，后续须基于新 main 同步。J0 设计与计划验收通过，以本次两仓库配对关闭记录均合并并回读一致为正式关闭条件。Ramag 0.11.0 发布及在途维护仍未关闭，不提前启动 J1 实现；PAP Phase 1 按既有前置独立推进。未冻结 wire 协议、未开放真实设备、生产资源、Computer Use 或发布授权。回滚仅撤销本次状态登记，保留原设计、实现和历史验收。
