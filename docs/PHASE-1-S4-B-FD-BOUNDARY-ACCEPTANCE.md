@@ -58,3 +58,14 @@ Ubuntu-24.04 WSL2、stable 1.100.1、Linux 内核 6.6.114.1：针对 `fd_boundar
 ## 2026-12-13：自身 FD 回归的测试夹具修复候选
 
 主线 e96428d140e697ae31b33a5c202207c1d800e342 的 [Linux Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49083866774/job/150984725900) 自身 FD 正向用例返回 UnexpectedDescriptor；同提交的固定包/只读挂载专项作业成功。推断为测试启动器的额外可继承 FD 污染测试夹具；不据此放松生产拒绝条件。本次只在一次性 Python 测试子进程中关闭 0/1/2 之外的继承 FD，再执行固定 Rust 自身回归；夹具主动创建额外可继承 FD 以覆盖干净 runner 的场景；核验基线、CLOEXEC 正例、清除标志反例及恢复后通过。父测试进程与生产 supervisor 的描述符均不修改。不新增执行权限，不关闭完整 S4-B；Sprite Linux stable 1.100.1 的 cargo fmt --all -- --check、cargo check --workspace --all-targets --locked --offline、cargo clippy --workspace --all-targets --locked --offline -- -D warnings 与 git diff --check 均通过。按 Sprite 验收分工不重复执行 Workspace/特权测试；待精确候选 PR/main Linux CI 复验。
+
+
+## 2026-12-13：自身 FD 主线验收与独立管道准备候选
+
+[PR #67](https://github.com/bruceblink/personal-agent-platform/pull/67) 已合并；确切受测主线 `b0e97b56334c6417f41522826dec4d0109375e32` 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322331) 与 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322444) 共七作业成功，Linux 原自身 FD 回归和 181 项 Runtime 测试全部通过。[真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322331/job/151001997007) 记录 `PAP_SUPERVISOR_FD_PREFLIGHT=PASS inheritable_non_stdio=0`、七挂载及既有合成隔离标记。关闭受限自身 FD 预检，不证明冻结发行包实际启动。
+
+新子切片 `PreparedStdio` 仅在经验证的 SupervisorScope 内准备三条匿名管道，使用原子 CLOEXEC 创建、六端点归属、父端独立 pipefs 身份、子端与对应父端配对、方向及非 0/1/2 FD 核验；构造和复核前后保持原自身 FD 预检。所有端点由 OwnedFd 持有，失败和 drop 释放；尚无生产 spawn 或端点移交接口。负向测试在独立测试进程内交换配对、改变 CLOEXEC 后恢复，避免污染并行父测试；固定合成 Python 子进程回归验证对应 0/1/2 身份、实际输入/输出/错误流及输入 EOF 后直接子进程回收。隔离测试启动器还要求恰好一项真实测试通过，禁止零测试成功冒充验收。
+
+现有 main-only 冻结安装探针新增三管道准备、复核、drop 和原 FD 预检再检查；预期标记 `PAP_PREPARED_STDIO=PASS pipes=3 endpoints=6 cloexec=true identities_bound=true dropped=true`。该标记尚未运行，不启动发行包程序；普通合成测试也不证明冻结根内实际 post-exec 身份、降权、FD 连续隔离或完整进程树回收。
+
+Sprite Linux stable 1.100.1 执行 cargo fmt --all -- --check、cargo check --workspace --all-targets --locked --offline、cargo clippy --workspace --all-targets --locked --offline -- -D warnings 及 git diff --cached --check。按 Sprite 分工不重复运行 Workspace/特权测试；待本候选的实际 PR 和 main CI。Windows/MSVC 未在本次 Sprite 本地执行。回滚仅撤销准备管道模块增量、测试、探针调用和相关记录，不改变既有隔离门禁。

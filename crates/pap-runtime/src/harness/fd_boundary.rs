@@ -1,5 +1,5 @@
-//! Verify the fixed inherited stdio boundary of a trusted live direct child.
-//! Observations only; never opens a caller-selected path, reads pipe payload,
+//! Prepare fresh stdio pipes and verify the fixed boundary of a trusted direct child.
+//! Never opens a caller-selected path, reads pipe payload,
 //! closes another process's descriptors, spawns, or grants execution authority.
 //! The trusted supervisor must quiesce the child at a controlled preflight
 //! point and independently prohibit later unauthorized FD creation/transfer.
@@ -98,6 +98,73 @@ impl PipeContract {
             return Err(FdBoundaryError::ParentPipeMismatch);
         }
         Ok(Self(ids))
+    }
+}
+
+/// Three newly allocated anonymous pipes; all six endpoints remain owned
+/// and close-on-exec until a future reviewed launcher consumes them.
+/// This preparation does not spawn, authorize, or establish post-exec FDs.
+#[must_use = "retain the prepared endpoints until the trusted launch or drop them"]
+pub struct PreparedStdio {
+    parent: [OwnedFd; 3],
+    child: [OwnedFd; 3],
+    contract: PipeContract,
+}
+
+impl PreparedStdio {
+    /// Only a verified, quiescent PID-1 supervisor may prepare live endpoints.
+    pub fn prepare(scope: &SupervisorScope) -> Result<Self, FdBoundaryError> {
+        verify_supervisor_inheritance(scope)?;
+        let prepared = Self::allocate()?;
+        prepared.recheck(scope)?;
+        Ok(prepared)
+    }
+
+    fn allocate() -> Result<Self, FdBoundaryError> {
+        use rustix::pipe::{pipe_with, PipeFlags};
+        let (child_in, parent_in) = pipe_with(PipeFlags::CLOEXEC)?;
+        let (parent_out, child_out) = pipe_with(PipeFlags::CLOEXEC)?;
+        let (parent_err, child_err) = pipe_with(PipeFlags::CLOEXEC)?;
+        let parent = [parent_in, parent_out, parent_err];
+        let child = [child_in, child_out, child_err];
+        let contract = PipeContract::capture(&parent[0], &parent[1], &parent[2])?;
+        let prepared = Self {
+            parent,
+            child,
+            contract,
+        };
+        prepared.verify_endpoints()?;
+        Ok(prepared)
+    }
+
+    fn verify_endpoints(&self) -> Result<(), FdBoundaryError> {
+        use std::os::fd::AsRawFd;
+        if self
+            .parent
+            .iter()
+            .chain(&self.child)
+            .any(|fd| fd.as_raw_fd() <= 2)
+            || PipeContract::capture(&self.parent[0], &self.parent[1], &self.parent[2])?
+                != self.contract
+        {
+            return Err(FdBoundaryError::ParentPipeMismatch);
+        }
+        for (index, fd) in self.child.iter().enumerate() {
+            if fcntl_getfl(fd)? & OFlags::ACCMODE != CHILD_ACCESS[index]
+                || !fcntl_getfd(fd)?.contains(FdFlags::CLOEXEC)
+                || pipe_identity(fd)? != self.contract.0[index]
+            {
+                return Err(FdBoundaryError::ChildPipeMismatch(index as u8));
+            }
+        }
+        Ok(())
+    }
+
+    /// Point-in-time verification. No caller-supplied path, PID or pipe ID.
+    pub fn recheck(&self, scope: &SupervisorScope) -> Result<(), FdBoundaryError> {
+        verify_supervisor_inheritance(scope)?;
+        self.verify_endpoints()?;
+        verify_supervisor_inheritance(scope)
     }
 }
 

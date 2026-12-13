@@ -268,6 +268,11 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
+2026-12-13 增量：PR #67 已合并。受测 main `b0e97b56334c6417f41522826dec4d0109375e32` 的 [Rust CI 49089322331](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322331) 五作业及 [Desktop CI 49089322444](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322444) 两作业全部通过；Linux Runtime 181 项测试通过，原自身 FD 回归通过。[特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322331/job/151001997007) 实际出现 `PAP_SUPERVISOR_FD_PREFLIGHT=PASS inheritable_non_stdio=0` 和七挂载/冻结入口等既有标记。关闭受限自身 FD 预检子切片，不关闭完整 S4-B。
+
+下一实现子切片：可信监督进程预先构造三条独立匿名标准输入/输出/错误管道，六端点保持 CLOEXEC，保存并复核配对身份、方向和作用域。新增实际合成子进程继承与 EOF 回收回归，以及既有冻结安装探针中的管道预构造/释放检查。该候选不启动 Codex，不构造通用命令执行入口，不把普通合成子进程当作冻结根内真实启动。生产集成到 OwnedDirectChild、可信降权、实际固定入口执行、协议与整树回收仍待后续。详见[FD 边界验收记录](PHASE-1-S4-B-FD-BOUNDARY-ACCEPTANCE.md)。
+
+
 2026-12-13：主线 e96428d140e697ae31b33a5c202207c1d800e342 的 Linux Rust CI 自身 FD 正向回归失败，先修复隔离测试夹具并复验；生产 FD 门禁、可信 Launcher 前置与完整 S4-B 退出条件不变。详见[自身 FD 回归修复候选](PHASE-1-S4-B-FD-BOUNDARY-ACCEPTANCE.md)。独立发布预检 PR #65 不属于此切片。
 
 2026-12-13 本轮协同分工：所有者要求两个项目由子代理并行开发。PAP 子代理只修改本仓库，Ramag 子代理只修改 Ramag 仓库；主会话核对依赖并审查结果，不同时修改实现者负责的文件。
