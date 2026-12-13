@@ -1,6 +1,7 @@
 name: Rust CI
 
-# Skip only known documentation/legal paths. Mixed or unknown paths run CI.
+# Skip known non-root inputs only; unknown root paths still fail closed into CI.
+# Desktop has an independent workspace; release tooling has its own workflow.
 # Keep push/pull_request filters identical; manual dispatch remains available.
 on:
   push:
@@ -24,7 +25,13 @@ on:
       - 'LICENSE.*'
       - 'NOTICE'
       - 'NOTICE.*'
+      - 'apps/desktop/**'
+      - '.github/workflows/desktop-ci.yml'
+      - '.github/workflows/release-preflight.yml'
+      - 'scripts/release_preflight.py'
+      - 'scripts/test_release_preflight.py'
   pull_request:
+    branches: [main]
     paths-ignore:
       - '*.md'
       - '*.mdx'
@@ -44,6 +51,11 @@ on:
       - 'LICENSE.*'
       - 'NOTICE'
       - 'NOTICE.*'
+      - 'apps/desktop/**'
+      - '.github/workflows/desktop-ci.yml'
+      - '.github/workflows/release-preflight.yml'
+      - 'scripts/release_preflight.py'
+      - 'scripts/test_release_preflight.py'
   workflow_dispatch:
 
 permissions:
@@ -88,11 +100,11 @@ jobs:
           bash -n scripts/synthetic_entry_probe.sh
           python3 -m py_compile scripts/pinned_package_manifest.py
       - name: Formatting
+        if: runner.os == 'Linux'
         run: cargo fmt --all -- --check
       - name: Fetch locked dependencies
         run: cargo fetch --locked
-      - name: Check
-        run: cargo check --workspace --all-targets --locked --offline
+      # Clippy already type-checks every target; retain tests on all platforms.
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked --offline -- -D warnings
       - name: Test

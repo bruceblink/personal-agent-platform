@@ -1,0 +1,87 @@
+name: Release preflight
+
+# Read-only governance; no push/tag/release/package permissions.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/release_preflight.py'
+      - 'scripts/test_release_preflight.py'
+      - '.github/workflows/release-preflight.yml'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/desktop-ci.yml'
+      - '**/Cargo.toml'
+      - '**/Cargo.lock'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/release_preflight.py'
+      - 'scripts/test_release_preflight.py'
+      - '.github/workflows/release-preflight.yml'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/desktop-ci.yml'
+      - '**/Cargo.toml'
+      - '**/Cargo.lock'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Approved candidate SemVer (without v)'
+        required: true
+        type: string
+      rust_run_id:
+        description: 'Exact main SHA Rust CI run ID'
+        required: true
+        type: string
+      desktop_run_id:
+        description: 'Exact main SHA Desktop CI run ID'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-preflight-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Release consistency and synthetic tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check version consistency
+        run: python3 -B scripts/release_preflight.py
+      - name: Test read-only gate
+        run: python3 -B -m unittest discover -s scripts -p test_release_preflight.py -v
+
+  candidate:
+    name: Exact main SHA preflight (no publication)
+    if: github.event_name == 'workflow_dispatch'
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Require trusted main
+        env:
+          TARGET_REF: ${{ github.ref }}
+        run: test "$TARGET_REF" = refs/heads/main
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check selected version and exact CI attempts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          RUST_RUN_ID: ${{ inputs.rust_run_id }}
+          DESKTOP_RUN_ID: ${{ inputs.desktop_run_id }}
+        run: |
+          python3 -B scripts/release_preflight.py --version "$VERSION" \
+            --repository "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" \
+            --rust-run-id "$RUST_RUN_ID" --desktop-run-id "$DESKTOP_RUN_ID"
