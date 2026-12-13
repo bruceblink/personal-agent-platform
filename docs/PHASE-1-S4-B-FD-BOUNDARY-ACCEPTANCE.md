@@ -69,3 +69,12 @@ Ubuntu-24.04 WSL2、stable 1.100.1、Linux 内核 6.6.114.1：针对 `fd_boundar
 现有 main-only 冻结安装探针新增三管道准备、复核、drop 和原 FD 预检再检查；预期标记 `PAP_PREPARED_STDIO=PASS pipes=3 endpoints=6 cloexec=true identities_bound=true dropped=true`。该标记尚未运行，不启动发行包程序；普通合成测试也不证明冻结根内实际 post-exec 身份、降权、FD 连续隔离或完整进程树回收。
 
 Sprite Linux stable 1.100.1 执行 cargo fmt --all -- --check、cargo check --workspace --all-targets --locked --offline、cargo clippy --workspace --all-targets --locked --offline -- -D warnings 及 git diff --cached --check。按 Sprite 分工不重复运行 Workspace/特权测试；待本候选的实际 PR 和 main CI。Windows/MSVC 未在本次 Sprite 本地执行。回滚仅撤销准备管道模块增量、测试、探针调用和相关记录，不改变既有隔离门禁。
+
+
+## 2026-12-13：独立管道准备主线验收与端点移交候选
+
+[PR #68](https://github.com/bruceblink/personal-agent-platform/pull/68) 已合并，确切受测 main `6736fc4cd74bcb1d6c87076d0b36b4fd9239f7ad` 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49092323387) 和 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49092323418) 七项作业全部成功。PR Linux Runtime 183 项回归通过；[主线特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49092323387/job/151011427564) 实际出现 `PAP_PREPARED_STDIO=PASS pipes=3 endpoints=6 cloexec=true identities_bound=true dropped=true` 和既有 FD、七挂载、固定入口与合成执行标记。只关闭管道准备子切片。
+
+新候选经 `PreparedStdio::into_handoff` 消耗端点，保留不透明 PreparedParentStdio 和按 stdin/stdout/stderr 顺序移交的子流。可信 Launcher 仍须独立建立稳定预检点；本 API 不提供命令或 spawn 权限。OwnedDirectChild 的一次性绑定拒绝普通 Child 管道混用，核验父端保存身份、转换后的 transport、实际存活 child 的 0/1/2 身份与前后固定 profile，失败不释放 child 所有权、不允许再次绑定。固定普通 Python 夹具先发送有界 readiness 标记，验证正确绑定、实际传输、重复拒绝、错 child 配对拒绝及直接回收；测试辅助绕过固定 profile 只在 cfg(test) 中存在。无生产 readiness、实际固定包启动、连续隔离或整树回收证明。
+
+冻结安装探针保留既有 PASS 并增加预期 `PAP_PREPARED_STDIO_HANDOFF=PASS parent_and_child_halves_consumed=true dropped=true`，不执行包内程序。Sprite Linux stable 1.100.1 仅执行 Rustfmt、Workspace Check、严格 Clippy 和 diff check；新实际测试和主线特权探针待 CI。回滚限于本次端点移交、绑定、测试与记录。

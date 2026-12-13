@@ -294,6 +294,16 @@ mod linux {
         verify_supervisor_inheritance(&scope)
             .map_err(|e| format!("supervisor inheritance after prepared stdio drop: {e:?}"))?;
         println!("PAP_PREPARED_STDIO=PASS pipes=3 endpoints=6 cloexec=true identities_bound=true dropped=true");
+        let (parent, child_streams) = PreparedStdio::prepare(&scope)
+            .and_then(|prepared| prepared.into_handoff(&scope))
+            .map_err(|e| format!("prepared stdio handoff: {e:?}"))?;
+        drop(child_streams);
+        drop(parent);
+        verify_supervisor_inheritance(&scope)
+            .map_err(|e| format!("supervisor inheritance after handoff drop: {e:?}"))?;
+        println!(
+            "PAP_PREPARED_STDIO_HANDOFF=PASS parent_and_child_halves_consumed=true dropped=true"
+        );
         println!("PAP_FROZEN_PACKAGE_MOUNT=PASS entries=52 mounts=7 package_identity_bound=true original_noexec=true superblock_ro=true kernel_create_denied=EROFS replacement_rejected=true extra_root_entry_rejected=true root_budget_verified=true recovery_verified=true host_usr_absent=true");
         Ok(())
     }
