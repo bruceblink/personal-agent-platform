@@ -36,6 +36,8 @@ flowchart LR
 
 首期面向单用户、自托管场景，不建设多租户 SaaS。与 Ramag Platform、Diskloom、ForgeLab 保持独立产品边界。未来可以通过经授权的稳定接口调用其能力；不得共享内部状态、凭据或强制绑定发布周期。
 
+2026-12-13 联合方向经所有者确认：Ramag Platform 是面向人类和 AI Agent 的独立专业能力与本地执行平台，计划成为可选 PAP Desktop Worker。PAP 负责 Agent、任务、调度、全局治理和协议；Ramag 负责专业工具、设备本地资源授权、执行与本地接管。双方无需共同安装或同步发布。仅允许经授权的版本化公开合同，不共享内部状态或凭据。设计候选及 J0–J7 依赖映射见 [ADR 0009](adr/0009-ramag-desktop-worker-integration.md)。联合方向尚不表示实际集成已交付；权威实施队列、现有 Phase 与安全门禁不变，待 J0 双方计划同步后生效。
+
 不属于首期的范围：自研大模型推理循环、任意远程 Shell、提权、无人监督高风险写操作、真实企业生产自动化、插件市场、复杂微服务集群、Kubernetes、独立向量数据库。远程办公必须获得设备所有者、用户及组织的适当授权。
 
 ## 2. 总体架构
@@ -244,6 +246,8 @@ flowchart TB
 
 Worker 主动连接 Manager，无需直接暴露办公电脑入站端口。建议验证 gRPC 双向流与 mTLS；代理兼容性不足时再研究 WebSocket 回退。参考 Arcane 的主动隧道、能力协商、就绪检测和指数退避。首期单 Manager，不承诺集群高可用。
 
+Ramag 是计划中的一种 Desktop Worker，不是唯一 Worker。PAP 维护 Worker 协议及状态机；Ramag 维护具体专业能力合同。配对、mTLS 与节点身份只证明通信主体，不授予资源操作或结果出站权限。J4 前不接入真实用户设备。PAP 的全局授权与设备本地授权同时成立才可执行，失败关闭。详细边界见 [ADR 0009](adr/0009-ramag-desktop-worker-integration.md)。
+
 ### 6.2 设备身份与协议
 
 配对由设备用户或企业管理方在可信环境确认；每设备独立证书和身份，支持轮换、撤销、重连与协议版本协商。不共享永久 Token，私钥和管理凭据不交给 Agent。
@@ -286,6 +290,8 @@ Office 属于独立安全域；个人 Manager 不默认获得企业文件、屏�
 | Browser | Playwright、CDP、agent-browser |
 
 SuperBot 的 Xvfb、Openbox 和 voxl 是 Linux 虚拟桌面参考，不是安全隔离或 Windows 会话的直接替代。
+
+PAP 保留隔离浏览器执行路径；计划由 Ramag 提供原生桌面适配器，PAP 负责控制协议和跨设备任务状态。Ramag 可先进行 macOS 独立能力验证，但不替代既定 Phase 5 隔离 Windows 办公闭环或其他平台独立验收。任何真实桌面输入能力必须经过对应阶段安全验证，不由 J0 自动授权。
 
 ### 7.2 Office Worker
 

@@ -1,15 +1,15 @@
 # ADR 0009：PAP 与 Ramag Platform 的联合执行架构
 
 - 日期：2026-12-13
-- 设计修订：J0/0.1（产品方向经所有者确认；架构可行性评估通过；工程验证待完成）
+- 设计修订：J0/0.2（产品方向经所有者确认；架构可行性评估通过；工程验证待完成）
 - 状态：设计候选，待双方普通审查及主线计划同步；不表示 Worker、真实 Harness 或 Computer Use 已实现、获准或验收。
 - 审计基线：PAP [aa445b80](https://github.com/bruceblink/personal-agent-platform/commit/aa445b80a7792ae2b3f8b1d0b5dd97a773546a95)，Ramag [af3010af](https://github.com/bruceblink/ramag-platform/commit/af3010af233cd81c97680f8b1124a6dfaf25f59b)。
-- Ramag 实施设计：[Ramag Desktop Worker 集成](https://github.com/bruceblink/ramag-platform/blob/main/docs/09-pap-desktop-worker-integration.md)（配对设计 PR 合并后生效）。
+- Ramag 实施设计：[Ramag Desktop Worker 集成](https://github.com/bruceblink/ramag-platform/blob/main/docs/09-pap-desktop-worker-integration.md)（主线链接待配对 PR 合并；审查候选见 [Ramag #45](https://github.com/bruceblink/ramag-platform/pull/45)）。
 - 本 ADR 是联合架构的决策来源，不是第二份实施队列。PAP 以 [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md) 为实施队列，Ramag 以其 docs/01-development-plan.md 为实施队列。
 
 ## 1. 决策与非目标
 
-PAP 是个人智能体的控制与编排平台；Ramag 是面向人和 AI 的本地专业能力平台，也是可选的 PAP Desktop Worker。保留独立仓库、进程、发布、工具链、用户数据及凭据。允许唯一明确例外：通过公开、版本化、经过授权的执行合同通信。PAP 不要求安装 Ramag；Ramag 不要求 PAP 在线或安装。两者不共享活动数据库、密钥或私有 Rust 类型。PAP Desktop 保留 D1–D4 成果，管理全局 Agent、Task、Run、Worker、Routine 和审批；Ramag Desktop 管理专业工具、设备上的资源授权、执行和接管。不复制全局 Agent、记忆、模型、调度；不在 PAP 重做数据库、Git、SSH 工作台。首期不开发任意 Shell、生产写入、真实办公账号、通用远程文件系统、自动操作其他应用、动态插件执行或直接互联网监听。无需新协议仓库、共享 Cargo.lock、升级 GPUI 或替换 SQLite/redb。
+PAP 是个人智能体的控制与编排平台；Ramag 是面向人和 AI 的本地专业能力平台，也是可选的 PAP Desktop Worker。保留独立仓库、进程、发布、工具链、用户数据及凭据。允许唯一明确例外：通过公开、版本化、经过授权的执行合同通信。PAP 不要求安装 Ramag；Ramag 不要求 PAP 在线或安装。两者不共享活动数据库、密钥或私有 Rust 类型。PAP Desktop 保留已验收的 D1–D3 成果与待完成的 D4 路线，管理全局 Agent、Task、Run、Worker、Routine 和审批；Ramag Desktop 管理专业工具、设备上的资源授权、执行和接管。不复制全局 Agent、记忆、模型、调度；不在 PAP 重做数据库、Git、SSH 工作台。首期不开发任意 Shell、生产写入、真实办公账号、通用远程文件系统、自动操作其他应用、动态插件执行或直接互联网监听。无需新协议仓库、共享 Cargo.lock、升级 GPUI 或替换 SQLite/redb。
 
 ## 2. 代码审计及可行性
 
@@ -21,7 +21,7 @@ Ramag crates/ramag-app/Cargo.toml 无直接 GPUI Kit 依赖；ramag-app/src/lib.
 
 ## 3. 权威合同与信任边界
 
-PAP 维护 Worker transport/状态机/安全域与授权信封的唯一规范；Ramag 维护具体能力 ID、输入/输出、版本与副作用语义；MCP 是第三方客户端适配协议，不承担 Worker 租约或持久任务语义。双方通过 schema、固定编码/摘要/错误/状态测试向量、版本协商和兼容矩阵交付；禁止直接共享数据库或把内部类型序列化为协议。J0/0.1 是设计版本，不是已经冻结的 wire v1。J3/Phase 4 前冻结机器可读 schema 与测试向量、拒绝未知必需字段/重复 JSON 键/非法 UTF-8/超量/不兼容主版本，定义精确规范化算法和签名输入；不接受调用者声称的参数摘要。能力版本采用明确整数版本，PAP 的 u32 与 Ramag 映射；不以项目 Release 版本决定兼容性。
+PAP 维护 Worker transport/状态机/安全域与授权信封的唯一规范；Ramag 维护具体能力 ID、输入/输出、版本与副作用语义；MCP 是第三方客户端适配协议，不承担 Worker 租约或持久任务语义。双方通过 schema、固定编码/摘要/错误/状态测试向量、版本协商和兼容矩阵交付；禁止直接共享数据库或把内部类型序列化为协议。J0/0.1 是设计版本，不是已经冻结的 wire v1。J3 完成机器可读 schema、固定测试向量、规范化及认证输入设计，J4 实际接入前冻结并通过双端合同测试；明确区分可忽略的已声明扩展字段和未知必需字段，拒绝重复 JSON 键/非法 UTF-8/超量/不兼容主版本；不接受调用者声称的参数摘要。能力版本采用明确整数版本，PAP 的 u32 与 Ramag 映射；不以项目 Release 版本决定兼容性。
 
 设备默认不连接，用户本地发起配对并核对 Manager 身份；Phase 4 使用已规划的 mTLS 独立设备身份、轮换和撤销。连接建立不是授权；出站连接为首选，不开放入站公网端口。配对密钥/证书与数据库/SSH 凭据隔离。Manager 只保存可公开且经授权的设备与资源句柄，凭据留在本机。鉴权、工具权限、资源权限、执行预算、数据出站权限分别检查，实际权限为 PAP 全局策略与 Ramag 本地策略交集。撤销、版本变更、租约过期在实际调用前重验。审批绑定 agent、worker、action、能力版本、资源句柄/代次、规范化参数摘要、预算、有效期和一次性消费；本地拒绝不能被 Manager、GUI、模型或 MCP 覆盖。全局审计与本地审计以 action ID 关联；不记录密码、Token、私钥、原始查询结果或未经许可的屏幕内容。结果中不可信日志、Diff、数据库内容不得作为系统指令。
 
@@ -40,6 +40,12 @@ J1 先做 Ramag 独立无 GUI 原型 ramag.system.get_metrics（只输出有限 
 J0：双方审查/合并一致架构决策并更新各自主线计划；不等同于协议冻结。J1：PAP 按 S4-B→S5→S6→S7 推进，D4 仍依赖 S5；Ramag 完成 0.11.0 发布门禁及在途维护，随后按只读原型验证独立组合根、实际执行、取消、凭据和存储独占。J2：PAP Phase 2 Capability Registry/Provider；Ramag 本地 CLI、能力门面和可选 MCP stdio，统一权限、结构化错误、版本与结果。J3：PAP Phase 3 自动化/审批，双方冻结 Worker wire 合同及测试向量，验证有界状态、重放/过期/重复/参数变化/拒绝。J4：仅在 Phase 4 前置通过后接入 Ramag Worker，隔离测试设备实现 mTLS 配对、能力协商、租约、状态与结果 ACK、断线恢复。J5：Phase 5，保留 PAP 隔离浏览器路线；Ramag 提供已获授权桌面执行适配，优先结构化接口，必要时 Accessibility/视觉输入；平台逐一验收，锁屏、焦点变化、用户接管、停止后输入必须拒绝。J6：Phase 6 扩展 PAP 全局客户端与 Ramag 本地授权/监控，不重复 D1–D4。J7：Phase 7 产品化、安装、升级、兼容矩阵、独立发布和回滚。
 
 联合 MVP：在隔离设备上由 PAP 发出一个经过双层授权的只读任务，Ramag 真实采集系统摘要及临时 Git 仓库状态，PAP 生成带设备/时间/能力版本/执行证据的报告；不需要真实 Harness 获准前越级调用，不把模拟/编译当联合验收。分别测试错误身份/资源/域、撤销、预算溢出、超时、取消及回收、断线、重复/乱序、旧租约、双端重启、结果未知、数据拒绝出站、无 PAP 独立运行。后续数据库等能力逐一另行验收。原 S4-B 真实 Harness 安全门禁、D4 依赖、各仓库 CI 及 Release 门禁保持不变。
+
+### 6.1 J1 原型的独立验收约束（J0/0.2 审查增量）
+
+Ramag Git 现有机器命令设置 GIT_OPTIONAL_LOCKS=0、core.fsmonitor=false，且有 64 MiB stdout 上限；这些是有用的既有防护，但当前 status 路径未提供请求级 5 秒终止或 64 KiB 采集上限。其共享阻塞线程池经 oneshot 回传，取消等待不能取消已经入队/启动的任务。系统 SamplingService 的 Drop 等待当前采集线程退出，不能据此证明有限时间抢占。J1 应在隔离环境证明更细粒度限额、子进程/线程回收、拒绝路径无副作用；若不可证明则缩小能力语义（例如使用明确时效的已有摘要）或保持禁用，不把超时/取消意图当作实际回收。详细源码位置与测试条件见 Ramag 实施设计。独立原型不要求 PAP Worker 已完成；J4 真实联合执行仍依赖 PAP Phase 1–3 和 Worker 前置门禁。
+
+J5 保留 PAP 已规划的隔离 Windows 合成 Office 闭环；Ramag 的 macOS 优先原生验证仅是独立平台研发顺序，不替代该验收。
 
 ## 7. 实施队列同步与治理
 
