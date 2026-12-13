@@ -88,6 +88,46 @@ fn pre_exec_only_allows_extra_descriptors_marked_close_on_exec() {
     }
 }
 
+// A fixed test-only launcher. Never mutate descriptor flags in the
+// parallel parent test process.
+fn run_isolated_fd_test(test: &str, key: &str, mode: &str) {
+    const CLEAN_EXEC: &str = r#"
+import errno, os, sys
+# Simulate a runner-provided inheritable descriptor even on a clean runner.
+fixture_fd = os.open('/dev/null', os.O_RDONLY)
+os.set_inheritable(fixture_fd, True)
+for name in os.listdir('/proc/self/fd'):
+    fd = int(name)
+    if fd > 2:
+        try: os.close(fd)
+        except OSError as e:
+            if e.errno != errno.EBADF: raise
+os.execv(sys.argv[1], sys.argv[1:])
+"#;
+    let output = Command::new("/usr/bin/python3")
+        .args(["-I", "-S", "-c", CLEAN_EXEC])
+        .arg(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            test,
+            "--nocapture",
+            "--test-threads=1",
+            "--color",
+            "never",
+        ])
+        .env_clear()
+        .env(key, mode)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success()
+            && stdout.contains("test result: ok. 1 passed; 0 failed; 0 ignored;"),
+        "isolated FD probe {test} {mode} failed or did not run exactly one test: stdout={stdout}, stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 #[test]
 fn supervisor_preflight_checks_its_own_descriptor_flags() {
     const SELF_TEST: &str =
@@ -124,34 +164,8 @@ fn supervisor_preflight_checks_its_own_descriptor_flags() {
             // CI and Sprite can supply non-CLOEXEC runner descriptors.
             // Normalize only a disposable fixture before exec, not the
             // supervisor or the parent Rust test process.
-            const CLEAN_EXEC: &str = r#"
-import errno, os, sys
-# Simulate a runner-provided inheritable descriptor even on a clean runner.
-fixture_fd = os.open('/dev/null', os.O_RDONLY)
-os.set_inheritable(fixture_fd, True)
-for name in os.listdir('/proc/self/fd'):
-    fd = int(name)
-    if fd > 2:
-        try: os.close(fd)
-        except OSError as e:
-            if e.errno != errno.EBADF: raise
-os.execv(sys.argv[1], sys.argv[1:])
-"#;
             for mode in ["cloexec", "inheritable"] {
-                let output = Command::new("/usr/bin/python3")
-                    .args(["-I", "-S", "-c", CLEAN_EXEC])
-                    .arg(std::env::current_exe().unwrap())
-                    .args(["--exact", SELF_TEST, "--nocapture", "--test-threads=1"])
-                    .env_clear()
-                    .env(MODE, mode)
-                    .output()
-                    .unwrap();
-                assert!(
-                    output.status.success(),
-                    "isolated self-FD probe {mode} failed: stdout={}, stderr={}",
-                    String::from_utf8_lossy(&output.stdout),
-                    String::from_utf8_lossy(&output.stderr)
-                );
+                run_isolated_fd_test(SELF_TEST, MODE, mode);
             }
         }
     }
@@ -217,4 +231,86 @@ fn flags_require_exact_octal_and_unique_field() {
     ] {
         assert_eq!(flags_from_fdinfo(bad), Err(FdBoundaryError::InvalidFdinfo));
     }
+}
+
+#[test]
+fn prepared_stdio_rejects_changed_pairing_and_flags() {
+    const MODE: &str = "PAP_PREPARED_STDIO_PROBE";
+    const TEST: &str =
+        "harness::fd_boundary::tests::prepared_stdio_rejects_changed_pairing_and_flags";
+    if std::env::var(MODE).as_deref() != Ok("run") {
+        run_isolated_fd_test(TEST, MODE, "run");
+        return;
+    }
+    let mut pipes = PreparedStdio::allocate().unwrap();
+    assert_eq!(pipes.verify_endpoints(), Ok(()));
+    pipes.child.swap(1, 2);
+    assert_eq!(
+        pipes.verify_endpoints(),
+        Err(FdBoundaryError::ChildPipeMismatch(1))
+    );
+    pipes.child.swap(1, 2);
+    rustix::io::fcntl_setfd(&pipes.child[0], FdFlags::empty()).unwrap();
+    assert_eq!(
+        pipes.verify_endpoints(),
+        Err(FdBoundaryError::ChildPipeMismatch(0))
+    );
+    rustix::io::fcntl_setfd(&pipes.child[0], FdFlags::CLOEXEC).unwrap();
+    assert_eq!(pipes.verify_endpoints(), Ok(()));
+    pipes.parent.swap(1, 2);
+    assert_eq!(
+        pipes.verify_endpoints(),
+        Err(FdBoundaryError::ParentPipeMismatch)
+    );
+    pipes.parent.swap(1, 2);
+    assert_eq!(pipes.verify_endpoints(), Ok(()));
+}
+
+#[test]
+fn prepared_stdio_preserves_actual_child_pipe_identity_and_eof() {
+    let pipes = PreparedStdio::allocate().unwrap();
+    let PreparedStdio {
+        parent: [stdin, stdout, stderr],
+        child: [input, output, errors],
+        contract,
+    } = pipes;
+    const CHILD: &str = r#"
+import errno, os
+for name in os.listdir('/proc/self/fd'):
+    fd = int(name)
+    if fd > 2:
+        try: os.close(fd)
+        except OSError as e:
+            if e.errno != errno.EBADF: raise
+data = os.read(0, 4096)
+os.write(1, data)
+os.write(2, b'probe')
+while os.read(0, 4096): pass
+"#;
+    let child = Command::new("/usr/bin/python3")
+        .args(["-I", "-S", "-c", CHILD])
+        .env_clear()
+        .stdin(Stdio::from(input))
+        .stdout(Stdio::from(output))
+        .stderr(Stdio::from(errors))
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    let owner = OwnedDirectChild::adopt(child).unwrap();
+    let mut io = StdioTransport::new(stdin, stdout, stderr, TransportLimits::default()).unwrap();
+    assert_eq!(io.pipe_contract().unwrap(), contract);
+    io.enqueue(b"{\"id\":1,\"result\":{}}\n".to_vec()).unwrap();
+    let end = Instant::now() + Duration::from_secs(3);
+    let mut frames = 0;
+    while io.pending_bytes() != 0 || frames == 0 || io.stderr_bytes() != 5 {
+        assert!(Instant::now() < end);
+        let batch = io.pump().unwrap();
+        assert!(!batch.stdout_eof);
+        frames += batch.frames.len();
+    }
+    assert_eq!(frames, 1);
+    assert_eq!(observe_owned_pid(pid, contract), Ok(()));
+    // EOF is possible only after the last parent input writer is closed.
+    // The fixed fixture naturally exits, and the retained owner reaps it.
+    finish(owner, io);
 }

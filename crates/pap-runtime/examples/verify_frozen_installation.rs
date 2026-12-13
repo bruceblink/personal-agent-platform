@@ -3,7 +3,7 @@
 //! The trusted disposable CI script alone constructs the bounded tmpfs tree.
 #[cfg(target_os = "linux")]
 mod linux {
-    use pap_runtime::harness::fd_boundary::verify_supervisor_inheritance;
+    use pap_runtime::harness::fd_boundary::{verify_supervisor_inheritance, PreparedStdio};
     use pap_runtime::harness::namespace::{NamespaceSnapshot, SupervisorScope};
     use pap_runtime::harness::package::{seal_pinned_archive, stage_pinned_package, StageError};
     use pap_runtime::harness::root_scope::{
@@ -285,6 +285,15 @@ mod linux {
         verify_supervisor_inheritance(&scope)
             .map_err(|e| format!("supervisor descriptor inheritance: {e:?}"))?;
         println!("PAP_SUPERVISOR_FD_PREFLIGHT=PASS inheritable_non_stdio=0");
+        let prepared =
+            PreparedStdio::prepare(&scope).map_err(|e| format!("prepared stdio: {e:?}"))?;
+        prepared
+            .recheck(&scope)
+            .map_err(|e| format!("prepared stdio recheck: {e:?}"))?;
+        drop(prepared);
+        verify_supervisor_inheritance(&scope)
+            .map_err(|e| format!("supervisor inheritance after prepared stdio drop: {e:?}"))?;
+        println!("PAP_PREPARED_STDIO=PASS pipes=3 endpoints=6 cloexec=true identities_bound=true dropped=true");
         println!("PAP_FROZEN_PACKAGE_MOUNT=PASS entries=52 mounts=7 package_identity_bound=true original_noexec=true superblock_ro=true kernel_create_denied=EROFS replacement_rejected=true extra_root_entry_rejected=true root_budget_verified=true recovery_verified=true host_usr_absent=true");
         Ok(())
     }
