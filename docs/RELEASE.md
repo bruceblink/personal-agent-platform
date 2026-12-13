@@ -1,6 +1,6 @@
 # Personal Agent Platform — Release 规范
 
-状态：发布治理规范；目前没有正式 Tag、GitHub Release、OCI 镜像、专用发布工作流或受验收的生产分发包。规则适用于后续每次实际版本准备及发布。现行工程版本为 0.1.0，不等同于已发布版本。
+状态：发布治理规范；目前没有正式 Tag、GitHub Release、OCI 镜像、具备发布写权限的工作流或受验收的生产分发包。规则适用于后续每次实际版本准备及发布。现行工程版本为 0.1.0，不等同于已发布版本。
 
 本规范不改变 [主线开发计划](DEVELOPMENT_PLAN.md) 的功能依赖及验收门禁，也不扩大 [AGENTS.md](../AGENTS.md) 的权限。自有代码与文档继续使用 GPL-3.0-only。不得擅自改变仓库可见性、引入发布目标、上传私密资料或注册生产凭据。
 
@@ -43,6 +43,24 @@ gh workflow run desktop-ci.yml --ref main
 ```
 
 若在验收期间 main 前进或最终版本准备内容改变，重新确认候选 SHA，重新取得对应 CI；不得将旧结果迁移到新 SHA。记录两个工作流 run ID、各必需作业结果与安全 marker、审查结论、未验证项。
+
+### 3.1 只读自动预检
+
+[Release preflight](../.github/workflows/release-preflight.yml) 增加版本一致性与合成回归检查。该工作流不创建 Tag、Release 或镜像。普通纯文档变更不触发其 PR 检查；正式发布仍必须进行独立预检和完整验收。
+
+- 根 Workspace 各第一方包、桌面清单及两个锁文件必须一致；已知第一方包集合变化时拒绝，须同步审查门禁。README、CHANGELOG、部署手册、Release 规范保留各自现行工程版本标记。
+- CHANGELOG 保留唯一 `## Unreleased`，另建 `## [版本] - YYYY-MM-DD (待发布)` 候选标题（日期为版本准备日期，不是发布日）。当前工程版本标记始终保留在 Unreleased。本预检不接受 SemVer build metadata。
+- 仅在经授权、最终 main SHA 的实际 Rust CI 与 Desktop CI 完成后，使用两项确切 run ID 手动启动 Release preflight：
+
+```sh
+gh workflow run release-preflight.yml --ref main \
+  -f version="$VERSION" -f rust_run_id="$RUST_RUN_ID" \
+  -f desktop_run_id="$DESKTOP_RUN_ID"
+```
+
+预检拒绝旧 SHA、PR 事件、错误工作流、失败或未完成的 run、缺失/重复/跳过的必需 job/step、已存在的 Tag、运行 attempt 变化及 main 漂移。预检检查精确工作流作业集合；CI 作业或必需步骤变更时同步审查门禁。只读输出包含所检查的 SHA、版本、run ID 和 attempt。无法读取证据即拒绝。
+
+自动预检成功只证明部分机器可检查的前置条件，不代表正式发版获授权、实际安全 marker/日志已核验、审批、签名身份、发行资产或 GitHub Release 已完成。继续执行第 4–7 节所有适用人工门禁。Tag、Release 与镜像操作仍无自动写入路径。
 
 ## 4. 产物准备与签名
 
@@ -99,6 +117,6 @@ gh release view "$TAG" --json tagName,url,isDraft,isPrerelease,publishedAt,asset
 
 - Tag 前失败：不创建 Tag/Release，不晋升镜像，保留失败证据并修复后重新验收。
 - Tag 后失败：暂停 Release 发布及镜像晋升；保留审计证据，不移动已发布 Tag、不覆盖产物；记录撤回或修复策略并使用新版本。若 Release 已公开但有风险，按获授权事故流程公告并处置，不悄悄替换。
-- 发布成功需同时满足：版本一致、main SHA 和 CI、普通审查与专项验收、可信签名 Tag、适用资产/镜像验证、GitHub Release、发布后复核。当前没有自动化发布流水线，以上为强制人工门禁；后续自动化须经独立审查与实际 CI 验收，不能假定本规范已由程序强制执行。
+- 发布成功需同时满足：版本一致、main SHA 和 CI、普通审查与专项验收、可信签名 Tag、适用资产/镜像验证、GitHub Release、发布后复核。当前仅引入只读预检，不提供自动发布流水线；以上为强制人工门禁，仍须审查实际证据。具备写权限的发布自动化须经独立审查与实际 CI 验收，不能假定本规范已完全由程序强制执行。
 
 每次发行记录完整版本、批准范围、版本准备 PR、release SHA、CI run/job ID、签名类型/身份及验证结果、Tag 解析结果、资产摘要、镜像 digest/签名（如适用）、Release URL/时间、失败/未运行/N/A 项和回滚说明。无证据不得标记通过。
