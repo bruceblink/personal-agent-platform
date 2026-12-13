@@ -19,9 +19,9 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 2026-12-08 所有者决定：纯文档与已知非执行文件变更不触发 GitHub Actions Rust CI。push/main 和 pull_request 均以 .github/workflows/ci.yml 的 paths-ignore 为唯一过滤配置；仅当完整 diff 全部匹配过滤规则时才不启动工作流。范围为根目录 Markdown/MDX、各级 README.md/AGENTS.md、docs 内 Markdown/MDX 与静态图片、docs/evidence 内 JSON/TXT 历史证据以及根目录 LICENSE/NOTICE（含扩展名）。不使用 docs/** 或全部 JSON/YAML/TXT 的宽泛排除。任意代码、测试、脚本、Schema、依赖、锁文件、构建/工具链、工作流及未知路径变更均保留适用 CI；混合变更必须运行。workflow_dispatch 保留，特权协议仍限定 main push/dispatch。纯文档 PR 保留最终普通审查、完整 diff、链接/格式与事实一致性验收；不要求新 Rust CI，不将未触发记作通过，也不阻塞合并。若存在影响构建/运行的文档输入、实质缺陷或证据疑问，必须执行相关专项验证，必要时手动 CI。此规则仅适用于 PAP，不改写历史失败记录或取消实际功能、安全隔离验收。
 
-联合里程碑 J0–J7（2026-12-13 增量）与 Ramag Platform 对齐。J0 仅在双方设计、权威计划及相关 README 合并并回读一致、在途冲突消除后关闭；当前 PAP 侧映射已准备，Ramag 侧仍待同步，不提前宣布 J0 生效。J1 为现有 PAP Phase 1（S4-B→S7、D4 依赖 S5）及 Ramag 独立只读原型，不改变现有 PAP 实施和安全门禁；J2–J7 分别对应 Phase 2–7。两边独立研发、存储、凭据和发布，J1–J3 的独立准备工作不相互阻塞；J4 真实隔离联合执行须同时满足 PAP Phase 1–3、Worker 安全前置及 Ramag 原型/本地策略/双端合同测试。PAP 维护 Worker 协议权威，Ramag 维护具体能力合同；双层授权交集及数据出站独立授权。每项联合验收记录双方固定 SHA、合同版本、实际正负向证据、未验证项及回滚；不得越级、把模拟或编译当成真实执行。不改变现有功能路线、真实设备或生产授权。
+联合里程碑 J0–J7（2026-12-13 增量）与 Ramag Platform 对齐。J0 双方设计、权威计划及相关 README 已合并并回读一致，设计与计划验收通过；配对关闭记录均合并回读后正式关闭，详见 ADR 0009 第 7 节。J1 为现有 PAP Phase 1（S4-B→S7、D4 依赖 S5）及 Ramag 独立只读原型，不改变现有 PAP 实施和安全门禁；J2–J7 分别对应 Phase 2–7。两边独立研发、存储、凭据和发布，J1–J3 的独立准备工作不相互阻塞；J4 真实隔离联合执行须同时满足 PAP Phase 1–3、Worker 安全前置及 Ramag 原型/本地策略/双端合同测试。PAP 维护 Worker 协议权威，Ramag 维护具体能力合同；双层授权交集及数据出站独立授权。每项联合验收记录双方固定 SHA、合同版本、实际正负向证据、未验证项及回滚；不得越级、把模拟或编译当成真实执行。不改变现有功能路线、真实设备或生产授权。
 
-版本准备和发布采用 [Release 规范](RELEASE.md)；开发文档过滤不免除正式发布确切 SHA 的 CI/安全门禁。
+Ramag J1 实现仍依赖其 0.11.0 发布及在途维护收口；PAP Phase 1 保留原独立推进顺序。版本准备和发布采用 [Release 规范](RELEASE.md)；开发文档过滤不免除正式发布确切 SHA 的 CI/安全门禁。
 
 ## 2. Phase 0 — 架构初始化
 
