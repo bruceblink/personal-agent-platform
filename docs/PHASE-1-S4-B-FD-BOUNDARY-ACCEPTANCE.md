@@ -54,3 +54,7 @@ PAP_STDIO_BOUNDARY=PASS descriptors=3 pipe_identities_bound=true directions_veri
 Ubuntu-24.04 WSL2、stable 1.100.1、Linux 内核 6.6.114.1：针对 `fd_boundary`、`owned_child` 与 `app_server_launch` 过滤运行 21 项，全部通过；冻结安装探针 example 与测试的 Linux Clippy `-D warnings` 通过。独立 Cargo target `/tmp/pap-j1-acceptance.SpEYl9eO` 使用前确认不存在，验收后已删除。Windows stable MSVC 的 workspace fmt、check、Clippy、冻结安装探针 example build 和 pap-runtime 60 项测试通过；Linux-only FD 模块不在 Windows 目标编译。
 
 这补充只在普通 Linux 测试进程中验证当前进程 FD 表扫描器的两种标志状态。它没有建立私有 PID namespace，也没有以 PID 1 调用 `verify_supervisor_inheritance`。实际七挂载环境的固定入口依旧未运行；不得把本次单测作为该特权入口或真实 Launcher 验收。
+
+## 2026-12-13：自身 FD 回归的测试夹具修复候选
+
+主线 e96428d140e697ae31b33a5c202207c1d800e342 的 [Linux Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49083866774/job/150984725900) 自身 FD 正向用例返回 UnexpectedDescriptor；同提交的固定包/只读挂载专项作业成功。推断为测试启动器的额外可继承 FD 污染测试夹具；不据此放松生产拒绝条件。本次只在一次性 Python 测试子进程中关闭 0/1/2 之外的继承 FD，再执行固定 Rust 自身回归；夹具主动创建额外可继承 FD 以覆盖干净 runner 的场景；核验基线、CLOEXEC 正例、清除标志反例及恢复后通过。父测试进程与生产 supervisor 的描述符均不修改。不新增执行权限，不关闭完整 S4-B；Sprite Linux stable 1.100.1 的 cargo fmt --all -- --check、cargo check --workspace --all-targets --locked --offline、cargo clippy --workspace --all-targets --locked --offline -- -D warnings 与 git diff --check 均通过。按 Sprite 验收分工不重复执行 Workspace/特权测试；待精确候选 PR/main Linux CI 复验。
