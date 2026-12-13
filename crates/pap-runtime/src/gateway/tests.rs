@@ -245,6 +245,9 @@ fn resource_version_and_unregistered_route_must_match_even_with_a_grant() {
         ("system.get_metrics", 1, "synthetic:other"),
         ("system.get_metrics", 2, "synthetic:system"),
         ("synthetic.report", 1, "synthetic:system"),
+        // A policy grant must never alias a Ramag invocation to synthetic data.
+        ("ramag.system.get_metrics", 1, "synthetic:system"),
+        ("ramag.git.status", 1, "synthetic:system"),
     ] {
         let mut f = Fixture::new(request, 1024, 10);
         f.action = Action::new(

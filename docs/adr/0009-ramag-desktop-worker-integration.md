@@ -2,7 +2,7 @@
 
 - 日期：2026-12-13
 - 设计修订：J0/0.2（产品方向经所有者确认；架构可行性评估通过；工程验证待完成）
-- 状态：J0 设计与计划验收通过；双方关闭记录均进入 main 并回读后正式关闭。不表示 Worker、真实 Harness 或 Computer Use 已实现、获准或验收。
+- J0/0.2 的设计与计划验收已于 2026-12-13 关闭，双方主线记录见第 7 节。J1 独立原型待验收。
 - 审计基线：PAP [aa445b80](https://github.com/bruceblink/personal-agent-platform/commit/aa445b80a7792ae2b3f8b1d0b5dd97a773546a95)，Ramag [af3010af](https://github.com/bruceblink/ramag-platform/commit/af3010af233cd81c97680f8b1124a6dfaf25f59b)。
 - Ramag 实施设计：[Ramag Desktop Worker 集成](https://github.com/bruceblink/ramag-platform/blob/main/docs/09-pap-desktop-worker-integration.md)（[Ramag #45](https://github.com/bruceblink/ramag-platform/pull/45) 已合并）。
 - 本 ADR 是联合架构的决策来源，不是第二份实施队列。PAP 以 [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md) 为实施队列，Ramag 以其 docs/01-development-plan.md 为实施队列。
@@ -17,7 +17,7 @@ PAP crates/pap-domain/src/policy.rs 已有 CapabilityDescriptor、ResourceBudget
 
 Ramag crates/ramag-app/Cargo.toml 无直接 GPUI Kit 依赖；ramag-app/src/lib.rs 有 ConnectionService、SshService、PluginTask、进程外插件协议等，ToolRegistry 管理工具可见性/顺序而非 AI 调用权限；ramag-domain/src/traits/git_driver.rs 有 RepoId 绑定 status；ramag-infra-system/src/service.rs 有独立采集线程及有界最新快照；ramag-bin/src/composition.rs 目前装配服务并打开 redb；ramag-infra-storage/src/lib.rs 的 RedbStorage 由系统凭据库管理密钥。可增量建设独立组合根与 capability 执行门面。不能推断现有 GUI 用例、插件宿主或取消接口已满足 Agent 安全。PAP 和 Ramag 均 GPL-3.0-only；仍须检查新增依赖与分发许可。Rust Edition/GPUI/存储差异由进程协议隔离，不要求统一。
 
-架构可行；工程可行性有条件，必须通过 J1 实际原型（无 GPUI 构建与运行、独立授权、真实资源只读、可验证回收、有界输出、存储单一所有者）。若失败，保持 GUI 与 PAP 现有基线，缩小能力范围，不能降级权限。禁止把本 ADR 当成工程验收或真实集成证据。
+J1 各自在隔离环境验证工程可行性。Ramag 独立构建无 GUI 入口，验证本地授权、真实只读采集、输出上限和实际回收。J1 隔离测试不得打开正常用户存储。正常用户存储的唯一运行时所有者、进程间通信身份及恢复验证安排在 J2。无法证明权限或回收安全时，禁用相应能力。
 
 ## 3. 权威合同与信任边界
 
@@ -33,7 +33,9 @@ Manager 拥有 Task/Run 状态、分配及 fencing 单调递增；Worker 持久�
 
 ## 5. 初始能力与最小原型
 
-J1 先做 Ramag 独立无 GUI 原型 ramag.system.get_metrics（只输出有限 CPU/内存摘要）与 ramag.git.status（仅临时、显式注册 RepoId；不传任意路径或执行任意 git 参数）。使用固定测试 fixture + 真实隔离仓库，禁止网络、凭据读取和持久业务修改；必要时限制系统 Git 环境/配置/外部 helper，核对文件、refs、index 与工作树不变，不能证明无写入或有效取消则不开放。初期默认预算候选：单并发、5 秒、请求 8 KiB、结果 64 KiB；不是实测性能保证，实测后冻结。J2 再扩展 ramag.git.list_repositories（仅授权元数据）、ramag.git.diff（明确范围、脱敏和字节限制）、ramag.database.describe_table（隔离测试库、专用最小权限账号，禁止执行任意 SQL）。系统指标不包含进程命令行或环境变量；敏感路径/源代码/数据不得默认出站。生产连接保持原只读保护且首期不接入。PAP S3 合成 system.get_metrics 与 Ramag 的真实能力 ID 必须区分，不把模拟数据当真实设备结果。
+Ramag 在 0.11.0 正式发布验收和在途维护收口后，先验收 J1-A 的 `ramag.system.get_metrics`，再验收 J1-B 的 `ramag.git.status`。前者只输出 CPU 和内存摘要、采集时间与可用性，后者仅访问显式注册的临时仓库，以 `RepoId` 定位。候选预算为单并发、5 秒、输入 8 KiB、输出 64 KiB，待实测确认。授权拒绝、过期缓存、超限、取消竞争、资源回收和仓库文件一致性检查见 [Ramag 集成设计第 6 节](https://github.com/bruceblink/ramag-platform/blob/main/docs/09-pap-desktop-worker-integration.md#6-阶段对齐与验收)。
+
+PAP Phase 1 的 `system.get_metrics` 仅返回标明 `source: synthetic` 的合成数据，绑定 `synthetic:system`。即使测试策略明确批准相同资源和参数，合成网关也必须拒绝上述两个 Ramag 能力 ID，任务保持排队，执行次数不增加。J2 再评估 `ramag.git.list_repositories`、`ramag.git.diff` 和 `ramag.database.describe_table` 的独立授权范围。
 
 ## 6. 交付顺序及验收
 
@@ -53,4 +55,11 @@ J5 保留 PAP 已规划的隔离 Windows 合成 Office 闭环；Ramag 的 macOS 
 
 2026-12-13 联合 J0 验收（设计版本 J0/0.2，非 wire v1）：PAP [#63](https://github.com/bruceblink/personal-agent-platform/pull/63)、[#64](https://github.com/bruceblink/personal-agent-platform/pull/64) 与 Ramag [#45](https://github.com/bruceblink/ramag-platform/pull/45)、[#47](https://github.com/bruceblink/ramag-platform/pull/47) 已合并。固定回读基线 PAP [47730b435c5a64e55f335987a4e9851bd1b1e07a](https://github.com/bruceblink/personal-agent-platform/commit/47730b435c5a64e55f335987a4e9851bd1b1e07a)、Ramag [521f09992b265f01bb107d6e93e8c2290cf1e1fe](https://github.com/bruceblink/ramag-platform/commit/521f09992b265f01bb107d6e93e8c2290cf1e1fe)；两份权威计划、README、架构设计及 J0–J7 依赖一致。PAP #61 受测 b797d6766fd7c5c75b7ba47c07012c695252d91d 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260) 五作业及 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261290) 两作业全部成功；真实 Launcher 和完整 S4-B 仍未验收。Ramag #46 受测 6bee18590234b3c382d04c149f2c42c54611e0a1 的 [主线 CI](https://github.com/bruceblink/ramag-platform/actions/runs/49067652576) 四作业全部成功，三个平台 Kafka 64 项回归各通过，#44/#46 P2 已关闭。CI 证据仅对应各自受测 SHA；后续纯文档不触发新 CI，不是 Release SHA 证据。
 
-PAP #65 为独立发布预检候选，不涉及本次计划/架构/README。Ramag Sprite 未推送 04b9bcf253349a48acc6ac85632af6cb07809e84 维护候选只在历史区域追加计划记录，原分支和工作树保留，后续须基于新 main 同步。J0 设计与计划验收通过，以本次两仓库配对关闭记录均合并并回读一致为正式关闭条件。Ramag 0.11.0 发布及在途维护仍未关闭，不提前启动 J1 实现；PAP Phase 1 按既有前置独立推进。未冻结 wire 协议、未开放真实设备、生产资源、Computer Use 或发布授权。回滚仅撤销本次状态登记，保留原设计、实现和历史验收。
+### 7.1 2026-12-13 配对关闭核验
+
+双方已回读各自 `origin/main`，核对下列关闭提交均为主线祖先，且两份第 7 节中的设计基线和关闭记录一致。J0/0.2 的设计与计划验收已关闭。协议字段及跨仓库测试向量留到 J3 确定。
+
+- PAP [0485e6d](https://github.com/bruceblink/personal-agent-platform/commit/0485e6da3830409a7a0e79baa58f78b4417c425f)，核对时主线为 `2c5542e4bb801e5769cc8ff6898a3e1f905ed742`。
+- Ramag [f9012b3c](https://github.com/bruceblink/ramag-platform/commit/f9012b3c9496542b202d63bf885da733a81a2333)，核对时主线为 `0f292dbfea7d5154c83b2d2010428b48b24b376f`。
+
+J1 两边独立验收。PAP 继续 S4-B，Ramag 等待 0.11.0 正式发布验收和在途维护收口。各自记录受测提交、平台、命令、实际输入与结果、失败路径、回收证据及未验证项。联合状态以两边实际结果为准，任一侧缺少证据时 J1 保持未完成。

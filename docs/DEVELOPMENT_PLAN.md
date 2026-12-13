@@ -19,7 +19,9 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 2026-12-08 所有者决定：纯文档与已知非执行文件变更不触发 GitHub Actions Rust CI。push/main 和 pull_request 均以 .github/workflows/ci.yml 的 paths-ignore 为唯一过滤配置；仅当完整 diff 全部匹配过滤规则时才不启动工作流。范围为根目录 Markdown/MDX、各级 README.md/AGENTS.md、docs 内 Markdown/MDX 与静态图片、docs/evidence 内 JSON/TXT 历史证据以及根目录 LICENSE/NOTICE（含扩展名）。不使用 docs/** 或全部 JSON/YAML/TXT 的宽泛排除。任意代码、测试、脚本、Schema、依赖、锁文件、构建/工具链、工作流及未知路径变更均保留适用 CI；混合变更必须运行。workflow_dispatch 保留，特权协议仍限定 main push/dispatch。纯文档 PR 保留最终普通审查、完整 diff、链接/格式与事实一致性验收；不要求新 Rust CI，不将未触发记作通过，也不阻塞合并。若存在影响构建/运行的文档输入、实质缺陷或证据疑问，必须执行相关专项验证，必要时手动 CI。此规则仅适用于 PAP，不改写历史失败记录或取消实际功能、安全隔离验收。
 
-联合里程碑 J0–J7（2026-12-13 增量）与 Ramag Platform 对齐。J0 双方设计、权威计划及相关 README 已合并并回读一致，设计与计划验收通过；配对关闭记录均合并回读后正式关闭，详见 ADR 0009 第 7 节。J1 为现有 PAP Phase 1（S4-B→S7、D4 依赖 S5）及 Ramag 独立只读原型，不改变现有 PAP 实施和安全门禁；J2–J7 分别对应 Phase 2–7。两边独立研发、存储、凭据和发布，J1–J3 的独立准备工作不相互阻塞；J4 真实隔离联合执行须同时满足 PAP Phase 1–3、Worker 安全前置及 Ramag 原型/本地策略/双端合同测试。PAP 维护 Worker 协议权威，Ramag 维护具体能力合同；双层授权交集及数据出站独立授权。每项联合验收记录双方固定 SHA、合同版本、实际正负向证据、未验证项及回滚；不得越级、把模拟或编译当成真实执行。不改变现有功能路线、真实设备或生产授权。
+2026-12-13 双方已核对主线关闭记录，J0/0.2 设计与计划验收已关闭，见 [ADR 0009 第 7 节](adr/0009-ramag-desktop-worker-integration.md#71-2026-12-13-配对关闭核验)。J1 分别验收 PAP Phase 1 和 Ramag 独立只读原型。PAP 先完成 S4-B、S4-C/D，再按 S5、S6、S7 顺序推进，D4 等待 S5 对应接口。Ramag 先验收 J1-A 系统摘要，再验收 J1-B 隔离仓库状态。双方 J1–J3 可独立准备，J2–J7 分别对应 Phase 2–7。J4 隔离联调须满足 PAP Phase 1–3、Worker 安全前置和双方协议测试。PAP 维护 Worker 协议，Ramag 定义具体能力。实际授权取双方允许范围的交集，数据出站单独审批。
+
+J1 边界回归使用 `cargo test --locked -p pap-runtime --lib gateway::tests -- --test-threads=1`。在合成环境授予相同参数和资源时，`ramag.system.get_metrics`、`ramag.git.status` 都必须返回 `RequestMismatch`，且任务、运行、动作状态及已消费动作数保持原值。2026-12-13 Windows MSVC stable 1.100.1 的 15 项网关测试通过，含上述两组输入。回滚只撤销本轮新增用例和对齐记录。
 
 Ramag J1 实现仍依赖其 0.11.0 发布及在途维护收口；PAP Phase 1 保留原独立推进顺序。版本准备和发布采用 [Release 规范](RELEASE.md)；开发文档过滤不免除正式发布确切 SHA 的 CI/安全门禁。
 
@@ -269,7 +271,7 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 2026-12-13 本轮协同分工：所有者要求两个项目由子代理并行开发。PAP 子代理只修改本仓库，Ramag 子代理只修改 Ramag 仓库；主会话核对依赖并审查结果，不同时修改实现者负责的文件。
 
 - PAP 按下述 S4-B 顺序实现可信 Linux Launcher，先明确清洁启动、固定进程归属和继承文件描述符构造的范围、验收命令及回滚边界；不重复修改在途 PR #65 的发布预检文件，不提前实现 Worker 或 Manager。
-- Ramag 独立审查 PR #49 的协议指标面板与 0.11.0 维护差异，处理确认的缺陷和适用验收。Ramag J1 仍等待其 0.11.0 发布及在途维护收口；此等待不阻止 PAP S4-B。
+- Ramag 本轮收敛 J0 关闭证据与 J1 设计、验收方法。0.11.0 正式发布验收、在途维护收口（含 PR #49 处置）均完成后才启动原型。PAP S4-B 独立推进。
 - 两边均在 Windows 工作区编辑和执行常规开发检查，使用 PowerShell 与 stable MSVC；执行 Cargo 前初始化 MSVC/CMake 环境，并核验 `rustup run stable rustc -Vv`。WSL 仅用于 Docker 或 Linux namespace 等特定测试环境，不作为常规开发环境。Windows 检查不能证明 Linux 隔离通过；Linux 专项测试单独记录环境、命令、结果和清理。
 - 本轮 Windows 会话按风险执行本地检查；先前仅针对 Sprite 环境的执行地点分工不作为跳过 Windows 验收的理由。保留全部实际功能、安全与回收验收条件。常规开发不监测 GitHub CI；本次协同不自动合并、不创建 Tag 或 Release。
 
