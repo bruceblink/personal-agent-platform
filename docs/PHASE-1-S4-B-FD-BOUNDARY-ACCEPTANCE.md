@@ -46,3 +46,11 @@ PAP_STDIO_BOUNDARY=PASS descriptors=3 pipe_identities_bound=true directions_veri
 ```
 
 保留初始 Sprite 额外 FD3/4 的真实失败及本地私有 mount 限制历史；不宣称最终 exec 边界、连续隔离、全部进程树回收或真实 Harness 运行已经证明。下一切片为文件系统 root/cwd 身份。PR #30 旧已合并源分支仍待清理。
+
+## 2026-12-13 监督进程自身 FD 表补充核验
+
+`verify_supervisor_inheritance` 的枚举对象是当前监督进程；此前 CLOEXEC 正反例只把同一枚举函数用于合成 child PID。本次新增 `supervisor_preflight_checks_its_own_descriptor_flags`，通过 `--exact` 单独启动测试二进制两次，并在每个隔离测试进程内创建额外 `/dev/null` FD：默认 `CLOEXEC` 时枚举成功，清除 `CLOEXEC` 后枚举返回 `UnexpectedDescriptor`。用例清除子测试环境中的其他变量，只向子测试传入固定模式；父测试进程不修改环境。两个子测试均退出成功。
+
+Ubuntu-24.04 WSL2、stable 1.100.1、Linux 内核 6.6.114.1：针对 `fd_boundary`、`owned_child` 与 `app_server_launch` 过滤运行 21 项，全部通过；冻结安装探针 example 与测试的 Linux Clippy `-D warnings` 通过。独立 Cargo target `/tmp/pap-j1-acceptance.SpEYl9eO` 使用前确认不存在，验收后已删除。Windows stable MSVC 的 workspace fmt、check、Clippy、冻结安装探针 example build 和 pap-runtime 60 项测试通过；Linux-only FD 模块不在 Windows 目标编译。
+
+这补充只在普通 Linux 测试进程中验证当前进程 FD 表扫描器的两种标志状态。它没有建立私有 PID namespace，也没有以 PID 1 调用 `verify_supervisor_inheritance`。实际七挂载环境的固定入口依旧未运行；不得把本次单测作为该特权入口或真实 Launcher 验收。

@@ -89,6 +89,53 @@ fn pre_exec_only_allows_extra_descriptors_marked_close_on_exec() {
 }
 
 #[test]
+fn supervisor_preflight_checks_its_own_descriptor_flags() {
+    const SELF_TEST: &str =
+        "harness::fd_boundary::tests::supervisor_preflight_checks_its_own_descriptor_flags";
+    const MODE: &str = "PAP_FD_BOUNDARY_SELF_PROBE";
+
+    match std::env::var(MODE).as_deref() {
+        Ok("cloexec") | Ok("inheritable") => {
+            let inheritable = std::env::var(MODE).unwrap() == "inheritable";
+            let descriptor =
+                rustix::fs::open("/dev/null", OFlags::RDONLY | OFlags::CLOEXEC, Mode::empty())
+                    .unwrap();
+            if inheritable {
+                rustix::io::fcntl_setfd(&descriptor, FdFlags::empty()).unwrap();
+            }
+
+            let proc = current_procfs().unwrap();
+            let process = proc_directory(&proc, &std::process::id().to_string()).unwrap();
+            let observed = reject_inheritable_fds(&process);
+
+            if inheritable {
+                assert_eq!(observed, Err(FdBoundaryError::UnexpectedDescriptor));
+            } else {
+                assert_eq!(observed, Ok(()));
+            }
+            // Restore the flag before the child test process exits.
+            rustix::io::fcntl_setfd(&descriptor, FdFlags::CLOEXEC).unwrap();
+        }
+        _ => {
+            for mode in ["cloexec", "inheritable"] {
+                let output = Command::new(std::env::current_exe().unwrap())
+                    .args(["--exact", SELF_TEST, "--nocapture"])
+                    .env_clear()
+                    .env(MODE, mode)
+                    .output()
+                    .unwrap();
+                assert!(
+                    output.status.success(),
+                    "isolated self-FD probe {mode} failed: stdout={}, stderr={}",
+                    String::from_utf8_lossy(&output.stdout),
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn actual_three_pipe_identities_and_directions_match() {
     let (pid, owner, io) = fixture(false);
     assert_eq!(observe_owned_pid(pid, io.pipe_contract().unwrap()), Ok(()));
