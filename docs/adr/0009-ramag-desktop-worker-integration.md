@@ -1,0 +1,48 @@
+# ADR 0009：PAP 与 Ramag Platform 的联合执行架构
+
+- 日期：2026-12-13
+- 设计修订：J0/0.1（产品方向经所有者确认；架构可行性评估通过；工程验证待完成）
+- 状态：设计候选，待双方普通审查及主线计划同步；不表示 Worker、真实 Harness 或 Computer Use 已实现、获准或验收。
+- 审计基线：PAP [aa445b80](https://github.com/bruceblink/personal-agent-platform/commit/aa445b80a7792ae2b3f8b1d0b5dd97a773546a95)，Ramag [af3010af](https://github.com/bruceblink/ramag-platform/commit/af3010af233cd81c97680f8b1124a6dfaf25f59b)。
+- Ramag 实施设计：[Ramag Desktop Worker 集成](https://github.com/bruceblink/ramag-platform/blob/main/docs/09-pap-desktop-worker-integration.md)（配对设计 PR 合并后生效）。
+- 本 ADR 是联合架构的决策来源，不是第二份实施队列。PAP 以 [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md) 为实施队列，Ramag 以其 docs/01-development-plan.md 为实施队列。
+
+## 1. 决策与非目标
+
+PAP 是个人智能体的控制与编排平台；Ramag 是面向人和 AI 的本地专业能力平台，也是可选的 PAP Desktop Worker。保留独立仓库、进程、发布、工具链、用户数据及凭据。允许唯一明确例外：通过公开、版本化、经过授权的执行合同通信。PAP 不要求安装 Ramag；Ramag 不要求 PAP 在线或安装。两者不共享活动数据库、密钥或私有 Rust 类型。PAP Desktop 保留 D1–D4 成果，管理全局 Agent、Task、Run、Worker、Routine 和审批；Ramag Desktop 管理专业工具、设备上的资源授权、执行和接管。不复制全局 Agent、记忆、模型、调度；不在 PAP 重做数据库、Git、SSH 工作台。首期不开发任意 Shell、生产写入、真实办公账号、通用远程文件系统、自动操作其他应用、动态插件执行或直接互联网监听。无需新协议仓库、共享 Cargo.lock、升级 GPUI 或替换 SQLite/redb。
+
+## 2. 代码审计及可行性
+
+PAP crates/pap-domain/src/policy.rs 已有 CapabilityDescriptor、ResourceBudget、Policy、私有 AuthorizedContext、authorize/consume；crates/pap-runtime/src/gateway.rs 的 CapabilityRequest 是 TasksList/SystemMetrics 固定合成枚举，明确无 OS/账号 I/O。不得把合成 Gateway 或内部 AuthorizedContext 作为网络授权凭证。新增经审查的 Provider 边界与远程授权适配；保持现有 S3 测试与原授权/隔离语义。根 Cargo workspace 及独立 apps/desktop 不变；S4-B 仍在真实 Harness 执行安全收敛中。
+
+Ramag crates/ramag-app/Cargo.toml 无直接 GPUI Kit 依赖；ramag-app/src/lib.rs 有 ConnectionService、SshService、PluginTask、进程外插件协议等，ToolRegistry 管理工具可见性/顺序而非 AI 调用权限；ramag-domain/src/traits/git_driver.rs 有 RepoId 绑定 status；ramag-infra-system/src/service.rs 有独立采集线程及有界最新快照；ramag-bin/src/composition.rs 目前装配服务并打开 redb；ramag-infra-storage/src/lib.rs 的 RedbStorage 由系统凭据库管理密钥。可增量建设独立组合根与 capability 执行门面。不能推断现有 GUI 用例、插件宿主或取消接口已满足 Agent 安全。PAP 和 Ramag 均 GPL-3.0-only；仍须检查新增依赖与分发许可。Rust Edition/GPUI/存储差异由进程协议隔离，不要求统一。
+
+架构可行；工程可行性有条件，必须通过 J1 实际原型（无 GPUI 构建与运行、独立授权、真实资源只读、可验证回收、有界输出、存储单一所有者）。若失败，保持 GUI 与 PAP 现有基线，缩小能力范围，不能降级权限。禁止把本 ADR 当成工程验收或真实集成证据。
+
+## 3. 权威合同与信任边界
+
+PAP 维护 Worker transport/状态机/安全域与授权信封的唯一规范；Ramag 维护具体能力 ID、输入/输出、版本与副作用语义；MCP 是第三方客户端适配协议，不承担 Worker 租约或持久任务语义。双方通过 schema、固定编码/摘要/错误/状态测试向量、版本协商和兼容矩阵交付；禁止直接共享数据库或把内部类型序列化为协议。J0/0.1 是设计版本，不是已经冻结的 wire v1。J3/Phase 4 前冻结机器可读 schema 与测试向量、拒绝未知必需字段/重复 JSON 键/非法 UTF-8/超量/不兼容主版本，定义精确规范化算法和签名输入；不接受调用者声称的参数摘要。能力版本采用明确整数版本，PAP 的 u32 与 Ramag 映射；不以项目 Release 版本决定兼容性。
+
+设备默认不连接，用户本地发起配对并核对 Manager 身份；Phase 4 使用已规划的 mTLS 独立设备身份、轮换和撤销。连接建立不是授权；出站连接为首选，不开放入站公网端口。配对密钥/证书与数据库/SSH 凭据隔离。Manager 只保存可公开且经授权的设备与资源句柄，凭据留在本机。鉴权、工具权限、资源权限、执行预算、数据出站权限分别检查，实际权限为 PAP 全局策略与 Ramag 本地策略交集。撤销、版本变更、租约过期在实际调用前重验。审批绑定 agent、worker、action、能力版本、资源句柄/代次、规范化参数摘要、预算、有效期和一次性消费；本地拒绝不能被 Manager、GUI、模型或 MCP 覆盖。全局审计与本地审计以 action ID 关联；不记录密码、Token、私钥、原始查询结果或未经许可的屏幕内容。结果中不可信日志、Diff、数据库内容不得作为系统指令。
+
+## 4. Worker 合同设计（待 J3/Phase 4 冻结）
+
+控制消息：Pair/Hello、CapabilitySnapshot、Heartbeat/Readiness、Dispatch、Accepted/Rejected、Cancel、CancelAck、Result/ResultAck、Reconcile、Revoke。名称为设计候选，不是已实现 API。Handshake 协商协议主版本、能力版本、平台、设备 ID、启动 epoch；能力/资源仅发布允许的元数据，明确离线/不支持/不可授权。Dispatch 至少绑定 protocol_version、request_id、task_id、run_id、action_id、attempt、agent_id、worker_id、worker_epoch、capability_id/version、resource_id/generation、security_domain、normalized_arguments、deadline、lease_id、fencing_token、budget、grant/approval reference、egress policy；服务端产生可信授权，客户端不自行填写权限。预算包含输入/输出字节、执行时长、并发/队列和能力专用限制。相对超时用单调时钟，绝对过期用明确时钟偏差界限；断线时默认不接受新调用或扩大授权。
+
+Manager 拥有 Task/Run 状态、分配及 fencing 单调递增；Worker 持久化执行去重键、租约与本地状态，收到 Dispatch 先鉴权/校验并记账，再执行。相同 action/attempt + 规范参数摘要可返回既有记录；同键不同参数、旧 fencing、错误节点/epoch 必须拒绝。事件序号及结果摘要关联，Manager 持久化结果后 ACK，Worker 保留有界 outbox 并重送，不重新执行。状态至少区分 accepted、running、cancel_requested、cancelled（实际停止证据）、succeeded、failed、timed_out、rejected、outcome_unknown；取消请求/ACK 不等于停止或回收。断线、崩溃或副作用不确定进入核验，不承诺 exactly-once；未证明幂等的写操作不得自动重试。重新连接先对账再派发。超期、撤销、会话锁定、资源失效或审批拒绝不自动转为 Shell/Computer Use。具体持久化事务边界、崩溃点、事件大小、重试与时钟策略需通过 Phase 4 合同与负向测试固定。
+
+## 5. 初始能力与最小原型
+
+J1 先做 Ramag 独立无 GUI 原型 ramag.system.get_metrics（只输出有限 CPU/内存摘要）与 ramag.git.status（仅临时、显式注册 RepoId；不传任意路径或执行任意 git 参数）。使用固定测试 fixture + 真实隔离仓库，禁止网络、凭据读取和持久业务修改；必要时限制系统 Git 环境/配置/外部 helper，核对文件、refs、index 与工作树不变，不能证明无写入或有效取消则不开放。初期默认预算候选：单并发、5 秒、请求 8 KiB、结果 64 KiB；不是实测性能保证，实测后冻结。J2 再扩展 ramag.git.list_repositories（仅授权元数据）、ramag.git.diff（明确范围、脱敏和字节限制）、ramag.database.describe_table（隔离测试库、专用最小权限账号，禁止执行任意 SQL）。系统指标不包含进程命令行或环境变量；敏感路径/源代码/数据不得默认出站。生产连接保持原只读保护且首期不接入。PAP S3 合成 system.get_metrics 与 Ramag 的真实能力 ID 必须区分，不把模拟数据当真实设备结果。
+
+## 6. 交付顺序及验收
+
+J0：双方审查/合并一致架构决策并更新各自主线计划；不等同于协议冻结。J1：PAP 按 S4-B→S5→S6→S7 推进，D4 仍依赖 S5；Ramag 完成 0.11.0 发布门禁及在途维护，随后按只读原型验证独立组合根、实际执行、取消、凭据和存储独占。J2：PAP Phase 2 Capability Registry/Provider；Ramag 本地 CLI、能力门面和可选 MCP stdio，统一权限、结构化错误、版本与结果。J3：PAP Phase 3 自动化/审批，双方冻结 Worker wire 合同及测试向量，验证有界状态、重放/过期/重复/参数变化/拒绝。J4：仅在 Phase 4 前置通过后接入 Ramag Worker，隔离测试设备实现 mTLS 配对、能力协商、租约、状态与结果 ACK、断线恢复。J5：Phase 5，保留 PAP 隔离浏览器路线；Ramag 提供已获授权桌面执行适配，优先结构化接口，必要时 Accessibility/视觉输入；平台逐一验收，锁屏、焦点变化、用户接管、停止后输入必须拒绝。J6：Phase 6 扩展 PAP 全局客户端与 Ramag 本地授权/监控，不重复 D1–D4。J7：Phase 7 产品化、安装、升级、兼容矩阵、独立发布和回滚。
+
+联合 MVP：在隔离设备上由 PAP 发出一个经过双层授权的只读任务，Ramag 真实采集系统摘要及临时 Git 仓库状态，PAP 生成带设备/时间/能力版本/执行证据的报告；不需要真实 Harness 获准前越级调用，不把模拟/编译当联合验收。分别测试错误身份/资源/域、撤销、预算溢出、超时、取消及回收、断线、重复/乱序、旧租约、双端重启、结果未知、数据拒绝出站、无 PAP 独立运行。后续数据库等能力逐一另行验收。原 S4-B 真实 Harness 安全门禁、D4 依赖、各仓库 CI 及 Release 门禁保持不变。
+
+## 7. 实施队列同步与治理
+
+不另建执行队列；将 J0–J7 依赖映射与上述验收条件写入 PAP DEVELOPMENT_PLAN.md 的现有 Phase 段落/当前执行队列，并将 Ramag docs/01-development-plan.md 的维护限定修订为已授权能力优先方向，保留历史记录、0.11.0 发布和在途维护。双方 README 在计划生效后同步产品定位和独立性例外。J0 合并条件：配对设计审查、双方计划一致、现有在途变更无冲突；未满足则保持 J0 待完成。每个联合里程碑记录双方固定提交、合同版本、实际验证命令、正负向证据、未验证项、回滚及兼容性；禁止越级、把历史证据当当前验证、改变真实设备授权或发布权限。
+
+2026-12-13 核查时 PAP #61 修改 DEVELOPMENT_PLAN.md，#62 修改 README/发布文档，Ramag #44 修改主线计划。遵守不并行修改同一文件的现行治理。当前设计候选不覆盖这些在途 PR、不授权合并它们；待其收口并确认写入者协调后，将上述映射原子增量写入各自计划，再关闭 J0。架构评估不需要等待完整真实 Harness 验收，但真实 Worker/Computer Use 不得越过其前置门禁。
