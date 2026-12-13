@@ -3,7 +3,7 @@
 //! closes another process's descriptors, spawns, or grants execution authority.
 //! The trusted supervisor must quiesce the child at a controlled preflight
 //! point and independently prohibit later unauthorized FD creation/transfer.
-use super::namespace::{current_procfs, proc_directory, NamespaceError};
+use super::namespace::{current_procfs, proc_directory, NamespaceError, SupervisorScope};
 use rustix::fs::{
     fcntl_getfl, fstat, fstatfs, openat, openat2, readlinkat_raw, Dir, FileType, Mode, OFlags,
     ResolveFlags, PROC_SUPER_MAGIC,
@@ -146,7 +146,7 @@ fn flags_from_fdinfo(record: &str) -> Result<OFlags, FdBoundaryError> {
     flags.ok_or(FdBoundaryError::InvalidFdinfo)
 }
 
-fn read_flags(info: &OwnedFd, name: &'static str) -> Result<OFlags, FdBoundaryError> {
+fn read_flags(info: &OwnedFd, name: &str) -> Result<OFlags, FdBoundaryError> {
     let fd = openat2(
         info,
         name,
@@ -170,6 +170,38 @@ fn read_flags(info: &OwnedFd, name: &'static str) -> Result<OFlags, FdBoundaryEr
         return Err(FdBoundaryError::InvalidFdinfo);
     }
     flags_from_fdinfo(std::str::from_utf8(&bytes).map_err(|_| FdBoundaryError::InvalidFdinfo)?)
+}
+
+/// The single-threaded supervisor must keep the FD table stable from this
+/// check to spawn and replace all three standard streams with fresh pipes.
+/// This does not establish the child's post-exec pipe identities.
+pub fn verify_supervisor_inheritance(scope: &SupervisorScope) -> Result<(), FdBoundaryError> {
+    scope.recheck()?;
+    let proc = current_procfs()?;
+    let process = proc_directory(&proc, &std::process::id().to_string())?;
+    reject_inheritable_fds(&process)?;
+    scope.recheck()?;
+    Ok(())
+}
+
+fn reject_inheritable_fds(process: &OwnedFd) -> Result<(), FdBoundaryError> {
+    let directory = proc_directory(process, "fd")?;
+    let info = proc_directory(process, "fdinfo")?;
+    for entry in Dir::read_from(&directory)? {
+        let entry = entry?;
+        let name = entry
+            .file_name()
+            .to_str()
+            .map_err(|_| FdBoundaryError::InvalidFdinfo)?;
+        if matches!(name, "." | "..") || NAMES.contains(&name) {
+            continue;
+        }
+        // Read kernel flags only. Never follow a descriptor to its payload.
+        if !read_flags(&info, name)?.contains(OFlags::CLOEXEC) {
+            return Err(FdBoundaryError::UnexpectedDescriptor);
+        }
+    }
+    Ok(())
 }
 
 fn verify_pipe(

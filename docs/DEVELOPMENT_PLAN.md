@@ -270,12 +270,20 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 2026-12-13 本轮协同分工：所有者要求两个项目由子代理并行开发。PAP 子代理只修改本仓库，Ramag 子代理只修改 Ramag 仓库；主会话核对依赖并审查结果，不同时修改实现者负责的文件。
 
-- PAP 按下述 S4-B 顺序实现可信 Linux Launcher，先明确清洁启动、固定进程归属和继承文件描述符构造的范围、验收命令及回滚边界；不重复修改在途 PR #65 的发布预检文件，不提前实现 Worker 或 Manager。
+- `PAP-S4B-LAUNCH-001` 先核验监督进程启动前的文件描述符（FD）。冻结根中的 PID 1 必须在独占、静止期间核对标准输入、输出和错误以外的每个 FD，发现可跨执行继承的句柄或无法核验时立即失败。后续仍要构造三条独立管道并验证实际子进程的继承结果。
 - Ramag 本轮收敛 J0 关闭证据与 J1 设计、验收方法。0.11.0 正式发布验收、在途维护收口（含 PR #49 处置）均完成后才启动原型。PAP S4-B 独立推进。
 - 两边均在 Windows 工作区编辑和执行常规开发检查，使用 PowerShell 与 stable MSVC；执行 Cargo 前初始化 MSVC/CMake 环境，并核验 `rustup run stable rustc -Vv`。WSL 仅用于 Docker 或 Linux namespace 等特定测试环境，不作为常规开发环境。Windows 检查不能证明 Linux 隔离通过；Linux 专项测试单独记录环境、命令、结果和清理。
 - 本轮 Windows 会话按风险执行本地检查；先前仅针对 Sprite 环境的执行地点分工不作为跳过 Windows 验收的理由。保留全部实际功能、安全与回收验收条件。常规开发不监测 GitHub CI；本次协同不自动合并、不创建 Tag 或 Release。
 
-本次分工登记仅修改计划。验收为双方职责、依赖和环境要求一致，链接有效，UTF-8/LF 与 `git diff --check` 通过；运行时测试不适用。回滚仅撤销本段，不改变已有隔离设计或实现。分工登记不表示子代理已完成实现或功能已验收。
+2026-12-13 本轮 Windows 使用 Ramag 的 `F:\project\ramag-platform\scripts\windows\enable-msvc-toolchain.ps1` 初始化 MSVC/CMake，在同一 PowerShell 中确认 `rustup run stable rustc -Vv` 为 stable 1.100.1、`x86_64-pc-windows-msvc`，并将 `CARGO_TARGET_DIR` 固定到 PAP 仓库的 `target`。`cargo +stable fmt --all -- --check`、`cargo +stable check --workspace --all-targets --locked`、`cargo +stable clippy --workspace --all-targets --locked -- -D warnings`、`cargo +stable build --locked -p pap-runtime --example verify_frozen_installation` 和 `cargo +stable test --locked -p pap-runtime --lib -- --test-threads=1` 均通过，库测试 60 项通过。
+
+Ubuntu-24.04 WSL2 使用 stable 1.100.1、`x86_64-unknown-linux-gnu` 和内核 6.6.114.1。临时 Cargo target `/tmp/pap-j1-acceptance-20261213-02` 在测试后已删除。`cargo +stable test --offline --locked -p pap-runtime --lib -- harness::fd_boundary:: harness::owned_child:: harness::app_server_launch:: --test-threads=1` 的 20 项通过，`cargo +stable clippy --offline --locked -p pap-runtime --example verify_frozen_installation --tests -- -D warnings` 通过。专项用例通过 Linux `/proc/<pid>/fdinfo/<fd>` 核对 `CLOEXEC` 正反例，并核验三条实际子进程管道、直接子进程退出和回收。
+
+`verify_frozen_installation` 在 `pivot_root`、卸载旧根并进入 `/work` 后调用 `verify_supervisor_inheritance`。调用前已核验七个挂载点及 `/usr` 不存在。对应一次性入口 `scripts/frozen_installation_probe.sh` 在私有 PID namespace 中以 PID 1 运行此探针。Ubuntu 本地 `sudo -n` 要求密码，因此本轮未执行该特权入口，也没有产生七挂载场景下的实际 FD 预检结果。上面的合成子进程用例不能作为特权入口验收。未下载或启动 Codex 发行包中的程序。该主线探针仍须在受审查的一次性环境实际通过。
+
+回滚仅移除本轮检查、测试、探针调用和相应记录。后续仍须在保留七个挂载点、原始包只读且禁止执行、Rust 禁止 `unsafe` 的条件下验证固定入口的降权与资源限制。真实启动还须验证既定五项环境、参数、工作目录、运行身份、`initialize` 及 `initialized`、输入结束后的正常退出和失败回收。
+
+本轮代码与合成用例通过本地检查。冻结安装探针的特权一体运行仍未验证。完整 S4-B 仍等待真实启动、持续隔离、协议驱动与整棵进程树回收验收。
 
 下一可见交付：D3 已关闭；D4 等待 S5 对应 Manager API/SSE。服务端 S4-B 安全暂存、挂载身份检查、真实只读 tmpfs 与最小权限准备/冻结子切片已验收关闭；独占直接子进程所有权及 stdio 绑定子切片已验收；真实 namespace 身份与监督器子进程归属子切片已验收；固定降权与 per-process 资源限额观察子切片已验收；继承 stdio FD 边界核验子切片已验收；实际文件系统 root/cwd 身份与合成 pivot_root 验收子切片已关闭；固定合成根挂载白名单核验子切片已关闭；固定冻结包安装位置与挂载身份绑定子切片已关闭；固定 Loopback 网络拓扑与单播策略路由核验子切片已关闭；固定执行入口 ELF 格式核验已关闭；固定合成程序最小执行验证已关闭；固定合成可执行安装冻结与运行时身份核验、固定发行包执行前入口身份绑定、固定三入口只读执行视图已验收；下一切片为可信 Linux Launcher 的独占 App Server 启动（复用已验收固定三入口只读执行视图；保持原始发行包 readonly/noexec；先做无账户的本地合成协议启动，不启用任意命令）。[固定启动合同与运行中身份核验](PHASE-1-S4-B-APP-SERVER-LAUNCH-PREFLIGHT.md) 已按受限范围验收，不代表实际启动或完整 S4-B 验收；下一步在原安全前置下验证可信 Launcher 的实际清洁启动、固定进程归属与继承 FD 构造，然后接入有界协议驱动、取消/终态竞争和完整进程树回收、独占 supervisor、aggregate 资源限制及协议 driver；持续网络/FD 安全验收仍保留。保留 S4-C/D 与 S5–S7 原依赖和实际隔离回收门禁。
 

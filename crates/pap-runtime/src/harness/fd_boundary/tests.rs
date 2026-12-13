@@ -9,40 +9,34 @@ use std::{
 };
 
 fn fixture(extra: bool) -> (u32, OwnedDirectChild, StdioTransport) {
+    pipe_fixture(extra.then_some(true))
+}
+
+fn pipe_fixture(inheritable: Option<bool>) -> (u32, OwnedDirectChild, StdioTransport) {
     // Sprite's test runner may pass unrelated non-CLOEXEC descriptors.
     // Clean only this synthetic child, then create one deliberate extra FD
     // for the negative case. Never change the test runner's descriptors.
-    const CLEAN: &str = r#"
-import os, errno
+    const CHILD: &str = r#"
+import os, errno, sys
 for name in os.listdir('/proc/self/fd'):
     fd = int(name)
     if fd > 2:
         try: os.close(fd)
         except OSError as e:
             if e.errno != errno.EBADF: raise
-while True:
-    data = os.read(0, 4096)
-    if not data: break
-    os.write(1, data)
-"#;
-    const EXTRA: &str = r#"
-import os, errno
-for name in os.listdir('/proc/self/fd'):
-    fd = int(name)
-    if fd > 2:
-        try: os.close(fd)
-        except OSError as e:
-            if e.errno != errno.EBADF: raise
-fd = os.open('/dev/null', os.O_RDONLY)
-os.set_inheritable(fd, True)
+if len(sys.argv) == 2:
+    fd = os.open('/dev/null', os.O_RDONLY)
+    os.set_inheritable(fd, sys.argv[1] == 'inherit')
 while True:
     data = os.read(0, 4096)
     if not data: break
     os.write(1, data)
 "#;
     let mut cmd = Command::new("/usr/bin/python3");
-    cmd.args(["-I", "-S", "-c", if extra { EXTRA } else { CLEAN }])
-        .env_clear();
+    cmd.args(["-I", "-S", "-c", CHILD]).env_clear();
+    if let Some(inherit) = inheritable {
+        cmd.arg(if inherit { "inherit" } else { "cloexec" });
+    }
     let child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -75,6 +69,25 @@ fn finish(mut owner: OwnedDirectChild, mut io: StdioTransport) {
         }
     }
 }
+#[test]
+fn pre_exec_only_allows_extra_descriptors_marked_close_on_exec() {
+    for inherit in [false, true] {
+        let (pid, owner, io) = pipe_fixture(Some(inherit));
+        let proc = current_procfs().unwrap();
+        let process = proc_directory(&proc, &pid.to_string()).unwrap();
+        let observed = reject_inheritable_fds(&process);
+        // At the post-exec checkpoint even a CLOEXEC extra FD is unexpected.
+        let child = observe_owned_pid(pid, io.pipe_contract().unwrap());
+        finish(owner, io);
+        assert_eq!(child, Err(FdBoundaryError::UnexpectedDescriptor));
+        if inherit {
+            assert_eq!(observed, Err(FdBoundaryError::UnexpectedDescriptor));
+        } else {
+            assert_eq!(observed, Ok(()));
+        }
+    }
+}
+
 #[test]
 fn actual_three_pipe_identities_and_directions_match() {
     let (pid, owner, io) = fixture(false);
