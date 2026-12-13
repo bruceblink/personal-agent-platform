@@ -1,0 +1,42 @@
+# Changelog
+
+本文件记录 Personal Agent Platform（PAP）面向使用者和维护者的变更。日期采用 YYYY-MM-DD；版本采用 SemVer。未正式发布的内容保留在 Unreleased，不以合并 PR、工程版本或历史 CI 代替发布记录。正式发布规则见 [Release 规范](docs/RELEASE.md)。详细实施队列及验收证据见 [主线开发计划](docs/DEVELOPMENT_PLAN.md)。
+
+## Unreleased
+
+当前 Cargo 工程版本：0.1.0。没有已发布版本或正式 Tag。本节为截至 2026-12-13 的已合并开发基线，不构成发布声明。
+
+### Added
+
+- Phase 0：领域实体、授权合同、有界 Mock Harness、状态与取消边界。
+- Phase 1-S1/S2：SQLite 初始化、existing-only 打开、受限稳定历史快照、CLI 的 submit/get/events/ack/cancel 与稳定错误合同。
+- Phase 1-S3：固定合成 Tasks/System Capability Gateway。
+- Phase 1-S4-A：固定 Harness 适配合同；S4-B 已逐步验收有界传输、固定发行包校验、密封、安全暂存与只读挂载、最小权限冻结、进程身份及直接回收、namespace、固定凭据与资源限制、stdio FD、root/cwd、挂载白名单、冻结安装绑定及 Loopback 拓扑。
+- Phase 1-S4-B：固定 ELF 入口核验、固定合成程序受控执行、合成程序冻结和运行时身份、发行包执行前入口绑定、固定三入口只读执行视图（[PR #59](https://github.com/bruceblink/personal-agent-platform/pull/59)）。固定发行包内程序未执行。
+- Phase 1-D1/D2/D3：GPUI Kit 原生窗口、合成交互及受限 SQLite 历史快照只读模式；桌面依赖与锁文件独立。
+
+### Changed
+
+- 确立单一 main、普通代码审查、适用 CI 与实际安全回归；已知纯文档 diff 不触发普通 Rust CI，不视为通过。
+- 服务端 S3–S7 与桌面 D1–D4 按依赖双轨推进；D4 依赖 S5。桌面状态不得替代权威 Runtime 状态。
+- 建立版本、部署和发布文档入口。
+
+### Fixed
+
+- 主线并发竞争回归（[PR #19](https://github.com/bruceblink/personal-agent-platform/pull/19)）与桌面原生烟测时序（[PR #27](https://github.com/bruceblink/personal-agent-platform/pull/27)）；相关回归证据保留在开发计划和专项验收记录。
+
+### Security
+
+- 保留 Policy 授权、硬预算、未知结果不自动重放、明确取消与回收证据。
+- Linux 特权验证仅使用固定包及合成环境；当前结果不证明真实 Harness 全生命周期、持续网络/FD 安全或 aggregate 资源隔离。
+- 自有代码及文档许可保持 GPL-3.0-only；第三方材料遵循原许可及兼容性审查。
+
+### Known limitations
+
+- 完整 S4-B、S4-C/D、S5/S6/S7、D4、生产 Manager/Worker、真实 Provider、自动化及 Computer Use 尚未验收。
+- 未建立生产部署、发行二进制/镜像构建与签名流水线、商店分发或版本升级支持。
+- 未合并工作不列入已交付变更。当前未指定下一个发行版本。
+
+### Evidence
+
+最近已关闭功能切片的受测主线为 [561715280e3afe8a7a1df7d37bf19f2d7cf13561](https://github.com/bruceblink/personal-agent-platform/commit/561715280e3afe8a7a1df7d37bf19f2d7cf13561)，对应 [Rust CI 48977477717](https://github.com/bruceblink/personal-agent-platform/actions/runs/48977477717) 和 [Desktop CI 48977477732](https://github.com/bruceblink/personal-agent-platform/actions/runs/48977477732)。该历史证据不是将来正式版本的门禁证据。
