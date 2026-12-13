@@ -59,14 +59,20 @@ gh workflow run desktop-ci.yml --ref main
 确认发布授权、目标版本唯一、最终 main SHA、必要 CI、安全回归、候选产物验证、签名身份及 Release notes 均符合要求。复核远端不存在同名 Tag 或 Release。使用已批准的 GPG 签名身份（或经审查的等效签名机制）。以下示例要求维护者事先设置已验收完整 SHA 和选定版本的 TAG；禁止直接复制示例版本作为真实发布决策。
 
 ```sh
+set -eu
 : "${RELEASE_SHA:?set validated full commit SHA}"
 : "${TAG:?set approved vMAJOR.MINOR.PATCH or prerelease tag}"
 git fetch origin main --tags
 test "$(git rev-parse origin/main)" = "$RELEASE_SHA"
 test -z "$(git status --porcelain)"
+remote_tag="$(git ls-remote --refs --tags origin "refs/tags/$TAG")"
+test -z "$remote_tag"
+# git tag -s 必须使用已经批准的签名密钥。
 git tag -s "$TAG" "$RELEASE_SHA" -m "Personal Agent Platform $TAG"
 git verify-tag "$TAG"
 test "$(git rev-parse "$TAG^{commit}")" = "$RELEASE_SHA"
+git fetch origin main --tags
+test "$(git rev-parse origin/main)" = "$RELEASE_SHA"
 git push origin "refs/tags/$TAG"
 ```
 
