@@ -3,6 +3,7 @@
 //! The trusted disposable CI script alone constructs the bounded tmpfs tree.
 #[cfg(target_os = "linux")]
 mod linux {
+    use pap_runtime::harness::app_server_launch::PreparedAppServerCommand;
     use pap_runtime::harness::fd_boundary::{verify_supervisor_inheritance, PreparedStdio};
     use pap_runtime::harness::namespace::{NamespaceSnapshot, SupervisorScope};
     use pap_runtime::harness::package::{seal_pinned_archive, stage_pinned_package, StageError};
@@ -304,6 +305,15 @@ mod linux {
         println!(
             "PAP_PREPARED_STDIO_HANDOFF=PASS parent_and_child_halves_consumed=true dropped=true"
         );
+        let prepared = PreparedAppServerCommand::prepare(&scope, &root, &exec_view)
+            .map_err(|e| format!("fixed App Server command preparation: {e:?}"))?;
+        prepared
+            .recheck(&scope, &root, &exec_view)
+            .map_err(|e| format!("fixed App Server command recheck: {e:?}"))?;
+        drop(prepared);
+        verify_supervisor_inheritance(&scope)
+            .map_err(|e| format!("supervisor FD recheck after command drop: {e:?}"))?;
+        println!("PAP_FIXED_APP_SERVER_COMMAND=PASS fixed_path=true exact_argv=true explicit_env=true fixed_cwd=true prepared_stdio=true no_spawn=true");
         println!("PAP_FROZEN_PACKAGE_MOUNT=PASS entries=52 mounts=7 package_identity_bound=true original_noexec=true superblock_ro=true kernel_create_denied=EROFS replacement_rejected=true extra_root_entry_rejected=true root_budget_verified=true recovery_verified=true host_usr_absent=true");
         Ok(())
     }

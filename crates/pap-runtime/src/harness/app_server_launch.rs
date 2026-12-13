@@ -1,11 +1,17 @@
 //! Fixed, synthetic-only App Server launch profile and procfs observation.
 //!
 //! This module does not spawn or authorize a process. The future trusted
-//! launcher must construct this exact command without inherited environment,
-//! enforce isolation and budgets, and own the entire process lifecycle.
+//! launcher must enforce isolation and budgets and own the entire process
+//! lifecycle. Command preparation is intentionally separate from execution.
+use super::fd_boundary::{
+    verify_supervisor_inheritance, FdBoundaryError, PreparedParentStdio, PreparedStdio,
+};
+use super::namespace::SupervisorScope;
 use super::namespace::{current_procfs, proc_directory, NamespaceError};
+use super::root_scope::{FrozenExecutableView, MountAllowlistError, RootScope};
 use rustix::fs::{fstat, fstatfs, openat2, FileType, Mode, OFlags, ResolveFlags, PROC_SUPER_MAGIC};
 use rustix::io::Errno;
+use std::{ffi::OsStr, path::Path, process::Command};
 use std::{fs::File, io, io::Read, os::fd::OwnedFd};
 
 pub const APP_SERVER_PATH: &str = "/opt/pap-exec/bin/codex";
@@ -44,6 +50,109 @@ impl From<Errno> for LaunchProfileError {
 impl From<io::Error> for LaunchProfileError {
     fn from(e: io::Error) -> Self {
         Self::Io(e.kind())
+    }
+}
+
+/// Configuration-only errors; no caller-selected command or raw launch token.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LaunchPreparationError {
+    FrozenView(MountAllowlistError),
+    Stdio(FdBoundaryError),
+    ProgramMismatch,
+    ArgumentsMismatch,
+    EnvironmentMismatch,
+    WorkingDirectoryMismatch,
+}
+
+/// Opaque fixed App Server command and its prepared parent stdio half.
+/// Deliberately exposes no Command accessor, mutation or spawn API.
+/// Preparation does not prove pre-exec privilege/resource enforcement,
+/// atomic executable binding, readiness, or post-exec pipe identities.
+#[must_use = "the prepared command owns all stdio endpoints until dropped"]
+pub struct PreparedAppServerCommand {
+    command: Command,
+    parent: PreparedParentStdio,
+}
+
+fn fixed_command() -> Command {
+    let mut command = Command::new(APP_SERVER_PATH);
+    command
+        .args(APP_SERVER_ARGS)
+        .env_clear()
+        .envs(APP_SERVER_ENV)
+        .current_dir(APP_SERVER_CWD);
+    command
+}
+
+fn verify_command_metadata(command: &Command) -> Result<(), LaunchPreparationError> {
+    if command.get_program() != OsStr::new(APP_SERVER_PATH) {
+        return Err(LaunchPreparationError::ProgramMismatch);
+    }
+    if !command.get_args().eq(APP_SERVER_ARGS.map(OsStr::new)) {
+        return Err(LaunchPreparationError::ArgumentsMismatch);
+    }
+    if command.get_current_dir() != Some(Path::new(APP_SERVER_CWD)) {
+        return Err(LaunchPreparationError::WorkingDirectoryMismatch);
+    }
+    let mut seen = [false; APP_SERVER_ENV.len()];
+    for (key, value) in command.get_envs() {
+        let index = APP_SERVER_ENV
+            .iter()
+            .position(|(name, expected)| {
+                key == OsStr::new(name) && value == Some(OsStr::new(expected))
+            })
+            .ok_or(LaunchPreparationError::EnvironmentMismatch)?;
+        if seen[index] {
+            return Err(LaunchPreparationError::EnvironmentMismatch);
+        }
+        seen[index] = true;
+    }
+    if seen.into_iter().all(|present| present) {
+        Ok(())
+    } else {
+        Err(LaunchPreparationError::EnvironmentMismatch)
+    }
+}
+
+impl PreparedAppServerCommand {
+    /// Build only inside the already verified frozen execution view and
+    /// quiescent supervisor. All arguments and explicit environment entries
+    /// are constants. The private builder clears inherited environment;
+    /// metadata recheck alone is not evidence of actual post-exec env.
+    pub fn prepare(
+        scope: &SupervisorScope,
+        root: &RootScope,
+        view: &FrozenExecutableView<'_, '_, '_>,
+    ) -> Result<Self, LaunchPreparationError> {
+        view.recheck(scope, root)
+            .map_err(LaunchPreparationError::FrozenView)?;
+        let (parent, [input, output, errors]) = PreparedStdio::prepare(scope)
+            .and_then(|prepared| prepared.into_handoff(scope))
+            .map_err(LaunchPreparationError::Stdio)?;
+        let mut command = fixed_command();
+        command.stdin(input).stdout(output).stderr(errors);
+        let prepared = Self { command, parent };
+        prepared.recheck(scope, root, view)?;
+        Ok(prepared)
+    }
+
+    /// Point-in-time preparation check only. No launch permission is granted.
+    pub fn recheck(
+        &self,
+        scope: &SupervisorScope,
+        root: &RootScope,
+        view: &FrozenExecutableView<'_, '_, '_>,
+    ) -> Result<(), LaunchPreparationError> {
+        view.recheck(scope, root)
+            .map_err(LaunchPreparationError::FrozenView)?;
+        verify_supervisor_inheritance(scope).map_err(LaunchPreparationError::Stdio)?;
+        self.parent
+            .recheck_endpoints()
+            .map_err(LaunchPreparationError::Stdio)?;
+        verify_command_metadata(&self.command)?;
+        verify_supervisor_inheritance(scope).map_err(LaunchPreparationError::Stdio)?;
+        view.recheck(scope, root)
+            .map_err(LaunchPreparationError::FrozenView)
     }
 }
 
@@ -163,6 +272,45 @@ mod tests {
         vars.into_iter()
             .flat_map(|(k, v)| format!("{k}={v}\0").into_bytes())
             .collect()
+    }
+
+    #[test]
+    fn fixed_command_metadata_is_exact_and_rejects_mutation() {
+        assert_eq!(verify_command_metadata(&fixed_command()), Ok(()));
+        assert_eq!(
+            verify_command_metadata(&Command::new("/bin/false")),
+            Err(LaunchPreparationError::ProgramMismatch)
+        );
+        let mut extra_arg = fixed_command();
+        extra_arg.arg("--help");
+        assert_eq!(
+            verify_command_metadata(&extra_arg),
+            Err(LaunchPreparationError::ArgumentsMismatch)
+        );
+        let mut wrong_cwd = fixed_command();
+        wrong_cwd.current_dir("/");
+        assert_eq!(
+            verify_command_metadata(&wrong_cwd),
+            Err(LaunchPreparationError::WorkingDirectoryMismatch)
+        );
+        for (key, value) in [
+            ("HOME", "/host"),
+            ("LD_PRELOAD", "fixture"),
+            ("OPENAI_API_KEY", "synthetic-do-not-inherit"),
+        ] {
+            let mut changed = fixed_command();
+            changed.env(key, value);
+            assert_eq!(
+                verify_command_metadata(&changed),
+                Err(LaunchPreparationError::EnvironmentMismatch)
+            );
+        }
+        let mut missing = fixed_command();
+        missing.env_remove("TMPDIR");
+        assert_eq!(
+            verify_command_metadata(&missing),
+            Err(LaunchPreparationError::EnvironmentMismatch)
+        );
     }
 
     #[test]
