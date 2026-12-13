@@ -84,11 +84,11 @@ def check_candidate(root, version):
         raise GateError("invalid candidate date") from exc
 
 
-RUST_BASE = {"Formatting", "Fetch locked dependencies", "Check", "Clippy", "Test"}
+RUST_BASE = {"Fetch locked dependencies", "Clippy", "Test"}
 RUST_JOBS = {f"Rust checks ({os})": set(RUST_BASE)
              for os in ("ubuntu-latest", "macos-latest", "windows-latest")}
 RUST_JOBS["Rust checks (ubuntu-latest)"].update({
-    "Check protocol fixture syntax", "Test mount acceptance parser",
+    "Formatting", "Check protocol fixture syntax", "Test mount acceptance parser",
     "Verify fixed synthetic entry without privileges",
 })
 RUST_JOBS["Pinned Codex protocol / synthetic local model"] = {
@@ -104,11 +104,11 @@ RUST_JOBS["Pinned package / read-only mount acceptance"] = {
     "Verify actual private loopback-only network topology",
     "Verify actual fixed synthetic executable entry",
 }
-DESKTOP_BASE = {"Formatting", "Fetch locked dependencies", "Clippy", "Test", "Build native application"}
+DESKTOP_BASE = {"Fetch locked dependencies", "Clippy", "Test", "Build native application"}
 DESKTOP_JOBS = {f"Desktop checks ({os})": set(DESKTOP_BASE)
                 for os in ("ubuntu-latest", "macos-latest")}
 DESKTOP_JOBS["Desktop checks (ubuntu-latest)"].update({
-    "Install Linux GUI prerequisites", "Native Linux window and navigation",
+    "Formatting", "Install Linux GUI prerequisites", "Native Linux window and navigation",
     "Build historical snapshot test fixture", "Native Linux historical snapshot interaction",
     "Upload Linux window evidence",
 })

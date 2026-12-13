@@ -28,8 +28,8 @@
 
 必须确认 release SHA 是最终待标记的 main 提交。Rust CI 和 Desktop CI 均须对这个确切 SHA 实际完成；检查每个必需作业及适用的步骤，不只看总体绿标。
 
-- Rust CI：Linux、macOS、Windows 的 fmt/check/Clippy/test，固定 Codex 隔离协议及 Linux 特权只读挂载/namespace/凭据/FD/root/cwd/网络等现行 probe，含已新增的实际安全回归。
-- Desktop CI：Linux/macOS 的 fmt/Clippy/test/build，以及 Linux 原生窗口、导航、历史快照与相关数据不变专项回归。没有实际运行的窗口平台明确记录。
+- Rust CI：Linux 执行一次 fmt，Linux、macOS、Windows 均执行 Clippy --all-targets（含类型检查）与 test，固定 Codex 隔离协议及 Linux 特权只读挂载/namespace/凭据/FD/root/cwd/网络等现行 probe，含已新增的实际安全回归。
+- Desktop CI：Linux 执行一次 fmt，Linux/macOS 均执行 Clippy/test/build，以及 Linux 原生窗口、导航、历史快照与相关数据不变专项回归。没有实际运行的窗口平台明确记录。
 - 功能、负向、权限、资源回收和持久状态的验收范围不得低于对应已关闭切片；实际产物/候选镜像的 smoke test、数据恢复、许可及安全要求按发行范围补充。
 - CI 取消、失败、缺失、仍在排队或必需作业 skipped，均为阻塞。非适用项必须说明原因，不能记为成功。
 
@@ -46,7 +46,7 @@ gh workflow run desktop-ci.yml --ref main
 
 ### 3.1 只读自动预检
 
-[Release preflight](../.github/workflows/release-preflight.yml) 增加版本一致性与合成回归检查。该工作流不创建 Tag、Release 或镜像。普通纯文档变更不触发其 PR 检查；正式发布仍必须进行独立预检和完整验收。
+[Release preflight](../.github/workflows/release-preflight.yml) 增加版本一致性与合成回归检查。该工作流不创建 Tag、Release 或镜像。普通纯文档变更不触发其 PR 检查；清单、锁文件、发布脚本/测试及三套工作流的相关变更触发 main push 与 PR 检查。独立桌面和发布工具变更按 AGENTS 中的触发规则避免启动无关根 CI；仅为常规开发优化，正式发布仍必须进行独立预检和完整验收。
 
 - 根 Workspace 各第一方包、桌面清单及两个锁文件必须一致；已知第一方包集合变化时拒绝，须同步审查门禁。README、CHANGELOG、部署手册、Release 规范保留各自现行工程版本标记。
 - CHANGELOG 保留唯一 `## Unreleased`，另建 `## [版本] - YYYY-MM-DD (待发布)` 候选标题（日期为版本准备日期，不是发布日）。当前工程版本标记始终保留在 Unreleased。本预检不接受 SemVer build metadata。

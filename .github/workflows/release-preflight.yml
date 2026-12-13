@@ -2,7 +2,18 @@ name: Release preflight
 
 # Read-only governance; no push/tag/release/package permissions.
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/release_preflight.py'
+      - 'scripts/test_release_preflight.py'
+      - '.github/workflows/release-preflight.yml'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/desktop-ci.yml'
+      - '**/Cargo.toml'
+      - '**/Cargo.lock'
   pull_request:
+    branches: [main]
     paths:
       - 'scripts/release_preflight.py'
       - 'scripts/test_release_preflight.py'
@@ -28,6 +39,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: release-preflight-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:

@@ -1,6 +1,7 @@
 name: Desktop CI
 
-# The desktop has its own lockfile and does not change the server test matrix.
+# The desktop has its own lockfile. Shared crate source and build inputs remain
+# covered; standalone dependency examples/tests do not build in this workspace.
 on:
   push:
     branches: [main]
@@ -10,6 +11,8 @@ on:
       - 'crates/pap-runtime/**'
       - 'crates/pap-storage/**'
       - 'Cargo.toml'
+      - '.cargo/**'
+      - 'rust-toolchain'
       - 'rust-toolchain.toml'
       - '.github/workflows/desktop-ci.yml'
       - '!apps/desktop/**/README.md'
@@ -20,13 +23,19 @@ on:
       - '!crates/pap-runtime/**/AGENTS.md'
       - '!crates/pap-storage/**/README.md'
       - '!crates/pap-storage/**/AGENTS.md'
+      - '!crates/pap-runtime/examples/**'
+      - '!crates/pap-storage/examples/**'
+      - '!crates/pap-storage/tests/**'
   pull_request:
+    branches: [main]
     paths:
       - 'apps/desktop/**'
       - 'crates/pap-domain/**'
       - 'crates/pap-runtime/**'
       - 'crates/pap-storage/**'
       - 'Cargo.toml'
+      - '.cargo/**'
+      - 'rust-toolchain'
       - 'rust-toolchain.toml'
       - '.github/workflows/desktop-ci.yml'
       - '!apps/desktop/**/README.md'
@@ -37,6 +46,9 @@ on:
       - '!crates/pap-runtime/**/AGENTS.md'
       - '!crates/pap-storage/**/README.md'
       - '!crates/pap-storage/**/AGENTS.md'
+      - '!crates/pap-runtime/examples/**'
+      - '!crates/pap-storage/examples/**'
+      - '!crates/pap-storage/tests/**'
   workflow_dispatch:
 
 permissions:
@@ -71,6 +83,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends clang libclang-dev libfontconfig-dev libfreetype-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev libssl-dev libzstd-dev libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-utils imagemagick fonts-dejavu-core
       - name: Formatting
+        if: runner.os == 'Linux'
         run: cargo fmt --manifest-path apps/desktop/Cargo.toml --all -- --check
       - name: Fetch locked dependencies
         run: cargo fetch --manifest-path apps/desktop/Cargo.toml --locked

@@ -1,6 +1,7 @@
 """Synthetic regressions for the read-only release gate."""
 import copy
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -150,6 +151,85 @@ class EvidenceTests(unittest.TestCase):
 
         with self.assertRaises(GateError):
             check_ci(get, self.repo, self.sha, 11, 22, "0.1.0")
+
+
+
+# These tests exercise the actual path lists in the checked-in workflows.
+# Only the simple GitHub glob subset used here is supported, by design.
+def matches(pattern, path):
+    parts = re.split(r"(\*\*/|\*\*|\*)", pattern)
+    converted = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*"}
+    return re.fullmatch("".join(converted.get(p, re.escape(p)) for p in parts), path) is not None
+
+
+def read_filters(workflow, event, field):
+    root = Path(__file__).resolve().parents[1]
+    text = (root / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+    block = re.search(r"^  " + event + r":\n((?:^    .*\n)+)", text, re.M)
+    if not block:
+        raise AssertionError(f"missing {workflow}: {event}")
+    body = block[1]
+    if "    branches: [main]\n" not in body:
+        raise AssertionError(f"{workflow}: unexpected branch filter")
+    lines = re.search(r"^    " + field + r":\n((?:^      - '[^'\n]+'\n)+)", body, re.M)
+    if not lines:
+        raise AssertionError(f"missing {field} list: {workflow}")
+    return re.findall(r"^      - '([^']+)'$", lines[1], re.M)
+
+
+def triggers(patterns, paths, ignore=False):
+    if ignore:
+        return any(not any(matches(pattern, path) for pattern in patterns) for path in paths)
+    for path in paths:
+        included = False
+        for pattern in patterns:
+            negative = pattern.startswith("!")
+            if matches(pattern[1:] if negative else pattern, path):
+                included = not negative
+        if included:
+            return True
+    return False
+
+
+class WorkflowRoutingTests(unittest.TestCase):
+    def test_push_and_pr_filters_identical(self):
+        for workflow, field in (("ci.yml", "paths-ignore"), ("desktop-ci.yml", "paths"),
+                                ("release-preflight.yml", "paths")):
+            with self.subTest(workflow=workflow):
+                self.assertEqual(read_filters(workflow, "push", field),
+                                 read_filters(workflow, "pull_request", field))
+
+    def test_routing(self):
+        root = read_filters("ci.yml", "push", "paths-ignore")
+        desktop = read_filters("desktop-ci.yml", "push", "paths")
+        release = read_filters("release-preflight.yml", "push", "paths")
+        cases = [
+            (["docs/DEVELOPMENT_PLAN.md", "README.md"], (False, False, False)),
+            (["apps/desktop/src/main.rs"], (False, True, False)),
+            (["apps/desktop/Cargo.lock"], (False, True, True)),
+            (["apps/desktop/README.md"], (False, False, False)),
+            ([".github/workflows/desktop-ci.yml"], (False, True, True)),
+            (["scripts/release_preflight.py"], (False, False, True)),
+            ([".github/workflows/release-preflight.yml"], (False, False, True)),
+            (["crates/pap-runtime/examples/verify_synthetic_entry.rs"], (True, False, False)),
+            (["crates/pap-storage/tests/something.rs"], (True, False, False)),
+            (["crates/pap-storage/examples/recovery.rs"], (True, False, False)),
+            (["crates/pap-runtime/src/harness/owned_child.rs"], (True, True, False)),
+            (["crates/pap-storage/src/schema.sql"], (True, True, False)),
+            (["crates/pap-domain/Cargo.toml"], (True, True, True)),
+            (["Cargo.toml"], (True, True, True)),
+            (["Cargo.lock"], (True, False, True)),
+            ([".cargo/config.toml"], (True, True, False)),
+            (["rust-toolchain.toml"], (True, True, False)),
+            (["scripts/pinned_package_mount_probe.sh"], (True, False, False)),
+            (["unknown-build-input.json"], (True, False, False)),
+            (["README.md", "apps/desktop/src/main.rs", "apps/cli/src/main.rs"], (True, True, False)),
+            ([".github/workflows/ci.yml", "docs/RELEASE.md"], (True, False, True)),
+        ]
+        for paths, expected in cases:
+            with self.subTest(paths=paths):
+                self.assertEqual((triggers(root, paths, ignore=True), triggers(desktop, paths),
+                                  triggers(release, paths)), expected)
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@
 - Phase 0、Phase 0-G、Phase 1-S1/S2/S3/S4-A 与 Phase 1-D1/D2/D3 已验收关闭；S4-B 已验收多个有界子切片，完整 S4、Runtime MVP 与完整桌面产品仍未验收。
 - 最近关闭的功能子切片：[PR #61](https://github.com/bruceblink/personal-agent-platform/pull/61)，固定 App Server 启动合同与运行中身份核验。受测主线 [b797d6766fd7c5c75b7ba47c07012c695252d91d](https://github.com/bruceblink/personal-agent-platform/commit/b797d6766fd7c5c75b7ba47c07012c695252d91d) 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260) 五作业与 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261290) 两作业均成功，Linux 新增四项合成回归通过。
 - [真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260/job/150925964440) 保留已验收的挂载/namespace/凭据/FD/root/cwd/网络/固定入口及合成执行探针；本次不实际启动 Codex 发行包，不证明真实 Harness、持续隔离或完整进程树回收。
-- 主线已合并联合架构设计候选 [ADR 0009](docs/adr/0009-ramag-desktop-worker-integration.md)。J0 仍须双方权威计划及门禁对齐，不提前启用 Worker、Computer Use 或真实执行。
+- 双方已核对主线记录并关闭 J0 设计与计划验收。J1 中 PAP 继续 Phase 1 的 S4-B，Ramag 在 0.11.0 正式发布验收和在途维护收口后依次验证系统摘要、隔离 Git 状态。真实 Worker 联调安排在 J4。见 [ADR 0009](docs/adr/0009-ramag-desktop-worker-integration.md)。
 - 技术基线：Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体；桌面端固定 GPUI Kit 0.13.0（独立 Workspace 与锁文件）。
 - 唯一长期分支为 main。普通审查、适用 CI、实际安全回归及单一责任主体协调规则不变；详见 [AGENTS.md](AGENTS.md)。
 - 与 Ramag Platform、Diskloom 和 ForgeLab 保持独立。Ramag Platform 计划作为可选 Desktop Worker，通过经授权的版本化公开执行合同接入；不共享内部状态、凭据或发布周期。当前尚未交付真实 Worker 集成。自有代码采用 GPL-3.0-only；商标清查与产品分发策略待确定。

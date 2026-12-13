@@ -1,9 +1,10 @@
-//! Verify the fixed inherited stdio boundary of a trusted live direct child.
-//! Observations only; never opens a caller-selected path, reads pipe payload,
+//! Prepare fresh stdio pipes and verify the fixed boundary of a trusted direct child.
+//! Never opens a caller-selected path, reads pipe payload,
 //! closes another process's descriptors, spawns, or grants execution authority.
 //! The trusted supervisor must quiesce the child at a controlled preflight
 //! point and independently prohibit later unauthorized FD creation/transfer.
-use super::namespace::{current_procfs, proc_directory, NamespaceError};
+use super::namespace::{current_procfs, proc_directory, NamespaceError, SupervisorScope};
+use rustix::event::{poll, PollFd, PollFlags, Timespec};
 use rustix::fs::{
     fcntl_getfl, fstat, fstatfs, openat, openat2, readlinkat_raw, Dir, FileType, Mode, OFlags,
     ResolveFlags, PROC_SUPER_MAGIC,
@@ -13,6 +14,7 @@ use std::{
     fs::File,
     io::{self, Read},
     os::fd::{AsFd, OwnedFd},
+    time::Duration,
 };
 
 const PIPEFS_MAGIC: i64 = 0x5049_5045;
@@ -27,6 +29,7 @@ pub enum FdBoundaryError {
     ParentPipeMismatch,
     TransportUnavailable,
     WrongTransport,
+    PreflightStreamUnexpected,
     UnexpectedDescriptor,
     MissingDescriptor,
     ChildPipeMismatch(u8),
@@ -101,6 +104,164 @@ impl PipeContract {
     }
 }
 
+/// Three newly allocated anonymous pipes; all six endpoints remain owned
+/// and close-on-exec until a future reviewed launcher consumes them.
+/// This preparation does not spawn, authorize, or establish post-exec FDs.
+#[must_use = "retain the prepared endpoints until the trusted launch or drop them"]
+pub struct PreparedStdio {
+    parent: [OwnedFd; 3],
+    child: [OwnedFd; 3],
+    contract: PipeContract,
+}
+
+impl PreparedStdio {
+    /// Only a verified, quiescent PID-1 supervisor may prepare live endpoints.
+    pub fn prepare(scope: &SupervisorScope) -> Result<Self, FdBoundaryError> {
+        verify_supervisor_inheritance(scope)?;
+        let prepared = Self::allocate()?;
+        prepared.recheck(scope)?;
+        Ok(prepared)
+    }
+
+    fn allocate() -> Result<Self, FdBoundaryError> {
+        use rustix::pipe::{pipe_with, PipeFlags};
+        let (child_in, parent_in) = pipe_with(PipeFlags::CLOEXEC)?;
+        let (parent_out, child_out) = pipe_with(PipeFlags::CLOEXEC)?;
+        let (parent_err, child_err) = pipe_with(PipeFlags::CLOEXEC)?;
+        let parent = [parent_in, parent_out, parent_err];
+        let child = [child_in, child_out, child_err];
+        let contract = PipeContract::capture(&parent[0], &parent[1], &parent[2])?;
+        let prepared = Self {
+            parent,
+            child,
+            contract,
+        };
+        prepared.verify_endpoints()?;
+        Ok(prepared)
+    }
+
+    fn verify_endpoints(&self) -> Result<(), FdBoundaryError> {
+        use std::os::fd::AsRawFd;
+        if self
+            .parent
+            .iter()
+            .chain(&self.child)
+            .any(|fd| fd.as_raw_fd() <= 2)
+            || PipeContract::capture(&self.parent[0], &self.parent[1], &self.parent[2])?
+                != self.contract
+        {
+            return Err(FdBoundaryError::ParentPipeMismatch);
+        }
+        for (index, fd) in self.child.iter().enumerate() {
+            if fcntl_getfl(fd)? & OFlags::ACCMODE != CHILD_ACCESS[index]
+                || !fcntl_getfd(fd)?.contains(FdFlags::CLOEXEC)
+                || pipe_identity(fd)? != self.contract.0[index]
+            {
+                return Err(FdBoundaryError::ChildPipeMismatch(index as u8));
+            }
+        }
+        Ok(())
+    }
+
+    /// Consume the six prepared endpoints exactly once. The trusted launcher
+    /// must install the returned child streams in stdin/stdout/stderr order,
+    /// retain the parent half, and independently establish a live child at a
+    /// controlled preflight point. This supplies no command or spawn authority.
+    pub fn into_handoff(
+        self,
+        scope: &SupervisorScope,
+    ) -> Result<(PreparedParentStdio, [std::process::Stdio; 3]), FdBoundaryError> {
+        self.recheck(scope)?;
+        self.split()
+    }
+
+    fn split(self) -> Result<(PreparedParentStdio, [std::process::Stdio; 3]), FdBoundaryError> {
+        self.verify_endpoints()?;
+        let Self {
+            parent,
+            child,
+            contract,
+        } = self;
+        Ok((
+            PreparedParentStdio { parent, contract },
+            child.map(std::process::Stdio::from),
+        ))
+    }
+
+    /// Point-in-time verification. No caller-supplied path, PID or pipe ID.
+    pub fn recheck(&self, scope: &SupervisorScope) -> Result<(), FdBoundaryError> {
+        verify_supervisor_inheritance(scope)?;
+        self.verify_endpoints()?;
+        verify_supervisor_inheritance(scope)
+    }
+}
+
+/// Opaque, single-use parent half of a verified prepared handoff. Callers
+/// cannot substitute raw descriptors or manufacture expected pipe identities.
+#[must_use = "bind to the verified direct child or drop the parent endpoints"]
+pub struct PreparedParentStdio {
+    parent: [OwnedFd; 3],
+    contract: PipeContract,
+}
+
+impl PreparedParentStdio {
+    /// Observe only stdout readability at the trusted preflight point.
+    /// No bytes, raw descriptor or process authority are returned. Reject
+    /// early stderr activity and closed/error streams before binding.
+    /// Each kernel wait is capped at 50ms; callers own the overall deadline.
+    pub fn poll_stdout_ready(
+        &self,
+        scope: &SupervisorScope,
+        wait: Duration,
+    ) -> Result<bool, FdBoundaryError> {
+        verify_supervisor_inheritance(scope)?;
+        let ready = self.poll_stdout_inner(wait)?;
+        verify_supervisor_inheritance(scope)?;
+        Ok(ready)
+    }
+
+    fn poll_stdout_inner(&self, wait: Duration) -> Result<bool, FdBoundaryError> {
+        self.recheck_endpoints()?;
+        let timeout = Timespec {
+            tv_sec: 0,
+            tv_nsec: wait.min(Duration::from_millis(50)).subsec_nanos().into(),
+        };
+        let mut fds = [
+            PollFd::new(&self.parent[1], PollFlags::IN),
+            PollFd::new(&self.parent[2], PollFlags::IN),
+        ];
+        match poll(&mut fds, Some(&timeout)) {
+            Ok(_) => {}
+            Err(Errno::INTR) => return Ok(false),
+            Err(error) => return Err(error.into()),
+        }
+        let stdout = fds[0].revents();
+        let stderr = fds[1].revents();
+        if !stderr.is_empty()
+            || stdout.intersects(PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL)
+        {
+            return Err(FdBoundaryError::PreflightStreamUnexpected);
+        }
+        self.recheck_endpoints()?;
+        Ok(stdout.contains(PollFlags::IN))
+    }
+
+    pub(super) fn recheck_endpoints(&self) -> Result<(), FdBoundaryError> {
+        if PipeContract::capture(&self.parent[0], &self.parent[1], &self.parent[2])?
+            != self.contract
+        {
+            return Err(FdBoundaryError::ParentPipeMismatch);
+        }
+        Ok(())
+    }
+
+    pub(super) fn into_endpoints(self) -> Result<([OwnedFd; 3], PipeContract), FdBoundaryError> {
+        self.recheck_endpoints()?;
+        let Self { parent, contract } = self;
+        Ok((parent, contract))
+    }
+}
+
 fn verify_names(directory: &OwnedFd) -> Result<(), FdBoundaryError> {
     let mut seen = [false; 3];
     // Fail at the first unexpected entry. No unbounded listing or allocation.
@@ -146,7 +307,7 @@ fn flags_from_fdinfo(record: &str) -> Result<OFlags, FdBoundaryError> {
     flags.ok_or(FdBoundaryError::InvalidFdinfo)
 }
 
-fn read_flags(info: &OwnedFd, name: &'static str) -> Result<OFlags, FdBoundaryError> {
+fn read_flags(info: &OwnedFd, name: &str) -> Result<OFlags, FdBoundaryError> {
     let fd = openat2(
         info,
         name,
@@ -170,6 +331,38 @@ fn read_flags(info: &OwnedFd, name: &'static str) -> Result<OFlags, FdBoundaryEr
         return Err(FdBoundaryError::InvalidFdinfo);
     }
     flags_from_fdinfo(std::str::from_utf8(&bytes).map_err(|_| FdBoundaryError::InvalidFdinfo)?)
+}
+
+/// The single-threaded supervisor must keep the FD table stable from this
+/// check to spawn and replace all three standard streams with fresh pipes.
+/// This does not establish the child's post-exec pipe identities.
+pub fn verify_supervisor_inheritance(scope: &SupervisorScope) -> Result<(), FdBoundaryError> {
+    scope.recheck()?;
+    let proc = current_procfs()?;
+    let process = proc_directory(&proc, &std::process::id().to_string())?;
+    reject_inheritable_fds(&process)?;
+    scope.recheck()?;
+    Ok(())
+}
+
+fn reject_inheritable_fds(process: &OwnedFd) -> Result<(), FdBoundaryError> {
+    let directory = proc_directory(process, "fd")?;
+    let info = proc_directory(process, "fdinfo")?;
+    for entry in Dir::read_from(&directory)? {
+        let entry = entry?;
+        let name = entry
+            .file_name()
+            .to_str()
+            .map_err(|_| FdBoundaryError::InvalidFdinfo)?;
+        if matches!(name, "." | "..") || NAMES.contains(&name) {
+            continue;
+        }
+        // Read kernel flags only. Never follow a descriptor to its payload.
+        if !read_flags(&info, name)?.contains(OFlags::CLOEXEC) {
+            return Err(FdBoundaryError::UnexpectedDescriptor);
+        }
+    }
+    Ok(())
 }
 
 fn verify_pipe(

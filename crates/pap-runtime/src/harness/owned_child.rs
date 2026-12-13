@@ -7,7 +7,7 @@
 //! A direct-child exit is NOT a ResourcesReclaimed or task-result token.
 use super::app_server_launch::{self, LaunchProfileError};
 use super::child_profile::{self, ProfileError};
-use super::fd_boundary::{self, FdBoundaryError, PipeContract};
+use super::fd_boundary::{self, FdBoundaryError, PipeContract, PreparedParentStdio};
 use super::loopback::{LoopbackError, LoopbackScope};
 use super::namespace::{NamespaceError, SupervisorScope};
 use super::root_scope::{
@@ -379,6 +379,66 @@ impl OwnedDirectChild {
         let transport = StdioTransport::new(stdin, stdout, stderr, limits)?;
         self.pipe_contract = Some(transport.pipe_contract().map_err(ChildError::FdBoundary)?);
         Ok(transport)
+    }
+
+    /// Bind the prepared parent half to this retained direct child only
+    /// at the trusted, quiescent preflight point. No transport is returned
+    /// until the fixed profile and actual child pipe identities are verified.
+    /// An attempted binding consumes the half and cannot be retried on this
+    /// owner. Failure retains the child for explicit stop/reap.
+    pub fn take_prepared_transport(
+        &mut self,
+        scope: &SupervisorScope,
+        prepared: PreparedParentStdio,
+        limits: TransportLimits,
+    ) -> Result<StdioTransport, ChildError> {
+        self.bind_prepared_transport(prepared, limits, |owner| owner.verify_fixed_profile(scope))
+    }
+
+    fn bind_prepared_transport(
+        &mut self,
+        prepared: PreparedParentStdio,
+        limits: TransportLimits,
+        mut verify: impl FnMut(&mut Self) -> Result<(), ChildError>,
+    ) -> Result<StdioTransport, ChildError> {
+        if self.pipes_taken {
+            return Err(ChildError::TransportAlreadyTaken);
+        }
+        self.pipes_taken = true;
+        if self.stop_deadline.is_some() || self.observe()? != DirectChildState::Running {
+            return Err(ChildError::NotRunning);
+        }
+        // A launcher with supplied stdio has no piped endpoints in Child.
+        // Reject attempts to mix prepared and ordinary Child pipe ownership.
+        if self.child.stdin.is_some() || self.child.stdout.is_some() || self.child.stderr.is_some()
+        {
+            return Err(ChildError::FdBoundary(FdBoundaryError::WrongTransport));
+        }
+        verify(self)?;
+        let ([stdin, stdout, stderr], expected) =
+            prepared.into_endpoints().map_err(ChildError::FdBoundary)?;
+        let transport = StdioTransport::new(stdin, stdout, stderr, limits)?;
+        if transport.pipe_contract().map_err(ChildError::FdBoundary)? != expected {
+            return Err(ChildError::FdBoundary(FdBoundaryError::WrongTransport));
+        }
+        let observed = fd_boundary::observe_owned_pid(self.child.id(), expected);
+        if self.observe()? != DirectChildState::Running {
+            return Err(ChildError::NotRunning);
+        }
+        verify(self)?;
+        observed.map_err(ChildError::FdBoundary)?;
+        self.pipe_contract = Some(expected);
+        Ok(transport)
+    }
+
+    #[cfg(test)]
+    pub(super) fn take_prepared_transport_for_fixture(
+        &mut self,
+        prepared: PreparedParentStdio,
+        limits: TransportLimits,
+    ) -> Result<StdioTransport, ChildError> {
+        // Ordinary fixed test child, not an isolated production launcher.
+        self.bind_prepared_transport(prepared, limits, |_| Ok(()))
     }
 
     fn observe(&mut self) -> Result<DirectChildState, ChildError> {

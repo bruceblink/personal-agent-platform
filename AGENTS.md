@@ -24,7 +24,9 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 
 - 2026-12-08 所有者决定：纯文档与已知非执行文件变更不触发 GitHub Actions Rust CI。push/main 和 pull_request 均以 .github/workflows/ci.yml 的 paths-ignore 为唯一过滤配置；仅当完整 diff 全部匹配过滤规则时才不启动工作流。范围为根目录 Markdown/MDX、各级 README.md/AGENTS.md、docs 内 Markdown/MDX 与静态图片、docs/evidence 内 JSON/TXT 历史证据以及根目录 LICENSE/NOTICE（含扩展名）。不使用 docs/** 或全部 JSON/YAML/TXT 的宽泛排除。任意代码、测试、脚本、Schema、依赖、锁文件、构建/工具链、工作流及未知路径变更均保留适用 CI；混合变更必须运行。workflow_dispatch 保留，特权协议仍限定 main push/dispatch。纯文档 PR 保留最终普通审查、完整 diff、链接/格式与事实一致性验收；不要求新 Rust CI，不将未触发记作通过，也不阻塞合并。若存在影响构建/运行的文档输入、实质缺陷或证据疑问，必须执行相关专项验证，必要时手动 CI。此规则仅适用于 PAP，不改写历史失败记录或取消实际功能、安全隔离验收。
 
-- 桌面 GUI 依赖隔离于 `apps/desktop/Cargo.toml` 与 `apps/desktop/Cargo.lock`。独立 `.github/workflows/desktop-ci.yml` 对桌面、共享 pap-domain/pap-runtime/pap-storage 及相关构建配置变更执行 Linux/macOS 检查（D3 已扩展共享依赖触发路径）；根 Rust CI 不移除任何既有检查。纯文档仍遵守前述过滤策略。桌面验收须明确运行平台与数据来源，见 [D1 验收记录](docs/PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。
+- 2026-12-13 CI 触发优化（所有者明确要求）：保留上述文档规则，额外将独立桌面目录 `apps/desktop/**`、Desktop CI 工作流，以及只读 Release 预检脚本/测试/工作流的纯独立变更从根 Rust CI 排除；这些路径由各自工作流负责，混合根代码/未知路径仍触发根 CI。三工作流的 PR 仅针对 main，main push 与 PR 路径规则一致；保留手动完整验收。Desktop CI 保留共享 crate 源码、清单及配置，排除已确认不属于桌面依赖构建的 pap-runtime/examples、pap-storage/examples 与 pap-storage/tests；根 CI 仍完整覆盖它们。各 Workspace 的 fmt 在 Linux 执行一次；根 CI 以三平台 Clippy --all-targets（含类型检查）替代重复 cargo check，保留三平台测试、真实 Linux 特权探针与桌面原生测试。Sprite 本地 fmt/check/clippy 分工不变。任何依赖/触发契约变化须同步检查 Release preflight；版本发布必须手动取得同一最终 main SHA 的全部适用 Rust/Desktop CI、安全及签名证据。跳过或未触发不是通过。
+
+- 桌面 GUI 依赖隔离于 `apps/desktop/Cargo.toml` 与 `apps/desktop/Cargo.lock`。独立 `.github/workflows/desktop-ci.yml` 对桌面、共享 pap-domain/pap-runtime/pap-storage 及相关构建配置变更执行 Linux/macOS 检查（D3 已扩展共享依赖触发路径）；根 Rust CI 不由桌面 CI 替代；上文明确列出的重复命令优化除外，保留实际功能及安全验收。纯文档仍遵守前述过滤策略。桌面验收须明确运行平台与数据来源，见 [D1 验收记录](docs/PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。
 
 ## 当前开发状态
 

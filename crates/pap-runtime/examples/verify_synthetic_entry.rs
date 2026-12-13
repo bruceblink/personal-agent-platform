@@ -4,6 +4,7 @@
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod linux {
     use pap_runtime::harness::{
+        fd_boundary::{PreparedParentStdio, PreparedStdio},
         loopback::LoopbackScope,
         namespace::{NamespaceError, NamespaceSnapshot, SupervisorScope},
         owned_child::{
@@ -21,7 +22,7 @@ mod linux {
         fs::{File, Metadata},
         io::{self, Read},
         os::{fd::OwnedFd, unix::fs::MetadataExt},
-        process::{Command, ExitCode, Stdio},
+        process::{Command, ExitCode},
         time::{Duration, Instant},
     };
 
@@ -113,7 +114,13 @@ mod linux {
 
     // Not a production launch API. The trusted disposable CI parent owns
     // this one fixed process, root, mount setup and namespace teardown.
-    fn spawn_fixture(fixture: Fixture) -> Result<OwnedDirectChild> {
+    fn spawn_fixture(
+        fixture: Fixture,
+        scope: &SupervisorScope,
+    ) -> Result<(OwnedDirectChild, PreparedParentStdio)> {
+        let (parent, [input, output, errors]) = PreparedStdio::prepare(scope)
+            .and_then(|prepared| prepared.into_handoff(scope))
+            .map_err(|e| format!("synthetic prepared stdio: {e:?}"))?;
         let child = Command::new("/usr/bin/prlimit")
             .args([
                 "--cpu=120:120",
@@ -134,14 +141,45 @@ mod linux {
             ])
             .env_clear()
             .current_dir("/work")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
+            .stdin(input)
+            .stdout(output)
+            .stderr(errors)
             .spawn()?;
         // A failed adoption is fatal to the disposable PID namespace.
         // There is no bare numeric-PID signalling or host fallback.
-        OwnedDirectChild::adopt(child)
-            .map_err(|e| format!("fixed synthetic child adoption: {:?}", e.reason).into())
+        let owner = OwnedDirectChild::adopt(child)
+            .map_err(|e| format!("fixed synthetic child adoption: {:?}", e.reason))?;
+        Ok((owner, parent))
+    }
+
+    fn wait_prepared_ready(
+        owner: &mut OwnedDirectChild,
+        parent: &PreparedParentStdio,
+        scope: &SupervisorScope,
+    ) -> Result<()> {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err("synthetic prepared readiness deadline".into());
+            }
+            if owner
+                .poll_exit(Duration::ZERO)
+                .map_err(|e| format!("synthetic child wait: {e:?}"))?
+                != DirectChildState::Running
+            {
+                return Err("synthetic child exited before prepared binding".into());
+            }
+            if parent
+                .poll_stdout_ready(scope, remaining)
+                .map_err(|e| format!("synthetic prepared readiness: {e:?}"))?
+            {
+                if Instant::now() >= deadline {
+                    return Err("synthetic prepared readiness deadline".into());
+                }
+                return Ok(());
+            }
+        }
     }
 
     fn wait_ready(transport: &mut StdioTransport) -> Result<()> {
@@ -235,20 +273,33 @@ mod linux {
         verified_file: &File,
         fixture: Fixture,
     ) -> Result<()> {
-        let mut owner = spawn_fixture(fixture)?;
+        mounts
+            .recheck(scope, root)
+            .map_err(|e| format!("synthetic pre-spawn mounts: {e:?}"))?;
+        network
+            .recheck(scope)
+            .map_err(|e| format!("synthetic pre-spawn network: {e:?}"))?;
+        let (mut owner, parent) = spawn_fixture(fixture, scope)?;
+        // Do not consume the readiness frame until pipe identities and the
+        // fixed child profile have been bound to the retained process owner.
+        wait_prepared_ready(&mut owner, &parent, scope)?;
         let mut transport = owner
-            .take_transport(TransportLimits {
-                decode: DecodeLimits {
-                    frame_bytes: 128,
-                    stream_bytes: 128,
-                    frames: 1,
+            .take_prepared_transport(
+                scope,
+                parent,
+                TransportLimits {
+                    decode: DecodeLimits {
+                        frame_bytes: 128,
+                        stream_bytes: 128,
+                        frames: 1,
+                    },
+                    pending_bytes: 128,
+                    pending_frames: 1,
+                    total_input_bytes: 128,
+                    stderr_bytes: 128,
+                    wall_time: Duration::from_secs(8),
                 },
-                pending_bytes: 128,
-                pending_frames: 1,
-                total_input_bytes: 128,
-                stderr_bytes: 128,
-                wall_time: Duration::from_secs(8),
-            })
+            )
             .map_err(|e| format!("synthetic transport adoption: {e:?}"))?;
         wait_ready(&mut transport)?;
         owner
@@ -351,6 +402,7 @@ mod linux {
             return Err("old root path unexpectedly present".into());
         }
         require_kernel_readonly(&root_fd)?;
+        println!("PAP_SYNTHETIC_PREPARED_HANDOFF=PASS prebind_no_read=true actual_profile=true actual_pipes_bound=true both_children_reaped=true");
         println!("PAP_SYNTHETIC_FROZEN_IDENTITY=PASS root_mount_ro=true superblock_ro=true kernel_write_denied=EROFS running_image_bound=true same_bytes_other_inode_rejected=true both_children_reaped=true reaped_child_rejected=true");
         println!("PAP_SYNTHETIC_MINIMAL_ENTRY=PASS fixed_image=true wrong_digest_rejected=true readiness=true fixed_profile=true stdio_verified=true root_mounts_verified=true loopback_verified=true natural_direct_child_reaped=true image_unchanged=true");
         Ok(())

@@ -19,7 +19,11 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 2026-12-08 所有者决定：纯文档与已知非执行文件变更不触发 GitHub Actions Rust CI。push/main 和 pull_request 均以 .github/workflows/ci.yml 的 paths-ignore 为唯一过滤配置；仅当完整 diff 全部匹配过滤规则时才不启动工作流。范围为根目录 Markdown/MDX、各级 README.md/AGENTS.md、docs 内 Markdown/MDX 与静态图片、docs/evidence 内 JSON/TXT 历史证据以及根目录 LICENSE/NOTICE（含扩展名）。不使用 docs/** 或全部 JSON/YAML/TXT 的宽泛排除。任意代码、测试、脚本、Schema、依赖、锁文件、构建/工具链、工作流及未知路径变更均保留适用 CI；混合变更必须运行。workflow_dispatch 保留，特权协议仍限定 main push/dispatch。纯文档 PR 保留最终普通审查、完整 diff、链接/格式与事实一致性验收；不要求新 Rust CI，不将未触发记作通过，也不阻塞合并。若存在影响构建/运行的文档输入、实质缺陷或证据疑问，必须执行相关专项验证，必要时手动 CI。此规则仅适用于 PAP，不改写历史失败记录或取消实际功能、安全隔离验收。
 
-联合里程碑 J0–J7（2026-12-13 增量）与 Ramag Platform 对齐。J0 仅在双方设计、权威计划及相关 README 合并并回读一致、在途冲突消除后关闭；当前 PAP 侧映射已准备，Ramag 侧仍待同步，不提前宣布 J0 生效。J1 为现有 PAP Phase 1（S4-B→S7、D4 依赖 S5）及 Ramag 独立只读原型，不改变现有 PAP 实施和安全门禁；J2–J7 分别对应 Phase 2–7。两边独立研发、存储、凭据和发布，J1–J3 的独立准备工作不相互阻塞；J4 真实隔离联合执行须同时满足 PAP Phase 1–3、Worker 安全前置及 Ramag 原型/本地策略/双端合同测试。PAP 维护 Worker 协议权威，Ramag 维护具体能力合同；双层授权交集及数据出站独立授权。每项联合验收记录双方固定 SHA、合同版本、实际正负向证据、未验证项及回滚；不得越级、把模拟或编译当成真实执行。不改变现有功能路线、真实设备或生产授权。
+2026-12-13 双方已核对主线关闭记录，J0/0.2 设计与计划验收已关闭，见 [ADR 0009 第 7 节](adr/0009-ramag-desktop-worker-integration.md#71-2026-12-13-配对关闭核验)。J1 分别验收 PAP Phase 1 和 Ramag 独立只读原型。PAP 先完成 S4-B、S4-C/D，再按 S5、S6、S7 顺序推进，D4 等待 S5 对应接口。Ramag 先验收 J1-A 系统摘要，再验收 J1-B 隔离仓库状态。双方 J1–J3 可独立准备，J2–J7 分别对应 Phase 2–7。J4 隔离联调须满足 PAP Phase 1–3、Worker 安全前置和双方协议测试。PAP 维护 Worker 协议，Ramag 定义具体能力。实际授权取双方允许范围的交集，数据出站单独审批。
+
+J1 边界回归使用 `cargo test --locked -p pap-runtime --lib gateway::tests -- --test-threads=1`。在合成环境授予相同参数和资源时，`ramag.system.get_metrics`、`ramag.git.status` 都必须返回 `RequestMismatch`，且任务、运行、动作状态及已消费动作数保持原值。2026-12-13 Windows MSVC stable 1.100.1 的 15 项网关测试通过，含上述两组输入。回滚只撤销本轮新增用例和对齐记录。
+
+Ramag J1 实现仍依赖其 0.11.0 发布及在途维护收口；PAP Phase 1 保留原独立推进顺序。2026-12-13 CI 触发优化（所有者明确要求）：保留上述文档规则，额外将独立桌面目录 `apps/desktop/**`、Desktop CI 工作流，以及只读 Release 预检脚本/测试/工作流的纯独立变更从根 Rust CI 排除；这些路径由各自工作流负责，混合根代码/未知路径仍触发根 CI。三工作流的 PR 仅针对 main，main push 与 PR 路径规则一致；保留手动完整验收。Desktop CI 保留共享 crate 源码、清单及配置，排除已确认不属于桌面依赖构建的 pap-runtime/examples、pap-storage/examples 与 pap-storage/tests；根 CI 仍完整覆盖它们。各 Workspace 的 fmt 在 Linux 执行一次；根 CI 以三平台 Clippy --all-targets（含类型检查）替代重复 cargo check，保留三平台测试、真实 Linux 特权探针与桌面原生测试。Sprite 本地 fmt/check/clippy 分工不变。任何依赖/触发契约变化须同步检查 Release preflight；版本发布必须手动取得同一最终 main SHA 的全部适用 Rust/Desktop CI、安全及签名证据。跳过或未触发不是通过。
 
 版本准备和发布采用 [Release 规范](RELEASE.md)；开发文档过滤不免除正式发布确切 SHA 的 CI/安全门禁。
 
@@ -265,6 +269,45 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目。许可证为 GPL-3.0-only；正式名称已确认为 Personal Agent Platform（PAP）；商标清查、商业模式及商店分发仍待后续处理。
 
 ## 13. 当前执行队列与文档职责
+
+2026-12-13 增量：[PR #70](https://github.com/bruceblink/personal-agent-platform/pull/70) 已验收合并；确切受测 main `63476278ee5fb0bbc5258f33aadd2407288d2bf0` 的 [Rust CI 49096374300](https://github.com/bruceblink/personal-agent-platform/actions/runs/49096374300) 与 [Desktop CI 49096374315](https://github.com/bruceblink/personal-agent-platform/actions/runs/49096374315) 七项作业全部成功；PR Linux Runtime 185 项测试通过。[主线特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49096374300/job/151024211431) 实际出现 `PAP_FIXED_APP_SERVER_COMMAND=PASS fixed_path=true exact_argv=true explicit_env=true fixed_cwd=true prepared_stdio=true no_spawn=true` 及原隔离标记。仅关闭固定命令准备子切片。
+
+本轮候选：将 PreparedStdio 移交与 OwnedDirectChild 绑定实际接入既有特权合成固定入口 probe。新增有界、非消费 stdout 就绪观察，拒绝提前 stderr、HUP/ERR/NVAL；就绪帧在固定子进程 profile 和实际三管道身份核验后才读取。保留合成根、固定 prlimit/setpriv 降权包装、身份/错误 inode、挂载、网络、直接 child 回收及旧验收标记；不改变生产安全策略，不执行发行包程序。Sprite fmt/check/clippy 通过，新增合成回归和主线特权 marker 待 CI。见[合成固定入口身份验收](PHASE-1-S4-B-SYNTHETIC-FROZEN-IDENTITY-ACCEPTANCE.md)。S4-B 仍未关闭。
+
+
+2026-12-13 增量：[PR #69](https://github.com/bruceblink/personal-agent-platform/pull/69) 已合并，候选五项适用 PR 作业通过、Linux Runtime 184 项测试通过。受测 main `c1f8b8ddaf3c3fd46aa2b522f5caa8f066618114` 的 [Rust CI 49094056214](https://github.com/bruceblink/personal-agent-platform/actions/runs/49094056214) 五作业全部成功，Linux Runtime 184 项通过；[真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49094056214/job/151016854832) 实际出现 `PAP_PREPARED_STDIO_HANDOFF=PASS parent_and_child_halves_consumed=true dropped=true` 和既有隔离标记。[Desktop CI 49094056232](https://github.com/bruceblink/personal-agent-platform/actions/runs/49094056232) Linux、macOS 两作业成功；不提前关闭完整 S4-B 或真实 Launcher。
+
+本轮候选：`PreparedAppServerCommand` 组合已验证冻结执行视图、SupervisorScope/RootScope、PreparedStdio 移交和固定 App Server 配置；私有构造器清空继承环境，仅填固定 path/argv/五环境变量/cwd，检查精确元数据，持有父端及 Command 中的子端，准备/再核验/释放，不提供 Command 访问器或 spawn。新增负向配置检查和 main-only 冻结探针。真实启动仍需可信执行前降权、资源限制、持续隔离、实际 post-exec 核验与完整回收，未开放任何真实 Agent 运行。
+
+
+2026-12-13 增量：PR #68 已合并，确切受测 main `6736fc4cd74bcb1d6c87076d0b36b4fd9239f7ad` 的 [Rust CI 49092323387](https://github.com/bruceblink/personal-agent-platform/actions/runs/49092323387) 与 [Desktop CI 49092323418](https://github.com/bruceblink/personal-agent-platform/actions/runs/49092323418) 七作业全部通过；PR Linux Runtime 183 项回归通过，main 特权作业 [151011427564](https://github.com/bruceblink/personal-agent-platform/actions/runs/49092323387/job/151011427564) 实际出现 `PAP_PREPARED_STDIO=PASS pipes=3 endpoints=6 cloexec=true identities_bound=true dropped=true`，保留原 FD、冻结根、七挂载与合成执行验收。关闭受限管道准备子切片，不关闭真实 Launcher。
+
+本轮端点移交与绑定候选：`PreparedStdio::into_handoff` 经作用域/端点再核验后消耗六端点，返回不透明、单次消费的父端与有序子端标准流。`OwnedDirectChild::take_prepared_transport` 只在可信稳定预检点绑定保留的直接子进程，先后核验固定 profile 和实际管道身份，拒绝混用普通 Child 管道、错误配对和重复尝试；失败保留 child 所有权。增加实际合成子进程与错误配对/回收测试、冻结安装探针的移交与释放检查。Sprite 仅执行 fmt/check/clippy，实际测试及新特权 marker 待适用 CI。不新增生产 spawn、不运行 Codex、不关闭 S4-B；后续仍需固定受信任启动、降权、连续隔离与整树回收。
+
+
+2026-12-13 增量：PR #67 已合并。受测 main `b0e97b56334c6417f41522826dec4d0109375e32` 的 [Rust CI 49089322331](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322331) 五作业及 [Desktop CI 49089322444](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322444) 两作业全部通过；Linux Runtime 181 项测试通过，原自身 FD 回归通过。[特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49089322331/job/151001997007) 实际出现 `PAP_SUPERVISOR_FD_PREFLIGHT=PASS inheritable_non_stdio=0` 和七挂载/冻结入口等既有标记。关闭受限自身 FD 预检子切片，不关闭完整 S4-B。
+
+下一实现子切片：可信监督进程预先构造三条独立匿名标准输入/输出/错误管道，六端点保持 CLOEXEC，保存并复核配对身份、方向和作用域。新增实际合成子进程继承与 EOF 回收回归，以及既有冻结安装探针中的管道预构造/释放检查。该候选不启动 Codex，不构造通用命令执行入口，不把普通合成子进程当作冻结根内真实启动。生产集成到 OwnedDirectChild、可信降权、实际固定入口执行、协议与整树回收仍待后续。详见[FD 边界验收记录](PHASE-1-S4-B-FD-BOUNDARY-ACCEPTANCE.md)。
+
+
+2026-12-13：主线 e96428d140e697ae31b33a5c202207c1d800e342 的 Linux Rust CI 自身 FD 正向回归失败，先修复隔离测试夹具并复验；生产 FD 门禁、可信 Launcher 前置与完整 S4-B 退出条件不变。详见[自身 FD 回归修复候选](PHASE-1-S4-B-FD-BOUNDARY-ACCEPTANCE.md)。独立发布预检 PR #65 不属于此切片。
+
+2026-12-13 本轮协同分工：所有者要求两个项目由子代理并行开发。PAP 子代理只修改本仓库，Ramag 子代理只修改 Ramag 仓库；主会话核对依赖并审查结果，不同时修改实现者负责的文件。
+
+- `PAP-S4B-LAUNCH-001` 先核验监督进程启动前的文件描述符（FD）。冻结根中的 PID 1 必须在独占、静止期间核对标准输入、输出和错误以外的每个 FD，发现可跨执行继承的句柄或无法核验时立即失败。后续仍要构造三条独立管道并验证实际子进程的继承结果。
+- Ramag 本轮收敛 J0 关闭证据与 J1 设计、验收方法。0.11.0 正式发布验收、在途维护收口（含 PR #49 处置）均完成后才启动原型。PAP S4-B 独立推进。
+- 两边均在 Windows 工作区编辑和执行常规开发检查，使用 PowerShell 与 stable MSVC；执行 Cargo 前初始化 MSVC/CMake 环境，并核验 `rustup run stable rustc -Vv`。WSL 仅用于 Docker 或 Linux namespace 等特定测试环境，不作为常规开发环境。Windows 检查不能证明 Linux 隔离通过；Linux 专项测试单独记录环境、命令、结果和清理。
+- 本轮 Windows 会话按风险执行本地检查；先前仅针对 Sprite 环境的执行地点分工不作为跳过 Windows 验收的理由。保留全部实际功能、安全与回收验收条件。常规开发不监测 GitHub CI；本次协同不自动合并、不创建 Tag 或 Release。
+
+2026-12-13 本轮 Windows 使用 Ramag 的 `F:\project\ramag-platform\scripts\windows\enable-msvc-toolchain.ps1` 初始化 MSVC/CMake，在同一 PowerShell 中确认 `rustup run stable rustc -Vv` 为 stable 1.100.1、`x86_64-pc-windows-msvc`，并将 `CARGO_TARGET_DIR` 固定到 PAP 仓库的 `target`。`cargo +stable fmt --all -- --check`、`cargo +stable check --workspace --all-targets --locked`、`cargo +stable clippy --workspace --all-targets --locked -- -D warnings`、`cargo +stable build --locked -p pap-runtime --example verify_frozen_installation` 和 `cargo +stable test --locked -p pap-runtime --lib -- --test-threads=1` 均通过，库测试 60 项通过。
+
+Ubuntu-24.04 WSL2 使用 stable 1.100.1、`x86_64-unknown-linux-gnu` 和内核 6.6.114.1。原临时 Cargo target `/tmp/pap-j1-acceptance-20261213-02` 已删除；本次复用前确认 `/tmp/pap-j1-acceptance.SpEYl9eO` 不存在，专项测试后已删除。`cargo +stable test --offline --locked -p pap-runtime --lib -- harness::fd_boundary:: harness::owned_child:: harness::app_server_launch:: --test-threads=1` 的 21 项通过，`cargo +stable clippy --offline --locked -p pap-runtime --example verify_frozen_installation --tests -- -D warnings` 通过。专项用例通过 Linux `/proc/<pid>/fdinfo/<fd>` 核对 `CLOEXEC` 正反例，并核验三条实际子进程管道、直接子进程退出和回收。新增隔离测试进程自身 FD 表正反例：带 `CLOEXEC` 的额外 `/dev/null` FD 允许，清除该标志后拒绝；用例恢复标志后退出，不改变父测试进程环境。该用例核验普通测试进程中的枚举函数，不是 PID 1 监督进程实测。
+
+`verify_frozen_installation` 在 `pivot_root`、卸载旧根并进入 `/work` 后调用 `verify_supervisor_inheritance`。调用前已核验七个挂载点及 `/usr` 不存在。对应一次性入口 `scripts/frozen_installation_probe.sh` 在私有 PID namespace 中以 PID 1 运行此探针。Ubuntu 本地 `sudo -n` 要求密码，因此本轮未执行该特权入口，也没有产生七挂载场景下的实际 FD 预检结果。上述 FD 单测核对普通测试进程自身 FD 表和合成子进程，不能替代 PID 1、七挂载环境下的特权入口验收。未下载或启动 Codex 发行包中的程序。该主线探针仍须在受审查的一次性环境实际通过。
+
+回滚仅移除本轮检查、测试、探针调用和相应记录。后续仍须在保留七个挂载点、原始包只读且禁止执行、Rust 禁止 `unsafe` 的条件下验证固定入口的降权与资源限制。真实启动还须验证既定五项环境、参数、工作目录、运行身份、`initialize` 及 `initialized`、输入结束后的正常退出和失败回收。
+
+本轮代码与合成用例通过本地检查。冻结安装探针的特权一体运行仍未验证。完整 S4-B 仍等待真实启动、持续隔离、协议驱动与整棵进程树回收验收。
 
 下一可见交付：D3 已关闭；D4 等待 S5 对应 Manager API/SSE。服务端 S4-B 安全暂存、挂载身份检查、真实只读 tmpfs 与最小权限准备/冻结子切片已验收关闭；独占直接子进程所有权及 stdio 绑定子切片已验收；真实 namespace 身份与监督器子进程归属子切片已验收；固定降权与 per-process 资源限额观察子切片已验收；继承 stdio FD 边界核验子切片已验收；实际文件系统 root/cwd 身份与合成 pivot_root 验收子切片已关闭；固定合成根挂载白名单核验子切片已关闭；固定冻结包安装位置与挂载身份绑定子切片已关闭；固定 Loopback 网络拓扑与单播策略路由核验子切片已关闭；固定执行入口 ELF 格式核验已关闭；固定合成程序最小执行验证已关闭；固定合成可执行安装冻结与运行时身份核验、固定发行包执行前入口身份绑定、固定三入口只读执行视图已验收；下一切片为可信 Linux Launcher 的独占 App Server 启动（复用已验收固定三入口只读执行视图；保持原始发行包 readonly/noexec；先做无账户的本地合成协议启动，不启用任意命令）。[固定启动合同与运行中身份核验](PHASE-1-S4-B-APP-SERVER-LAUNCH-PREFLIGHT.md) 已按受限范围验收，不代表实际启动或完整 S4-B 验收；下一步在原安全前置下验证可信 Launcher 的实际清洁启动、固定进程归属与继承 FD 构造，然后接入有界协议驱动、取消/终态竞争和完整进程树回收、独占 supervisor、aggregate 资源限制及协议 driver；持续网络/FD 安全验收仍保留。保留 S4-C/D 与 S5–S7 原依赖和实际隔离回收门禁。
 
