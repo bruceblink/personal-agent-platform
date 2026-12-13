@@ -97,6 +97,11 @@ fn supervisor_preflight_checks_its_own_descriptor_flags() {
     match std::env::var(MODE).as_deref() {
         Ok("cloexec") | Ok("inheritable") => {
             let inheritable = std::env::var(MODE).unwrap() == "inheritable";
+            let proc = current_procfs().unwrap();
+            let process = proc_directory(&proc, &std::process::id().to_string()).unwrap();
+            // The isolated fixture must start with no stray inheritable
+            // descriptors; only the deliberate test descriptor may vary.
+            assert_eq!(reject_inheritable_fds(&process), Ok(()));
             let descriptor =
                 rustix::fs::open("/dev/null", OFlags::RDONLY | OFlags::CLOEXEC, Mode::empty())
                     .unwrap();
@@ -104,8 +109,6 @@ fn supervisor_preflight_checks_its_own_descriptor_flags() {
                 rustix::io::fcntl_setfd(&descriptor, FdFlags::empty()).unwrap();
             }
 
-            let proc = current_procfs().unwrap();
-            let process = proc_directory(&proc, &std::process::id().to_string()).unwrap();
             let observed = reject_inheritable_fds(&process);
 
             if inheritable {
@@ -115,11 +118,30 @@ fn supervisor_preflight_checks_its_own_descriptor_flags() {
             }
             // Restore the flag before the child test process exits.
             rustix::io::fcntl_setfd(&descriptor, FdFlags::CLOEXEC).unwrap();
+            assert_eq!(reject_inheritable_fds(&process), Ok(()));
         }
         _ => {
+            // CI and Sprite can supply non-CLOEXEC runner descriptors.
+            // Normalize only a disposable fixture before exec, not the
+            // supervisor or the parent Rust test process.
+            const CLEAN_EXEC: &str = r#"
+import errno, os, sys
+# Simulate a runner-provided inheritable descriptor even on a clean runner.
+fixture_fd = os.open('/dev/null', os.O_RDONLY)
+os.set_inheritable(fixture_fd, True)
+for name in os.listdir('/proc/self/fd'):
+    fd = int(name)
+    if fd > 2:
+        try: os.close(fd)
+        except OSError as e:
+            if e.errno != errno.EBADF: raise
+os.execv(sys.argv[1], sys.argv[1:])
+"#;
             for mode in ["cloexec", "inheritable"] {
-                let output = Command::new(std::env::current_exe().unwrap())
-                    .args(["--exact", SELF_TEST, "--nocapture"])
+                let output = Command::new("/usr/bin/python3")
+                    .args(["-I", "-S", "-c", CLEAN_EXEC])
+                    .arg(std::env::current_exe().unwrap())
+                    .args(["--exact", SELF_TEST, "--nocapture", "--test-threads=1"])
                     .env_clear()
                     .env(MODE, mode)
                     .output()
