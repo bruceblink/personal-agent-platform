@@ -20,3 +20,12 @@ Linux PR job [150850423402](https://github.com/bruceblink/personal-agent-platfor
 本切片不实现 spawn，不执行任何固定发行包程序，不提供启动授权。cmdline/environ 可以在进程运行时被改变，重复观察不证明原子执行绑定、清洁初始环境的强制执行、持续隔离、FD 安全或完整进程树回收。实际启动时必须先有可信降权与资源/继承 FD 构造路径，实际验证新固定配置、合成本地协议和关闭回收；不得以本次单元测试或既有探针代替。S4-B 不关闭，D4 仍依赖 S5。无依赖、锁文件、Schema、Policy、CI 配置或生产权限变化。
 
 回滚：移除新增启动合同与运行中观察入口，恢复前置固定执行视图；不修改已验收发行包和隔离门禁。
+
+
+## 2026-12-13：管道移交验收与固定命令准备候选
+
+[PR #69](https://github.com/bruceblink/personal-agent-platform/pull/69) 已验收合并。确切受测 main `c1f8b8ddaf3c3fd46aa2b522f5caa8f066618114` 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49094056214) 五作业通过，Linux Runtime 184 项通过；[特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49094056214/job/151016854832) 实际记录 PAP_PREPARED_STDIO_HANDOFF、原管道准备、自身 FD、七挂载和合成执行 PASS。[Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49094056232) Linux、macOS 两作业均成功。现有代码及探针不启动固定发行包。
+
+新增不透明 `PreparedAppServerCommand`，先 recheck 固定 FrozenExecutableView（含 RootScope 与 SupervisorScope），准备三条管道后单次移交子流，保留父端。私有构造器以 /opt/pap-exec/bin/codex、app-server --listen stdio://、/work 和既定五环境变量调用 env_clear 后构造 Command，不接受外部路径、参数、环境或工作目录。元数据核验拒绝其他 program、argv、cwd、额外/缺失/改变的环境项；父端再次核验身份、方向和 CLOEXEC；作用域及 FD 预检在准备/核验前后复查。Command 保持私有，无 spawn、访问器或调用者修改接口。配置检查不能证明 post-exec 实际环境、原子执行绑定、降权、资源限制、持续网络/FD 安全、就绪或完整资源回收。
+
+新增固定元数据正负测试，现有 main-only 冻结安装探针追加预期 `PAP_FIXED_APP_SERVER_COMMAND=PASS fixed_path=true exact_argv=true explicit_env=true fixed_cwd=true prepared_stdio=true no_spawn=true`，实际新标记待 CI；原探针不移除。Sprite Linux stable 1.100.1 执行 Rustfmt、Workspace Check、严格 Clippy 和 git diff check，通过；按分工不重复运行 Workspace 或特权测试。未执行真实 Codex，未关闭 Launcher 或 S4-B。回滚仅撤销命令准备、父端复核提取、对应测试/探针和本记录。

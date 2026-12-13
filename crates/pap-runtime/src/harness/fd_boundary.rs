@@ -202,11 +202,18 @@ pub struct PreparedParentStdio {
 }
 
 impl PreparedParentStdio {
-    pub(super) fn into_endpoints(self) -> Result<([OwnedFd; 3], PipeContract), FdBoundaryError> {
-        let Self { parent, contract } = self;
-        if PipeContract::capture(&parent[0], &parent[1], &parent[2])? != contract {
+    pub(super) fn recheck_endpoints(&self) -> Result<(), FdBoundaryError> {
+        if PipeContract::capture(&self.parent[0], &self.parent[1], &self.parent[2])?
+            != self.contract
+        {
             return Err(FdBoundaryError::ParentPipeMismatch);
         }
+        Ok(())
+    }
+
+    pub(super) fn into_endpoints(self) -> Result<([OwnedFd; 3], PipeContract), FdBoundaryError> {
+        self.recheck_endpoints()?;
+        let Self { parent, contract } = self;
         Ok((parent, contract))
     }
 }
