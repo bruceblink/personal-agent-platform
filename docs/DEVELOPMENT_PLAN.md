@@ -268,6 +268,11 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
+2026-12-13 增量：[PR #70](https://github.com/bruceblink/personal-agent-platform/pull/70) 已验收合并；确切受测 main `63476278ee5fb0bbc5258f33aadd2407288d2bf0` 的 [Rust CI 49096374300](https://github.com/bruceblink/personal-agent-platform/actions/runs/49096374300) 与 [Desktop CI 49096374315](https://github.com/bruceblink/personal-agent-platform/actions/runs/49096374315) 七项作业全部成功；PR Linux Runtime 185 项测试通过。[主线特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49096374300/job/151024211431) 实际出现 `PAP_FIXED_APP_SERVER_COMMAND=PASS fixed_path=true exact_argv=true explicit_env=true fixed_cwd=true prepared_stdio=true no_spawn=true` 及原隔离标记。仅关闭固定命令准备子切片。
+
+本轮候选：将 PreparedStdio 移交与 OwnedDirectChild 绑定实际接入既有特权合成固定入口 probe。新增有界、非消费 stdout 就绪观察，拒绝提前 stderr、HUP/ERR/NVAL；就绪帧在固定子进程 profile 和实际三管道身份核验后才读取。保留合成根、固定 prlimit/setpriv 降权包装、身份/错误 inode、挂载、网络、直接 child 回收及旧验收标记；不改变生产安全策略，不执行发行包程序。Sprite fmt/check/clippy 通过，新增合成回归和主线特权 marker 待 CI。见[合成固定入口身份验收](PHASE-1-S4-B-SYNTHETIC-FROZEN-IDENTITY-ACCEPTANCE.md)。S4-B 仍未关闭。
+
+
 2026-12-13 增量：[PR #69](https://github.com/bruceblink/personal-agent-platform/pull/69) 已合并，候选五项适用 PR 作业通过、Linux Runtime 184 项测试通过。受测 main `c1f8b8ddaf3c3fd46aa2b522f5caa8f066618114` 的 [Rust CI 49094056214](https://github.com/bruceblink/personal-agent-platform/actions/runs/49094056214) 五作业全部成功，Linux Runtime 184 项通过；[真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49094056214/job/151016854832) 实际出现 `PAP_PREPARED_STDIO_HANDOFF=PASS parent_and_child_halves_consumed=true dropped=true` 和既有隔离标记。[Desktop CI 49094056232](https://github.com/bruceblink/personal-agent-platform/actions/runs/49094056232) Linux、macOS 两作业成功；不提前关闭完整 S4-B 或真实 Launcher。
 
 本轮候选：`PreparedAppServerCommand` 组合已验证冻结执行视图、SupervisorScope/RootScope、PreparedStdio 移交和固定 App Server 配置；私有构造器清空继承环境，仅填固定 path/argv/五环境变量/cwd，检查精确元数据，持有父端及 Command 中的子端，准备/再核验/释放，不提供 Command 访问器或 spawn。新增负向配置检查和 main-only 冻结探针。真实启动仍需可信执行前降权、资源限制、持续隔离、实际 post-exec 核验与完整回收，未开放任何真实 Agent 运行。

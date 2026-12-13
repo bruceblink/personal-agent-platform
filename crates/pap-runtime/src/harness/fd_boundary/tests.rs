@@ -369,3 +369,35 @@ fn prepared_handoff_wrong_child_rejects_without_releasing_owner() {
         }
     }
 }
+
+#[test]
+fn prepared_readiness_observes_without_consuming_and_rejects_early_error() {
+    let pipes = PreparedStdio::allocate().unwrap();
+    let PreparedStdio {
+        parent,
+        child,
+        contract,
+    } = pipes;
+    let parent = PreparedParentStdio { parent, contract };
+    let [input, output, errors] = child;
+    assert_eq!(parent.poll_stdout_inner(Duration::ZERO), Ok(false));
+    assert_eq!(rustix::io::write(&output, b"x").unwrap(), 1);
+    assert_eq!(parent.poll_stdout_inner(Duration::ZERO), Ok(true));
+    let mut data = [0];
+    assert_eq!(rustix::io::read(&parent.parent[1], &mut data).unwrap(), 1);
+    assert_eq!(&data, b"x");
+    assert_eq!(parent.poll_stdout_inner(Duration::ZERO), Ok(false));
+    assert_eq!(rustix::io::write(&errors, b"e").unwrap(), 1);
+    assert_eq!(
+        parent.poll_stdout_inner(Duration::ZERO),
+        Err(FdBoundaryError::PreflightStreamUnexpected)
+    );
+    assert_eq!(rustix::io::read(&parent.parent[2], &mut data).unwrap(), 1);
+    drop(output);
+    assert_eq!(
+        parent.poll_stdout_inner(Duration::ZERO),
+        Err(FdBoundaryError::PreflightStreamUnexpected)
+    );
+    drop(input);
+    drop(errors);
+}
