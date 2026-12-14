@@ -2,7 +2,14 @@
 //! already verified synthetic root. The build digest is a trusted CI
 //! handoff, not a production identity, execution grant, or arbitrary launcher.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[path = "verify_synthetic_entry/fixture_image.rs"]
+mod fixture_image;
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod linux {
+    use super::fixture_image::{
+        observe_entry, observe_fixture_entry, retained_exec_path, Fixture, NAME,
+    };
     use pap_runtime::harness::{
         child_profile::apply_fixed_synthetic_child_profile,
         fd_boundary::{PreparedParentStdio, PreparedStdio},
@@ -18,109 +25,16 @@ mod linux {
     };
     use rustix::fs::{open, openat2, Mode, OFlags, ResolveFlags};
     use rustix::io::Errno;
-    use sha2::{Digest, Sha256};
     use std::{
-        fs::{File, Metadata},
-        io::{self, Read},
-        os::{
-            fd::OwnedFd,
-            unix::{fs::MetadataExt, process::CommandExt},
-        },
+        fs::File,
+        io,
+        os::{fd::OwnedFd, unix::process::CommandExt},
         process::{Command, ExitCode},
         time::{Duration, Instant},
     };
 
-    const NAME: &str = "entry-fixture";
-    #[derive(Clone, Copy)]
-    enum Fixture {
-        Expected,
-        SameBytesCopy,
-    }
-    impl Fixture {
-        fn token(self) -> &'static str {
-            match self {
-                Self::Expected => "expected",
-                Self::SameBytesCopy => "same-bytes-copy",
-            }
-        }
-        fn path(self) -> &'static str {
-            match self {
-                Self::Expected => "/entry-fixture",
-                Self::SameBytesCopy => "/entry-fixture-copy",
-            }
-        }
-    }
-    const MAX_IMAGE_BYTES: u64 = 65536;
     const READY: &[u8] = b"{\"method\":\"pap/fixtureReady\",\"params\":{}}\n";
     type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-
-    fn valid_digest(s: &str) -> bool {
-        s.len() == 64
-            && s.bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    }
-
-    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-    struct Identity {
-        device: u64,
-        inode: u64,
-        size: u64,
-    }
-    fn identify(m: &Metadata) -> Result<Identity> {
-        if !m.is_file()
-            || m.uid() != 0
-            || m.gid() != 0
-            || m.mode() & 0o7777 != 0o555
-            || m.nlink() != 1
-            || m.ino() == 0
-            || !(1..=MAX_IMAGE_BYTES).contains(&m.len())
-        {
-            return Err("unexpected fixed synthetic entry metadata".into());
-        }
-        Ok(Identity {
-            device: m.dev(),
-            inode: m.ino(),
-            size: m.len(),
-        })
-    }
-    fn observe_entry(root: &OwnedFd, digest: &str) -> Result<(Identity, File)> {
-        if !valid_digest(digest) {
-            return Err("invalid trusted fixture digest".into());
-        }
-        let resolve = ResolveFlags::BENEATH
-            | ResolveFlags::NO_XDEV
-            | ResolveFlags::NO_SYMLINKS
-            | ResolveFlags::NO_MAGICLINKS;
-        // Inspect the inode without opening any special file for I/O.
-        let path = File::from(openat2(
-            root,
-            NAME,
-            OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-            Mode::empty(),
-            resolve,
-        )?);
-        let before = identify(&path.metadata()?)?;
-        let file = File::from(openat2(
-            root,
-            NAME,
-            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
-            Mode::empty(),
-            resolve,
-        )?);
-        if identify(&file.metadata()?)? != before {
-            return Err("synthetic entry replaced before read".into());
-        }
-        let mut bytes = Vec::new();
-        (&file).take(MAX_IMAGE_BYTES + 1).read_to_end(&mut bytes)?;
-        if bytes.len() as u64 != before.size
-            || format!("{:x}", Sha256::digest(&bytes)) != digest
-            || identify(&file.metadata()?)? != before
-            || identify(&path.metadata()?)? != before
-        {
-            return Err("fixed synthetic entry content or identity mismatch".into());
-        }
-        Ok((before, file))
-    }
 
     // Not a production launch API. The trusted disposable CI parent owns
     // this one fixed process, root, mount setup and namespace teardown.
@@ -379,6 +293,19 @@ mod linux {
         )?;
         let (identity, verified_file) = observe_entry(&root_fd, digest)?;
         require_kernel_readonly(&root_fd)?;
+        // Check both fixed candidates and reject substituting the identical
+        // bytes from a different inode for the original verified descriptor.
+        {
+            let (copy_identity, copy) =
+                observe_fixture_entry(&root_fd, digest, Fixture::SameBytesCopy)?;
+            retained_exec_path(&verified_file, identity)?;
+            retained_exec_path(&copy, copy_identity)?;
+            if copy_identity == identity
+                || !matches!(retained_exec_path(&copy, identity), Err(e) if e.to_string() == "synthetic exec descriptor identity mismatch")
+            {
+                return Err("fixed synthetic exec descriptor preflight failed".into());
+            }
+        }
         println!("PAP_SYNTHETIC_ROOT_FROZEN=PASS root_mount_ro=true superblock_ro=true kernel_write_denied=EROFS");
         // Actual content mismatch must fail before a process is started.
         let wrong = if digest.starts_with('0') {
@@ -386,9 +313,12 @@ mod linux {
         } else {
             "0".repeat(64)
         };
-        match observe_entry(&root_fd, &wrong) {
-            Err(e) if e.to_string() == "fixed synthetic entry content or identity mismatch" => {}
-            _ => return Err("wrong synthetic digest was not explicitly rejected".into()),
+        for fixture in [Fixture::Expected, Fixture::SameBytesCopy] {
+            match observe_fixture_entry(&root_fd, &wrong, fixture) {
+                Err(e) if e.to_string() == "fixed synthetic entry content or identity mismatch" => {
+                }
+                _ => return Err("wrong synthetic digest was not explicitly rejected".into()),
+            }
         }
         mounts
             .recheck(&scope, &root)
@@ -427,6 +357,7 @@ mod linux {
             return Err("old root path unexpectedly present".into());
         }
         require_kernel_readonly(&root_fd)?;
+        println!("PAP_NATIVE_SYNTHETIC_EXEC_FD=PASS verified_descriptor_retained=true wrong_inode_descriptor_rejected=true procfs_mount_identity_checked=true post_exec_image_checked=true cloexec_stdio_checked=true legacy_control_passed=true");
         println!("PAP_NATIVE_SYNTHETIC_PROFILE=PASS exact_credentials=true exact_limits=true caps_empty=true no_new_privs=true image_bound=true wrong_inode_rejected=true both_native_children_reaped=true legacy_control_passed=true");
         println!("PAP_SYNTHETIC_PREPARED_HANDOFF=PASS prebind_no_read=true actual_profile=true actual_pipes_bound=true both_children_reaped=true");
         println!("PAP_SYNTHETIC_FROZEN_IDENTITY=PASS root_mount_ro=true superblock_ro=true kernel_write_denied=EROFS running_image_bound=true same_bytes_other_inode_rejected=true both_children_reaped=true reaped_child_rejected=true");
@@ -448,22 +379,27 @@ mod linux {
             .map_err(|e| format!("child root baseline: {e:?}"))?;
         apply_fixed_synthetic_child_profile(baseline, outer)
             .map_err(|e| format!("native synthetic child profile: {e:?}"))?;
-        // After irreversible privilege reduction, verify the fixed expected
-        // fixture digest again in the frozen root. The identical-copy negative
-        // remains a deliberate parent-side running inode rejection.
+        // After irreversible privilege reduction, verify the actual closed-set
+        // fixture selected for execution in the frozen root. The identical-copy
+        // negative remains a deliberate parent-side running inode rejection.
         let root = open(
             "/",
             OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
             Mode::empty(),
         )?;
-        let (_, image) = observe_entry(&root, digest)?;
-        drop(image);
+        let (identity, image) = observe_fixture_entry(&root, digest, fixture)?;
+        let exec_path = retained_exec_path(&image, identity)?;
         drop(root);
-        Err(Command::new(fixture.path())
+        // The original verified file stays owned until exec succeeds or
+        // returns an error. CLOEXEC removes it from the synthetic ELF image;
+        // the parent independently verifies the running inode and stdio.
+        let error = Command::new(exec_path)
+            .arg0(fixture.path())
             .env_clear()
             .current_dir("/work")
-            .exec()
-            .into())
+            .exec();
+        drop(image);
+        Err(error.into())
     }
 
     pub fn main() -> ExitCode {
@@ -495,21 +431,6 @@ mod linux {
     #[cfg(test)]
     mod tests {
         use super::*;
-
-        #[test]
-        fn trusted_digest_has_exact_canonical_shape() {
-            assert!(valid_digest(&"ab01".repeat(16)));
-            for bad in [
-                "",
-                "a",
-                &"a".repeat(63),
-                &"a".repeat(65),
-                &"A".repeat(64),
-                &"g".repeat(64),
-            ] {
-                assert!(!valid_digest(bad));
-            }
-        }
 
         #[test]
         fn readiness_frame_is_one_fixed_notification() {
