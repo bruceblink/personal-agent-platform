@@ -287,6 +287,20 @@ impl RootScope {
     }
 }
 
+// Synthetic child only: the parent has already validated the full mount
+// allowlist. Check the same private readonly root and cwd before mutation.
+pub(super) fn verify_synthetic_child_root(outer: OuterRoot) -> Result<(), RootScopeError> {
+    let root = current_root()?;
+    let root_id = root_identity(&root, outer)?;
+    if !fstatvfs(&root)?.f_flag.contains(StatVfsMountFlags::RDONLY) {
+        return Err(RootScopeError::InvalidRootMount);
+    }
+    let work = work_directory(&root)?;
+    let work_id = work_identity(root_id, &work)?;
+    verify_process(1, root_id, work_id)?;
+    verify_process(std::process::id(), root_id, work_id)
+}
+
 mod mount_allowlist;
 pub use mount_allowlist::{
     FrozenEntrypointBinding, FrozenExecutableView, FrozenPackageMount, MountAllowlistError,

@@ -28,6 +28,7 @@ pub enum NamespaceError {
     InvalidNamespace,
     ChildPidNamespaceMismatch,
     NotSupervisorPid1,
+    NotDirectSupervisorChild,
     SharedNamespace(&'static str),
     ScopeChanged,
     ChildScopeMismatch,
@@ -253,6 +254,23 @@ impl SupervisorScope {
         }
         self.recheck()
     }
+}
+
+// Only the fixed synthetic child profile uses this observation. A trusted
+// outer baseline remains a prerequisite, not execution authorization.
+pub(super) fn verify_synthetic_child_scope(
+    baseline: NamespaceSnapshot,
+) -> Result<(), NamespaceError> {
+    if getpid() == rustix::process::Pid::INIT || getppid() != Some(rustix::process::Pid::INIT) {
+        return Err(NamespaceError::NotDirectSupervisorChild);
+    }
+    let proc = current_procfs()?;
+    let own = read_process(&proc, getpid().as_raw_pid() as u32)?;
+    own.require_distinct(baseline)?;
+    if read_process(&proc, 1)? != own || getppid() != Some(rustix::process::Pid::INIT) {
+        return Err(NamespaceError::ChildScopeMismatch);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

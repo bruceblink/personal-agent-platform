@@ -4,6 +4,7 @@
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod linux {
     use pap_runtime::harness::{
+        child_profile::apply_fixed_synthetic_child_profile,
         fd_boundary::{PreparedParentStdio, PreparedStdio},
         loopback::LoopbackScope,
         namespace::{NamespaceError, NamespaceSnapshot, SupervisorScope},
@@ -21,7 +22,10 @@ mod linux {
     use std::{
         fs::{File, Metadata},
         io::{self, Read},
-        os::{fd::OwnedFd, unix::fs::MetadataExt},
+        os::{
+            fd::OwnedFd,
+            unix::{fs::MetadataExt, process::CommandExt},
+        },
         process::{Command, ExitCode},
         time::{Duration, Instant},
     };
@@ -33,6 +37,12 @@ mod linux {
         SameBytesCopy,
     }
     impl Fixture {
+        fn token(self) -> &'static str {
+            match self {
+                Self::Expected => "expected",
+                Self::SameBytesCopy => "same-bytes-copy",
+            }
+        }
         fn path(self) -> &'static str {
             match self {
                 Self::Expected => "/entry-fixture",
@@ -117,12 +127,24 @@ mod linux {
     fn spawn_fixture(
         fixture: Fixture,
         scope: &SupervisorScope,
+        native: Option<(&str, &str, &str)>,
     ) -> Result<(OwnedDirectChild, PreparedParentStdio)> {
         let (parent, [input, output, errors]) = PreparedStdio::prepare(scope)
             .and_then(|prepared| prepared.into_handoff(scope))
             .map_err(|e| format!("synthetic prepared stdio: {e:?}"))?;
-        let child = Command::new("/usr/bin/prlimit")
-            .args([
+        let mut command = if let Some((ns, outer, digest)) = native {
+            let mut command = Command::new("/probe");
+            command.args([
+                "--fixed-synthetic-child",
+                fixture.token(),
+                ns,
+                outer,
+                digest,
+            ]);
+            command
+        } else {
+            let mut command = Command::new("/usr/bin/prlimit");
+            command.args([
                 "--cpu=120:120",
                 "--fsize=67108864:67108864",
                 "--core=0:0",
@@ -138,7 +160,10 @@ mod linux {
                 "--ambient-caps=-all",
                 "--no-new-privs",
                 fixture.path(),
-            ])
+            ]);
+            command
+        };
+        let child = command
             .env_clear()
             .current_dir("/work")
             .stdin(input)
@@ -272,6 +297,7 @@ mod linux {
         network: &LoopbackScope,
         verified_file: &File,
         fixture: Fixture,
+        native: Option<(&str, &str, &str)>,
     ) -> Result<()> {
         mounts
             .recheck(scope, root)
@@ -279,7 +305,7 @@ mod linux {
         network
             .recheck(scope)
             .map_err(|e| format!("synthetic pre-spawn network: {e:?}"))?;
-        let (mut owner, parent) = spawn_fixture(fixture, scope)?;
+        let (mut owner, parent) = spawn_fixture(fixture, scope, native)?;
         // Do not consume the readiness frame until pipe identities and the
         // fixed child profile have been bound to the retained process owner.
         wait_prepared_ready(&mut owner, &parent, scope)?;
@@ -332,12 +358,12 @@ mod linux {
         Ok(())
     }
 
-    fn verify(ns: &str, outer: &str, digest: &str) -> Result<()> {
+    fn verify(ns: &str, outer_record: &str, digest: &str) -> Result<()> {
         // Fail before any fixed-path open or launch when not the private PID1.
         let baseline = NamespaceSnapshot::from_trusted_handoff(ns)
             .map_err(|e| format!("namespace baseline: {e:?}"))?;
-        let outer =
-            OuterRoot::from_trusted_handoff(outer).map_err(|e| format!("root baseline: {e:?}"))?;
+        let outer = OuterRoot::from_trusted_handoff(outer_record)
+            .map_err(|e| format!("root baseline: {e:?}"))?;
         let scope = SupervisorScope::verify_current(baseline)
             .map_err(|e| format!("supervisor rejected: {e:?}"))?;
         let root = RootScope::verify_current(&scope, outer)
@@ -370,22 +396,21 @@ mod linux {
         network
             .recheck(&scope)
             .map_err(|e| format!("prelaunch network changed: {e:?}"))?;
-        execute_fixture(
-            &scope,
-            &root,
-            &mounts,
-            &network,
-            &verified_file,
-            Fixture::Expected,
-        )?;
-        execute_fixture(
-            &scope,
-            &root,
-            &mounts,
-            &network,
-            &verified_file,
-            Fixture::SameBytesCopy,
-        )?;
+        // Keep the previously accepted wrapper as an independent control.
+        // Repeat positive and wrong-inode cases through the native helper.
+        for native in [None, Some((ns, outer_record, digest))] {
+            for fixture in [Fixture::Expected, Fixture::SameBytesCopy] {
+                execute_fixture(
+                    &scope,
+                    &root,
+                    &mounts,
+                    &network,
+                    &verified_file,
+                    fixture,
+                    native,
+                )?;
+            }
+        }
         mounts
             .recheck(&scope, &root)
             .map_err(|e| format!("final synthetic mounts: {e:?}"))?;
@@ -402,15 +427,57 @@ mod linux {
             return Err("old root path unexpectedly present".into());
         }
         require_kernel_readonly(&root_fd)?;
+        println!("PAP_NATIVE_SYNTHETIC_PROFILE=PASS exact_credentials=true exact_limits=true caps_empty=true no_new_privs=true image_bound=true wrong_inode_rejected=true both_native_children_reaped=true legacy_control_passed=true");
         println!("PAP_SYNTHETIC_PREPARED_HANDOFF=PASS prebind_no_read=true actual_profile=true actual_pipes_bound=true both_children_reaped=true");
         println!("PAP_SYNTHETIC_FROZEN_IDENTITY=PASS root_mount_ro=true superblock_ro=true kernel_write_denied=EROFS running_image_bound=true same_bytes_other_inode_rejected=true both_children_reaped=true reaped_child_rejected=true");
         println!("PAP_SYNTHETIC_MINIMAL_ENTRY=PASS fixed_image=true wrong_digest_rejected=true readiness=true fixed_profile=true stdio_verified=true root_mounts_verified=true loopback_verified=true natural_direct_child_reaped=true image_unchanged=true");
         Ok(())
     }
 
+    // Closed synthetic child mode only. No paths from the arguments are
+    // ever executed. On any preflight/profile error exit immediately.
+    fn fixed_child(token: &str, ns: &str, outer: &str, digest: &str) -> Result<()> {
+        let fixture = match token {
+            "expected" => Fixture::Expected,
+            "same-bytes-copy" => Fixture::SameBytesCopy,
+            _ => return Err("invalid fixed synthetic child mode".into()),
+        };
+        let baseline = NamespaceSnapshot::from_trusted_handoff(ns)
+            .map_err(|e| format!("child namespace baseline: {e:?}"))?;
+        let outer = OuterRoot::from_trusted_handoff(outer)
+            .map_err(|e| format!("child root baseline: {e:?}"))?;
+        apply_fixed_synthetic_child_profile(baseline, outer)
+            .map_err(|e| format!("native synthetic child profile: {e:?}"))?;
+        // After irreversible privilege reduction, verify the fixed expected
+        // fixture digest again in the frozen root. The identical-copy negative
+        // remains a deliberate parent-side running inode rejection.
+        let root = open(
+            "/",
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )?;
+        let (_, image) = observe_entry(&root, digest)?;
+        drop(image);
+        drop(root);
+        Err(Command::new(fixture.path())
+            .env_clear()
+            .current_dir("/work")
+            .exec()
+            .into())
+    }
+
     pub fn main() -> ExitCode {
         let args: Vec<_> = std::env::args().skip(1).collect();
         match args.as_slice() {
+            [mode, token, ns, root, digest] if mode == "--fixed-synthetic-child" => {
+                match fixed_child(token, ns, root, digest) {
+                    Ok(()) => ExitCode::FAILURE,
+                    Err(e) => {
+                        eprintln!("{e}");
+                        ExitCode::FAILURE
+                    }
+                }
+            }
             [ns, root, digest] => match verify(ns, root, digest) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {
