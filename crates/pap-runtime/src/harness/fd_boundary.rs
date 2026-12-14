@@ -338,11 +338,15 @@ fn read_flags(info: &OwnedFd, name: &str) -> Result<OFlags, FdBoundaryError> {
 /// This does not establish the child's post-exec pipe identities.
 pub fn verify_supervisor_inheritance(scope: &SupervisorScope) -> Result<(), FdBoundaryError> {
     scope.recheck()?;
-    let proc = current_procfs()?;
-    let process = proc_directory(&proc, &std::process::id().to_string())?;
-    reject_inheritable_fds(&process)?;
+    verify_current_inheritable_fds()?;
     scope.recheck()?;
     Ok(())
+}
+
+pub(super) fn verify_current_inheritable_fds() -> Result<(), FdBoundaryError> {
+    let proc = current_procfs()?;
+    let process = proc_directory(&proc, &std::process::id().to_string())?;
+    reject_inheritable_fds(&process)
 }
 
 fn reject_inheritable_fds(process: &OwnedFd) -> Result<(), FdBoundaryError> {

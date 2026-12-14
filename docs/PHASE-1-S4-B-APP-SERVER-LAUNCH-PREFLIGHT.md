@@ -35,3 +35,7 @@ Linux PR job [150850423402](https://github.com/bruceblink/personal-agent-platfor
 在最新 main `245526cb1ffdbb04d91e6df9358618085a528b8f` 的独立工作树恢复既有未提交候选，保留原工作树不变。`PreparedAppServerCommand` 在准备时借用并保留原 SupervisorScope、RootScope 与 FrozenExecutableView，`recheck()` 不再接收可替换的作用域参数；仍保持私有 Command、固定配置与无 spawn 边界。现有特权冻结安装探针在命令存活期间仅将原固定执行别名改为 noexec，要求原绑定重新核验拒绝，恢复后再次通过并关闭端点。新增预期标记 `PAP_PREPARED_COMMAND_SCOPE=PASS original_evidence_bound=true noexec_change_rejected=true recovery_verified=true no_spawn=true`；实际特权运行及标记待合并后主线 CI 验收，不能作为已经通过的证据。
 
 Sprite Linux / Rust stable 1.100.1 执行 `cargo fmt --all -- --check`、`cargo check --workspace --all-targets --locked --offline`、`cargo clippy --workspace --all-targets --locked --offline -- -D warnings` 及 `git diff --check`，全部通过。按本仓库现行 Sprite 分工，本地未运行 Workspace 测试或特权探针。保留原始冻结包 noexec、固定权限、无真实账户、无实际启动与完整回收待验收边界；不新增依赖、锁文件或 CI 配置，不关闭 S4-B。
+
+## 2026-12-14：原始作用域绑定主线验收
+
+[PR #73](https://github.com/bruceblink/personal-agent-platform/pull/73) 已 Rebase 合并至 `fc9d1414f030adb4154957fbe7bc34244bbef83e`，受测树一致。主线 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49239369933) 五项、[Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49239370011) 两项均成功；[特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49239369933/job/151481878519) 已实际出现 `PAP_PREPARED_COMMAND_SCOPE=PASS original_evidence_bound=true noexec_change_rejected=true recovery_verified=true no_spawn=true` 与原固定准备命令标记。只关闭准备命令原始作用域绑定子切片；真实 Launcher、持续隔离和完整树回收仍未验收。

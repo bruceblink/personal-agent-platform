@@ -1,6 +1,7 @@
 //! Fixed credential and per-process resource observation for the trusted
-//! synthetic launcher. No privilege changes, spawn, arbitrary PID input,
-//! or execution authority. Point-in-time checks of the process leader are
+//! synthetic launcher. The separate synthetic child helper applies the
+//! fixed profile to its own guarded disposable process only. No spawn,
+//! arbitrary PID input, or execution authority. Point-in-time checks are
 //! not a continuous monitor, aggregate cgroup limits, or a sandbox proof.
 use super::namespace::{current_procfs, proc_directory, NamespaceError};
 use rustix::fs::{fstat, fstatfs, openat2, FileType, Mode, OFlags, ResolveFlags, PROC_SUPER_MAGIC};
@@ -198,6 +199,9 @@ pub(super) fn observe_owned_pid(pid: u32) -> Result<(), ProfileError> {
     // must still prevent subsequent changes and unauthorized worker threads.
     verify_status(&read_record(&process, "status")?)
 }
+
+mod synthetic;
+pub use synthetic::{apply_fixed_synthetic_child_profile, SyntheticProfileError};
 
 #[cfg(test)]
 mod tests;

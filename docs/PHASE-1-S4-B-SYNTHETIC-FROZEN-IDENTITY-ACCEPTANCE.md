@@ -57,3 +57,28 @@ PRIVILEGED_PROBE_EXIT=1
 现有 reviewed-main verify_synthetic_entry 探针改为准备三条匿名管道、单次移交 child 标准流，固定 prlimit/setpriv 合成包装启动仍保持原参数和清洁环境。在稳定就绪点以 retained owner 绑定实际固定凭据/资源 profile、三管道身份和已准备父端，随后解析合成就绪帧，执行原 root/mount/network/固定镜像身份检查、同字节不同 inode 反例、EOF/直接子进程回收及原始镜像不变验证。两个 fixture 均完成后追加预期 `PAP_SYNTHETIC_PREPARED_HANDOFF=PASS prebind_no_read=true actual_profile=true actual_pipes_bound=true both_children_reaped=true`；未删除原标记。未运行此新特权路径，不将编译当验收。
 
 Sprite Linux stable 1.100.1：cargo fmt --all -- --check、cargo check --workspace --all-targets --locked --offline、cargo clippy --workspace --all-targets --locked --offline -- -D warnings 与 git diff --check 通过。按既定分工实际 Workspace/特权验收由适用 PR/main CI 执行。未执行固定发行包、未证明生产启动前约束、真实 Agent 权限或整树回收；回滚限本次 readiness 与合成 probe 组合、测试和记录。
+
+
+## 2026-12-13：合成管道绑定主线验收与 native 固定子进程 profile 候选
+
+[PR #71](https://github.com/bruceblink/personal-agent-platform/pull/71) 已合并，受测 main `f245a83c0285c71805650345cf4cee2355a17d33` 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49100573082) 五项及 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49100573084) 两项均成功；PR Linux Runtime 186 项通过。[真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49100573082/job/151037490620) 实际记录 PAP_SYNTHETIC_PREPARED_HANDOFF、PAP_SYNTHETIC_FROZEN_IDENTITY、PAP_SYNTHETIC_MINIMAL_ENTRY 和 PAP_SYNTHETIC_ENTRY_OUTER_UNCHANGED PASS。只关闭受限合成组合，不证明真实发行包启动。
+
+本候选增加 `apply_fixed_synthetic_child_profile`：限已生成、可信、静止的单线程合成直接子进程，要求父进程为私有 PID namespace 中的 PID 1、实际五 namespace 与父一致且与可信外层基线各自不同，实际私有 readonly tmpfs 根及 /work 与父一致，调用进程为 root、无额外线程且无非标准可继承 FD；不以序列化记录作为授权。使用已有 Rustix 版本的 thread feature，在修改前逐项拒绝提高继承软硬限额，设置现有固定 CPU/文件/核心/FD/地址空间限额，设置 no_new_privs、清除 ambient/bounding capability、附加组，设置实际/有效/保存 UID/GID 65534 并清除其余 capability。随后以已有严格 procfs profile 解析器核验实际四 UID/GID 字段、五组 capability、附加组、no_new_privs 和五项精确资源限额。任何错误必须退出当前 disposable child（可能已部分降低权限），不是可恢复的事务。
+
+原特权合成 probe 保留 prlimit/setpriv 正例和同字节错误 inode 反例；另由固定 /probe 的闭集 child 模式运行 native profile、复查合成镜像摘要后仅 exec 固定两个合成路径，父端保持 prepared handoff、实际 post-exec profile/pipe/挂载/网络/镜像身份和直接回收检查。新预期 `PAP_NATIVE_SYNTHETIC_PROFILE=PASS` 必须在真实 main-only 作业中出现才验收，不移除原证据。普通测试只验证当前 namespace 不能作为外层基线，拒绝上下文不调用权限变更。Sprite Rust 1.100.1 执行 cargo fmt --all -- --check、cargo check --workspace --all-targets --locked --offline、cargo clippy --workspace --all-targets --locked --offline -- -D warnings、git diff check，通过；按分工尚未执行本候选 Workspace/特权测试。
+
+限制：可信外层记录、独占单线程 child、受控冻结根与父进程前后 recheck 是必要前提；不保证恶意并发线程、真实包内入口原子执行绑定、生产启动前持续网络/FD 限制、aggregate 预算或整树回收。不运行真实 Codex、不开放 Agent，不关闭 S4-B。回滚限本次合成 native profile、上下文检查、测试与记录。
+
+### 权威计划同步交接
+
+独立 PR #65 当前候选 6f295cb93d3106a29d7ec0e8413e6c842f1d82d8 同时修改 DEVELOPMENT_PLAN.md，本切片不交叉改写该文件。以下增量仅作为后续同步的验收证据，不是第二份实施队列；S4-B 原顺序和安全门禁不变。待 #65 收口后统一登记。
+
+2026-12-13 增量：[PR #71](https://github.com/bruceblink/personal-agent-platform/pull/71) 已合并，确切 main `f245a83c0285c71805650345cf4cee2355a17d33` 的 [Rust CI 49100573082](https://github.com/bruceblink/personal-agent-platform/actions/runs/49100573082) 与 [Desktop CI 49100573084](https://github.com/bruceblink/personal-agent-platform/actions/runs/49100573084) 七项作业全部成功；PR Linux Runtime 186 项通过。[真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49100573082/job/151037490620) 实际出现 `PAP_SYNTHETIC_PREPARED_HANDOFF=PASS prebind_no_read=true actual_profile=true actual_pipes_bound=true both_children_reaped=true`，保留冻结身份、错误 inode、原镜像及外层不变检查。关闭合成 prepared handoff 组合子切片，不关闭真实 Launcher。
+
+本轮候选：在已验收合成冻结根内，固定 /probe 的单线程直接子进程模式通过安全 Rustix API 实际构造固定 UID/GID、空附加组、空五类 capability、no_new_privs 与精确五类资源软硬限额（拒绝提高继承限额）；先验证 PID-1 父进程/私有 namespace、冻结根及 /work、单线程和可继承 FD。仅对固定合成镜像 exec，保留 prlimit/setpriv 独立对照与错误 inode 反例。新增 context 负向测试及预期 PAP_NATIVE_SYNTHETIC_PROFILE marker；本地 fmt/check/clippy 通过，真实 CI 待验收。此路径不运行发行包内 Codex，不是生产 Launcher；真实启动、持续隔离、整树与 aggregate 资源回收仍未完成。见[合成身份验收](PHASE-1-S4-B-SYNTHETIC-FROZEN-IDENTITY-ACCEPTANCE.md)。
+
+## 2026-12-14：候选恢复与前置验收
+
+在独立工作树以已验收 main `fc9d1414f030adb4154957fbe7bc34244bbef83e` 重新应用原生固定合成子进程 profile 候选，保留原工作树及其暂存区不变。PAP [PR #73](https://github.com/bruceblink/personal-agent-platform/pull/73) 的 [Rust CI 49239369933](https://github.com/bruceblink/personal-agent-platform/actions/runs/49239369933) 五项及 [Desktop CI 49239370011](https://github.com/bruceblink/personal-agent-platform/actions/runs/49239370011) 两项成功；特权作业 151481878519 实际出现 `PAP_PREPARED_COMMAND_SCOPE=PASS original_evidence_bound=true noexec_change_rejected=true recovery_verified=true no_spawn=true`。原计划同步所涉 #65 已合并，本候选同步 DEVELOPMENT_PLAN.md。
+
+恢复候选经 Sprite Linux / Rust stable 1.100.1 的 fmt、Workspace all-targets Check、严格 Clippy、diff check 重新验证；修正恢复文档末尾空行，Cargo.lock 不变。按本仓库分工，实际 Workspace 测试及特权 probe 由适用 CI 执行。`PAP_NATIVE_SYNTHETIC_PROFILE=PASS` 仍是待实际验证的预期标记，不能据编译宣布成功。仅限固定合成程序、受控一次性子进程及既有隔离边界；不增加真实 Codex 或生产启动入口，不关闭完整 S4-B。
