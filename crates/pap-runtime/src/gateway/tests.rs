@@ -665,3 +665,5 @@ fn provider_result_respects_exact_byte_boundary() {
         assert_eq!(f.policy.spent_action_count(), 1);
     }
 }
+
+mod ramag_boundary;

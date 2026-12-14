@@ -23,6 +23,8 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 J1 边界回归使用 `cargo test --locked -p pap-runtime --lib gateway::tests -- --test-threads=1`。在合成环境授予相同参数和资源时，`ramag.system.get_metrics`、`ramag.git.status` 都必须返回 `RequestMismatch`，且任务、运行、动作状态及已消费动作数保持原值。2026-12-13 Windows MSVC stable 1.100.1 的 15 项网关测试通过，含上述两组输入。回滚只撤销本轮新增用例和对齐记录。
 
+2026-12-14 联合 J1 增量：Ramag 的真实本地 capability `ramag.system.get_metrics`、资源 `local:system-summary` 和严格 JSON 请求（version=1、resource_generation=1、params={}）不得别名为 PAP S3 的 `system.get_metrics`、`synthetic:system` 或 canonical bytes [2,2]。新增 [双入口边界回归](../crates/pap-runtime/src/gateway/tests/ramag_boundary.rs)，在测试策略可签发精确匹配 Grant/AuthorizedContext 时，四种真实 route、资源和编码混淆分别通过两条入口拒绝为 RequestMismatch；任务、运行、动作保持未开始且消费次数为零，审计仅保留有界拒绝记录，不包含原始请求；合法合成响应仍显式 source: synthetic。Ramag 对照切片基于其 PR #67 候选 `91e380404d8f81671f10cbd85e7c4a4bcc8380f6`，增加反向拒绝及本地保管连续性结果发布检查。PAP 不增加 Provider、实际主机采集、共享状态/密钥或网络；此为 J1 独立负向回归，不冻结 J3 wire schema，不越级进入 J4。Sprite Rust 1.100.1 的 fmt、Workspace --all-targets check 与严格 Clippy 已通过；依照本仓库验收分工实际回归与特权验收由适用 CI 执行，尚待验收。PAP S4-B 原实施顺序和退出门禁不变。
+
 Ramag J1 实现仍依赖其 0.11.0 发布及在途维护收口；PAP Phase 1 保留原独立推进顺序。2026-12-13 CI 触发优化（所有者明确要求）：保留上述文档规则，额外将独立桌面目录 `apps/desktop/**`、Desktop CI 工作流，以及只读 Release 预检脚本/测试/工作流的纯独立变更从根 Rust CI 排除；这些路径由各自工作流负责，混合根代码/未知路径仍触发根 CI。三工作流的 PR 仅针对 main，main push 与 PR 路径规则一致；保留手动完整验收。Desktop CI 保留共享 crate 源码、清单及配置，排除已确认不属于桌面依赖构建的 pap-runtime/examples、pap-storage/examples 与 pap-storage/tests；根 CI 仍完整覆盖它们。各 Workspace 的 fmt 在 Linux 执行一次；根 CI 以三平台 Clippy --all-targets（含类型检查）替代重复 cargo check，保留三平台测试、真实 Linux 特权探针与桌面原生测试。Sprite 本地 fmt/check/clippy 分工不变。任何依赖/触发契约变化须同步检查 Release preflight；版本发布必须手动取得同一最终 main SHA 的全部适用 Rust/Desktop CI、安全及签名证据。跳过或未触发不是通过。
 
 版本准备和发布采用 [Release 规范](RELEASE.md)；开发文档过滤不免除正式发布确切 SHA 的 CI/安全门禁。
