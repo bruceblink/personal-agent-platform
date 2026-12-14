@@ -6,19 +6,21 @@
 mod fixture_image;
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[path = "verify_synthetic_entry/fixture_lifecycle.rs"]
+mod fixture_lifecycle;
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod linux {
     use super::fixture_image::{
         observe_entry, observe_fixture_entry, retained_exec_path, Fixture, NAME,
     };
+    use super::fixture_lifecycle::{cleanup_after_error, finish, finish_rejected};
     use pap_runtime::harness::{
         child_profile::apply_fixed_synthetic_child_profile,
         fd_boundary::{PreparedParentStdio, PreparedStdio},
         loopback::LoopbackScope,
         namespace::{NamespaceError, NamespaceSnapshot, SupervisorScope},
-        owned_child::{
-            ChildError, DirectChildExit, DirectChildState, ExecutableIdentityError,
-            OwnedDirectChild,
-        },
+        owned_child::{ChildError, DirectChildState, ExecutableIdentityError, OwnedDirectChild},
         root_scope::{OuterRoot, RootScope, SyntheticMountAllowlist},
         transport::{StdioTransport, TransportLimits},
         DecodeLimits, FrameKind,
@@ -145,34 +147,6 @@ mod linux {
             }
         }
     }
-    fn finish(owner: &mut OwnedDirectChild, transport: &mut StdioTransport) -> Result<()> {
-        transport
-            .close_input()
-            .map_err(|e| format!("synthetic stdin close: {e:?}"))?;
-        let deadline = Instant::now() + Duration::from_secs(3);
-        while !transport.is_drained() {
-            if Instant::now() >= deadline {
-                return Err("synthetic output drain deadline".into());
-            }
-            let batch = transport
-                .pump()
-                .map_err(|e| format!("synthetic output drain: {e:?}"))?;
-            if !batch.frames.is_empty() || transport.stderr_bytes() != 0 {
-                return Err("unexpected output after synthetic readiness".into());
-            }
-        }
-        loop {
-            match owner
-                .poll_exit(Duration::from_millis(50))
-                .map_err(|e| format!("synthetic child wait: {e:?}"))?
-            {
-                DirectChildState::Reaped(DirectChildExit::Exited(0)) => return Ok(()),
-                DirectChildState::Running if Instant::now() < deadline => {}
-                other => return Err(format!("synthetic direct child not reaped: {other:?}").into()),
-            }
-        }
-    }
-
     fn require_kernel_readonly(root: &OwnedFd) -> Result<()> {
         let resolve = ResolveFlags::BENEATH
             | ResolveFlags::NO_XDEV
@@ -220,49 +194,64 @@ mod linux {
             .recheck(scope)
             .map_err(|e| format!("synthetic pre-spawn network: {e:?}"))?;
         let (mut owner, parent) = spawn_fixture(fixture, scope, native)?;
-        // Do not consume the readiness frame until pipe identities and the
-        // fixed child profile have been bound to the retained process owner.
-        wait_prepared_ready(&mut owner, &parent, scope)?;
-        let mut transport = owner
-            .take_prepared_transport(
-                scope,
-                parent,
-                TransportLimits {
-                    decode: DecodeLimits {
-                        frame_bytes: 128,
-                        stream_bytes: 128,
-                        frames: 1,
+        let prepared = (|| -> Result<StdioTransport> {
+            // Do not consume the readiness frame until pipe identities and the
+            // fixed child profile have been bound to the retained process owner.
+            wait_prepared_ready(&mut owner, &parent, scope)?;
+            let mut transport = owner
+                .take_prepared_transport(
+                    scope,
+                    parent,
+                    TransportLimits {
+                        decode: DecodeLimits {
+                            frame_bytes: 128,
+                            stream_bytes: 128,
+                            frames: 1,
+                        },
+                        pending_bytes: 128,
+                        pending_frames: 1,
+                        total_input_bytes: 128,
+                        stderr_bytes: 128,
+                        wall_time: Duration::from_secs(8),
                     },
-                    pending_bytes: 128,
-                    pending_frames: 1,
-                    total_input_bytes: 128,
-                    stderr_bytes: 128,
-                    wall_time: Duration::from_secs(8),
-                },
-            )
-            .map_err(|e| format!("synthetic transport adoption: {e:?}"))?;
-        wait_ready(&mut transport)?;
-        owner
-            .verify_stdio_boundary(scope, &transport)
-            .map_err(|e| format!("synthetic stdio and profile: {e:?}"))?;
-        owner
-            .verify_synthetic_mount_allowlist(scope, root, mounts)
-            .map_err(|e| format!("synthetic child root and mounts: {e:?}"))?;
-        owner
-            .verify_loopback_scope(scope, network)
-            .map_err(|e| format!("synthetic child loopback: {e:?}"))?;
-        let observed = owner.verify_frozen_synthetic_executable(scope, root, mounts, verified_file);
-        match (fixture, observed) {
-            (Fixture::Expected, Ok(()))
-            | (
-                Fixture::SameBytesCopy,
-                Err(ChildError::ExecutableIdentity(ExecutableIdentityError::RunningMismatch)),
-            ) => {}
-            (_, other) => {
-                return Err(format!("unexpected running executable identity: {other:?}").into())
+                )
+                .map_err(|e| format!("synthetic transport adoption: {e:?}"))?;
+            wait_ready(&mut transport)?;
+            owner
+                .verify_stdio_boundary(scope, &transport)
+                .map_err(|e| format!("synthetic stdio and profile: {e:?}"))?;
+            owner
+                .verify_synthetic_mount_allowlist(scope, root, mounts)
+                .map_err(|e| format!("synthetic child root and mounts: {e:?}"))?;
+            owner
+                .verify_loopback_scope(scope, network)
+                .map_err(|e| format!("synthetic child loopback: {e:?}"))?;
+            let observed =
+                owner.verify_frozen_synthetic_executable(scope, root, mounts, verified_file);
+            match (fixture, observed) {
+                (Fixture::Expected, Ok(()))
+                | (
+                    Fixture::SameBytesCopy,
+                    Err(ChildError::ExecutableIdentity(ExecutableIdentityError::RunningMismatch)),
+                ) => {}
+                (_, other) => {
+                    return Err(format!("unexpected running executable identity: {other:?}").into())
+                }
             }
+            Ok(transport)
+        })();
+        let mut transport = match prepared {
+            Ok(transport) => transport,
+            Err(error) => return Err(cleanup_after_error(&mut owner, error)),
+        };
+        match fixture {
+            Fixture::Expected => {
+                if let Err(error) = finish(&mut owner, &mut transport) {
+                    return Err(cleanup_after_error(&mut owner, error));
+                }
+            }
+            Fixture::SameBytesCopy => finish_rejected(&mut owner, &mut transport)?,
         }
-        finish(&mut owner, &mut transport)?;
         if !matches!(
             owner.verify_frozen_synthetic_executable(scope, root, mounts, verified_file),
             Err(ChildError::Namespace(NamespaceError::ChildNotRunning))
@@ -361,6 +350,7 @@ mod linux {
         println!("PAP_NATIVE_SYNTHETIC_PROFILE=PASS exact_credentials=true exact_limits=true caps_empty=true no_new_privs=true image_bound=true wrong_inode_rejected=true both_native_children_reaped=true legacy_control_passed=true");
         println!("PAP_SYNTHETIC_PREPARED_HANDOFF=PASS prebind_no_read=true actual_profile=true actual_pipes_bound=true both_children_reaped=true");
         println!("PAP_SYNTHETIC_FROZEN_IDENTITY=PASS root_mount_ro=true superblock_ro=true kernel_write_denied=EROFS running_image_bound=true same_bytes_other_inode_rejected=true both_children_reaped=true reaped_child_rejected=true");
+        println!("PAP_SYNTHETIC_REJECTION_REAP=PASS wrong_inode_rejected=true stdin_open_until_signal_exit=true rejected_direct_children_reaped=true output_drained=true natural_positive_exit=true");
         println!("PAP_SYNTHETIC_MINIMAL_ENTRY=PASS fixed_image=true wrong_digest_rejected=true readiness=true fixed_profile=true stdio_verified=true root_mounts_verified=true loopback_verified=true natural_direct_child_reaped=true image_unchanged=true");
         Ok(())
     }

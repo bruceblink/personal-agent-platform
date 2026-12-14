@@ -272,6 +272,10 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
+2026-12-15：PAP [PR #75](https://github.com/bruceblink/personal-agent-platform/pull/75) 已 Rebase 合并为 `8aae45945ce4972b804481fa58770393b9c43c1c`，受测树一致；[主线 Rust CI 49302251127](https://github.com/bruceblink/personal-agent-platform/actions/runs/49302251127) 五项通过，[真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49302251127/job/151697334619) 已实际出现 PAP_NATIVE_SYNTHETIC_EXEC_FD=PASS 及既有标记，关闭固定合成执行描述符子切片。Desktop CI 按既有 examples 路径规则未触发，不计为通过。Ramag PR #80 保持已验收基线；PR #81 的 macOS 作业已取消并单独重新执行，未关闭验收。
+
+本轮 PAP 候选：固定错误 inode 运行时拒绝后保持 stdin 打开，经原 OwnedDirectChild 的 pidfd 显式停止并实际消费信号退出，再有界排空；正例仍正常 EOF 退出。预检与正常结束失败保留原错误，清理未确认附加错误，不恢复授权。四个普通回归覆盖信号回收、原错误、正常退出仍失败和竞争等待者造成所有权丢失。私有 example 模块，不变更生产 API/依赖/CI。Sprite fmt、Workspace Check、严格 Clippy 与 diff 已复验；新 PAP_SYNTHETIC_REJECTION_REAP 实际标记待主线 CI。完整 S4-B、持续隔离和整树回收不关闭，详见[合成身份验收](PHASE-1-S4-B-SYNTHETIC-FROZEN-IDENTITY-ACCEPTANCE.md)。
+
 2026-12-14：PAP [PR #74](https://github.com/bruceblink/personal-agent-platform/pull/74) 已 Rebase 合并为 `5f984580048279ea9ec051623917e56982f6eafb`，主线 [Rust CI 49243675220](https://github.com/bruceblink/personal-agent-platform/actions/runs/49243675220)、[Desktop CI 49243675181](https://github.com/bruceblink/personal-agent-platform/actions/runs/49243675181) 和 [Release preflight 49243675213](https://github.com/bruceblink/personal-agent-platform/actions/runs/49243675213) 全部成功；[特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49243675220/job/151496102980) 实际出现 PAP_NATIVE_SYNTHETIC_PROFILE=PASS，关闭受限原生 profile 子切片。Ramag [PR #80](https://github.com/bruceblink/ramag-platform/pull/80) 四门禁通过并 Rebase 合并为 `f45d533af718f08d1f519c54084c5c7550e3ffbc`，J1-A 仍开放。
 
 本轮候选：固定合成 ELF 持有已校验只读 CLOEXEC FD 至 exec，闭集选择真实目标摘要，自身 procfs PID 视图和 FD magic link 身份/挂载 ID 核验，拒绝同字节不同 inode 的描述符替换及两个固定镜像的错误摘要；保留旧包装路径独立对照、父端运行中镜像与三个标准流核验及直接子进程回收。提取 example 私有镜像模块，不增加依赖或生产 API。Sprite fmt、Workspace Check、严格 Clippy 通过，新增 PAP_NATIVE_SYNTHETIC_EXEC_FD 标记待主线实际验收。仅固定静态 ELF、可信冻结根和单线程上下文；不把 procfs FD 路径等同 execveat 原子性、真实发行包启动或完整树回收。详见[合成身份验收](PHASE-1-S4-B-SYNTHETIC-FROZEN-IDENTITY-ACCEPTANCE.md)。
