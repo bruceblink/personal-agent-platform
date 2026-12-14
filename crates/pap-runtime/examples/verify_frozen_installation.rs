@@ -3,7 +3,9 @@
 //! The trusted disposable CI script alone constructs the bounded tmpfs tree.
 #[cfg(target_os = "linux")]
 mod linux {
-    use pap_runtime::harness::app_server_launch::PreparedAppServerCommand;
+    use pap_runtime::harness::app_server_launch::{
+        LaunchPreparationError, PreparedAppServerCommand,
+    };
     use pap_runtime::harness::fd_boundary::{verify_supervisor_inheritance, PreparedStdio};
     use pap_runtime::harness::namespace::{NamespaceSnapshot, SupervisorScope};
     use pap_runtime::harness::package::{seal_pinned_archive, stage_pinned_package, StageError};
@@ -308,8 +310,26 @@ mod linux {
         let prepared = PreparedAppServerCommand::prepare(&scope, &root, &exec_view)
             .map_err(|e| format!("fixed App Server command preparation: {e:?}"))?;
         prepared
-            .recheck(&scope, &root, &exec_view)
+            .recheck()
             .map_err(|e| format!("fixed App Server command recheck: {e:?}"))?;
+        // Change only the existing fixed alias while the prepared command
+        // retains its original borrowed evidence. Restore before checking
+        // the observed result. No package executable is ever launched.
+        mount_remount(entry, alias_flags | MountFlags::NOEXEC, "")?;
+        let rejected = matches!(
+            prepared.recheck(),
+            Err(LaunchPreparationError::FrozenView(
+                MountAllowlistError::MountFlagsMismatch
+            ))
+        );
+        mount_remount(entry, alias_flags, "")?;
+        if !rejected {
+            return Err("prepared command accepted changed execution view".into());
+        }
+        prepared
+            .recheck()
+            .map_err(|e| format!("prepared command scope recovery: {e:?}"))?;
+        println!("PAP_PREPARED_COMMAND_SCOPE=PASS original_evidence_bound=true noexec_change_rejected=true recovery_verified=true no_spawn=true");
         drop(prepared);
         verify_supervisor_inheritance(&scope)
             .map_err(|e| format!("supervisor FD recheck after command drop: {e:?}"))?;

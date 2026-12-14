@@ -69,9 +69,12 @@ pub enum LaunchPreparationError {
 /// Preparation does not prove pre-exec privilege/resource enforcement,
 /// atomic executable binding, readiness, or post-exec pipe identities.
 #[must_use = "the prepared command owns all stdio endpoints until dropped"]
-pub struct PreparedAppServerCommand {
+pub struct PreparedAppServerCommand<'scope, 'binding, 'mount, 'layout> {
     command: Command,
     parent: PreparedParentStdio,
+    scope: &'scope SupervisorScope,
+    root: &'scope RootScope,
+    view: &'scope FrozenExecutableView<'binding, 'mount, 'layout>,
 }
 
 fn fixed_command() -> Command {
@@ -114,15 +117,17 @@ fn verify_command_metadata(command: &Command) -> Result<(), LaunchPreparationErr
     }
 }
 
-impl PreparedAppServerCommand {
+impl<'scope, 'binding, 'mount, 'layout>
+    PreparedAppServerCommand<'scope, 'binding, 'mount, 'layout>
+{
     /// Build only inside the already verified frozen execution view and
     /// quiescent supervisor. All arguments and explicit environment entries
     /// are constants. The private builder clears inherited environment;
     /// metadata recheck alone is not evidence of actual post-exec env.
     pub fn prepare(
-        scope: &SupervisorScope,
-        root: &RootScope,
-        view: &FrozenExecutableView<'_, '_, '_>,
+        scope: &'scope SupervisorScope,
+        root: &'scope RootScope,
+        view: &'scope FrozenExecutableView<'binding, 'mount, 'layout>,
     ) -> Result<Self, LaunchPreparationError> {
         view.recheck(scope, root)
             .map_err(LaunchPreparationError::FrozenView)?;
@@ -131,27 +136,32 @@ impl PreparedAppServerCommand {
             .map_err(LaunchPreparationError::Stdio)?;
         let mut command = fixed_command();
         command.stdin(input).stdout(output).stderr(errors);
-        let prepared = Self { command, parent };
-        prepared.recheck(scope, root, view)?;
+        let prepared = Self {
+            command,
+            parent,
+            scope,
+            root,
+            view,
+        };
+        prepared.recheck()?;
         Ok(prepared)
     }
 
-    /// Point-in-time preparation check only. No launch permission is granted.
-    pub fn recheck(
-        &self,
-        scope: &SupervisorScope,
-        root: &RootScope,
-        view: &FrozenExecutableView<'_, '_, '_>,
-    ) -> Result<(), LaunchPreparationError> {
-        view.recheck(scope, root)
+    /// Recheck the exact borrowed evidence retained during preparation.
+    /// Callers cannot substitute another scope, root or executable view.
+    /// This is point-in-time only and grants no launch permission.
+    pub fn recheck(&self) -> Result<(), LaunchPreparationError> {
+        self.view
+            .recheck(self.scope, self.root)
             .map_err(LaunchPreparationError::FrozenView)?;
-        verify_supervisor_inheritance(scope).map_err(LaunchPreparationError::Stdio)?;
+        verify_supervisor_inheritance(self.scope).map_err(LaunchPreparationError::Stdio)?;
         self.parent
             .recheck_endpoints()
             .map_err(LaunchPreparationError::Stdio)?;
         verify_command_metadata(&self.command)?;
-        verify_supervisor_inheritance(scope).map_err(LaunchPreparationError::Stdio)?;
-        view.recheck(scope, root)
+        verify_supervisor_inheritance(self.scope).map_err(LaunchPreparationError::Stdio)?;
+        self.view
+            .recheck(self.scope, self.root)
             .map_err(LaunchPreparationError::FrozenView)
     }
 }
