@@ -30,6 +30,8 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 
 ## 当前开发状态
 
+2026-12-15 增量：PAP PR #75 合并后 Rust CI 49302251127 五项通过，特权作业 151697334619 实际记录 PAP_NATIVE_SYNTHETIC_EXEC_FD=PASS，关闭固定合成执行描述符子切片。新固定合成拒绝回收候选须完成适用 PR/main CI 与 PAP_SYNTHETIC_REJECTION_REAP 实际标记；不以直接子进程回收替代完整进程树回收，不改变真实 Codex 启动授权或完整 S4-B 退出条件。
+
 2026-12-14 增量：PAP PR #74 已完成主线 Rust/Desktop/Release preflight 验收，特权作业 151496102980 实际记录 PAP_NATIVE_SYNTHETIC_PROFILE=PASS；关闭受限原生固定合成子进程 profile 子切片。当前固定合成执行描述符候选仍须 PR/main CI 和 PAP_NATIVE_SYNTHETIC_EXEC_FD 实际标记验收，不授权真实 Codex 启动。完整 S4-B 保持开放；见 docs/DEVELOPMENT_PLAN.md 和 docs/PHASE-1-S4-B-SYNTHETIC-FROZEN-IDENTITY-ACCEPTANCE.md。
 
 2026-12-13 增量：[PR #61](https://github.com/bruceblink/personal-agent-platform/pull/61) 的固定 App Server 启动合同与运行中身份核验子切片已合并并按受限范围验收；受测 main [b797d6766fd7c5c75b7ba47c07012c695252d91d](https://github.com/bruceblink/personal-agent-platform/commit/b797d6766fd7c5c75b7ba47c07012c695252d91d)，[Rust CI 49065261260](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260) 五作业和 [Desktop CI 49065261290](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261290) 两作业均成功；Linux 新增四项合成回归均通过，既有真实特权隔离探针保留。只关闭合同/观察子切片，不证明真实启动、原子执行绑定、持续隔离或完整回收。
