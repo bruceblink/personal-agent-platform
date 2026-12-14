@@ -394,10 +394,19 @@ fn prepared_readiness_observes_without_consuming_and_rejects_early_error() {
     );
     assert_eq!(rustix::io::read(&parent.parent[2], &mut data).unwrap(), 1);
     drop(output);
-    assert_eq!(
-        parent.poll_stdout_inner(Duration::ZERO),
-        Err(FdBoundaryError::PreflightStreamUnexpected)
-    );
+    // A concurrent fork may transiently retain a CLOEXEC writer until
+    // exec, and an interrupted poll can return no readiness. Require the
+    // actual HUP/error within a fixed deadline, not an immediate HUP.
+    // Readable data or any other error is still a regression.
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        assert!(Instant::now() < deadline, "stdout closure not observed");
+        match parent.poll_stdout_inner(Duration::from_millis(20)) {
+            Err(FdBoundaryError::PreflightStreamUnexpected) => break,
+            Ok(false) => continue,
+            other => panic!("unexpected stdout closure observation: {other:?}"),
+        }
+    }
     drop(input);
     drop(errors);
 }
