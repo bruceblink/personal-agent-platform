@@ -29,3 +29,9 @@ Linux PR job [150850423402](https://github.com/bruceblink/personal-agent-platfor
 新增不透明 `PreparedAppServerCommand`，先 recheck 固定 FrozenExecutableView（含 RootScope 与 SupervisorScope），准备三条管道后单次移交子流，保留父端。私有构造器以 /opt/pap-exec/bin/codex、app-server --listen stdio://、/work 和既定五环境变量调用 env_clear 后构造 Command，不接受外部路径、参数、环境或工作目录。元数据核验拒绝其他 program、argv、cwd、额外/缺失/改变的环境项；父端再次核验身份、方向和 CLOEXEC；作用域及 FD 预检在准备/核验前后复查。Command 保持私有，无 spawn、访问器或调用者修改接口。配置检查不能证明 post-exec 实际环境、原子执行绑定、降权、资源限制、持续网络/FD 安全、就绪或完整资源回收。
 
 新增固定元数据正负测试，现有 main-only 冻结安装探针追加预期 `PAP_FIXED_APP_SERVER_COMMAND=PASS fixed_path=true exact_argv=true explicit_env=true fixed_cwd=true prepared_stdio=true no_spawn=true`，实际新标记待 CI；原探针不移除。Sprite Linux stable 1.100.1 执行 Rustfmt、Workspace Check、严格 Clippy 和 git diff check，通过；按分工不重复运行 Workspace 或特权测试。未执行真实 Codex，未关闭 Launcher 或 S4-B。回滚仅撤销命令准备、父端复核提取、对应测试/探针和本记录。
+
+## 2026-12-14：固定准备命令的原始作用域绑定候选
+
+在最新 main `245526cb1ffdbb04d91e6df9358618085a528b8f` 的独立工作树恢复既有未提交候选，保留原工作树不变。`PreparedAppServerCommand` 在准备时借用并保留原 SupervisorScope、RootScope 与 FrozenExecutableView，`recheck()` 不再接收可替换的作用域参数；仍保持私有 Command、固定配置与无 spawn 边界。现有特权冻结安装探针在命令存活期间仅将原固定执行别名改为 noexec，要求原绑定重新核验拒绝，恢复后再次通过并关闭端点。新增预期标记 `PAP_PREPARED_COMMAND_SCOPE=PASS original_evidence_bound=true noexec_change_rejected=true recovery_verified=true no_spawn=true`；实际特权运行及标记待合并后主线 CI 验收，不能作为已经通过的证据。
+
+Sprite Linux / Rust stable 1.100.1 执行 `cargo fmt --all -- --check`、`cargo check --workspace --all-targets --locked --offline`、`cargo clippy --workspace --all-targets --locked --offline -- -D warnings` 及 `git diff --check`，全部通过。按本仓库现行 Sprite 分工，本地未运行 Workspace 测试或特权探针。保留原始冻结包 noexec、固定权限、无真实账户、无实际启动与完整回收待验收边界；不新增依赖、锁文件或 CI 配置，不关闭 S4-B。
