@@ -9,7 +9,7 @@
 截至 2026-12-24，PAP 处于 **Agent 基础设施与原生工作台阶段**，工程版本为 `0.1.0`（开发版本，尚无正式 Tag 或 GitHub Release）。
 
 - Phase 0、Phase 0-G、Phase 1-S1/S2/S3/S4-A 与 Phase 1-D1/D2/D3 已验收关闭；S4-B 已验收多个有界子切片，完整 S4、Runtime MVP 与完整桌面产品仍未验收。
-- 最近关闭的功能子切片：固定 App Server 的无账户启动 smoke。主线提交 [`61d0486`](https://github.com/bruceblink/personal-agent-platform/commit/61d0486ad0305d96279807e7724c56d7b8edb9bf) 的 [Rust CI #158](https://github.com/bruceblink/personal-agent-platform/actions/runs/51544657306) 五项全部成功；特权 job [159301702533](https://github.com/bruceblink/personal-agent-platform/actions/runs/51544657306/job/159301702533) 实际出现启动通知、`initialize/initialized`、EOF 双流排空和直接子进程退出 0 的 PASS 标记。
+- 最近完成的验收增量：在无账户固定 App Server 启动 smoke 后，增加进程自然退出后的 Loopback 网络拓扑时点复核。主线提交 [`b729b4d`](https://github.com/bruceblink/personal-agent-platform/commit/b729b4d1493eb924332d1ce899a90d488438a154) 的 [Rust CI #159](https://github.com/bruceblink/personal-agent-platform/actions/runs/51546875385) 五项全部成功；macOS job 首次取消后重跑成功。特权 job [159317926917](https://github.com/bruceblink/personal-agent-platform/actions/runs/51546875385/job/159317926917) 实际记录 `network_topology_after_exit=true`。
 - 该特权 smoke 在固定、已校验的 Codex v0.167.0 发行包上运行，不登录账户、不请求模型、不调用工具；它只关闭 main-only 启动验收子切片，不证明生产级 Launcher、持续隔离、aggregate 资源限额或完整进程树回收。完整 S4-B、Runtime MVP 与完整桌面产品仍未验收。
 - 双方已核对主线记录并关闭 J0 设计与计划验收。J1 中 PAP 继续 Phase 1 的 S4-B，Ramag 在 0.11.0 正式发布验收和在途维护收口后依次验证系统摘要、隔离 Git 状态。真实 Worker 联调安排在 J4。见 [ADR 0009](docs/adr/0009-ramag-desktop-worker-integration.md)。
 - 技术基线：Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体；桌面端固定 GPUI Kit 0.13.0（独立 Workspace 与锁文件）。

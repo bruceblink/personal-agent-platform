@@ -66,3 +66,5 @@ J1 两边独立验收，PAP S4-B 与 Ramag J1-A 中不依赖真实 Worker/J4 的
 
 
 2026-12-24 联合进度：PAP main `61d0486ad0305d96279807e7724c56d7b8edb9bf` 的 Rust CI #51544657306 五项成功，特权 job 159301702533 实际通过固定 Codex v0.167.0 无账户启动、initialize/initialized、EOF 双流排空及直接子进程退出 0；只关闭 main-only startup smoke 子切片，不关闭完整 S4-B 或 J1-A。后续 PAP 与 Ramag 可并行推进各自不依赖 J4 的安全实现与验收；真实 Worker 联调仍须等待双方前置。
+
+2026-12-24 联合进度更新：PAP main `b729b4d1493eb924332d1ce899a90d488438a154` 的 [Rust CI #51546875385](https://github.com/bruceblink/personal-agent-platform/actions/runs/51546875385) 五项全部成功，包含 macOS job [159317925326](https://github.com/bruceblink/personal-agent-platform/actions/runs/51546875385/job/159317925326) 的成功重跑。特权 job [159317926917](https://github.com/bruceblink/personal-agent-platform/actions/runs/51546875385/job/159317926917) 通过固定 Codex 无账户启动和退出后网络拓扑时点复核。此证据不证明持续隔离或完整进程树回收；S4-B/J1-A 与 J4 联合验收保持开放。

@@ -31,6 +31,12 @@ Sprite pap-phase0、Rust 1.100.1：`cargo fmt --all -- --check`、`cargo test --
 
 仅关闭固定 Linux main-only acceptance probe 的无账户 App Server 启动 smoke 子切片。它不关闭完整 S4-B/J1-A，也不证明产品级 launcher 安装信任、持续网络/FD 隔离、aggregate 资源限额、完整进程树回收或生产任务执行。下一步继续补齐独占 supervisor、协议驱动生命周期/取消与终态竞争、资源预算及整树回收证据；任何前置失败仍须默认拒绝。
 
+## 2026-12-24：App Server 退出后的网络拓扑时点复核
+
+主线提交 `b729b4d1493eb924332d1ce899a90d488438a154` 的 [Rust CI #51546875385](https://github.com/bruceblink/personal-agent-platform/actions/runs/51546875385) 五项全部成功。特权 job [159317926917](https://github.com/bruceblink/personal-agent-platform/actions/runs/51546875385/job/159317926917) 使用固定 Codex v0.167.0 实际记录 `PAP_TRUSTED_APP_SERVER_STARTUP_NOTICE=PASS config_warning_count=1 remote_control_disabled_count=1 total=2`，以及 `PAP_TRUSTED_APP_SERVER_START=PASS fixed_image=true exact_argv=true explicit_env=true fixed_cwd=true profile_verified=true stdio_verified=true initialize_initialized=true account_free=true model_request=false tools=false eof=true streams_drained=true direct_child_reaped=true network_topology_after_exit=true exit=0`。macOS job 首次取消后，重跑 job [159317925326](https://github.com/bruceblink/personal-agent-platform/actions/runs/51546875385/job/159317925326) 成功，其余四项也成功。
+
+新增检查只在 App Server EOF、双流排空且直接子进程自然退出后，基于原 LoopbackScope/namespace 证据复核一次网络拓扑。它是退出后的时点观察，不证明存活期间持续隔离、任意后代进程行为或完整进程树回收；完整 S4-B 仍开放。
+
 
 ## 2026-12-13：管道移交验收与固定命令准备候选
 
