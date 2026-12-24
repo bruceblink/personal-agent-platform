@@ -175,9 +175,13 @@ mod linux {
             if Instant::now() >= deadline {
                 return Err("App Server initialize deadline exceeded".into());
             }
-            let batch = transport
-                .pump()
-                .map_err(|error| format!("App Server initialize receive: {error:?}"))?;
+            let batch = match transport.pump() {
+                Ok(batch) => batch,
+                Err(error) => {
+                    report_invalid_app_server_stdout(transport);
+                    return Err(format!("App Server initialize receive: {error:?}").into());
+                }
+            };
             if batch.stdout_eof || batch.stderr_eof {
                 return Err("App Server closed a stream during initialize".into());
             }
@@ -200,14 +204,30 @@ mod linux {
             if Instant::now() >= deadline {
                 return Err("App Server initialized write deadline exceeded".into());
             }
-            let batch = transport
-                .pump()
-                .map_err(|error| format!("App Server initialized write: {error:?}"))?;
+            let batch = match transport.pump() {
+                Ok(batch) => batch,
+                Err(error) => {
+                    report_invalid_app_server_stdout(transport);
+                    return Err(format!("App Server initialized write: {error:?}").into());
+                }
+            };
             if batch.stdout_eof || batch.stderr_eof || !batch.frames.is_empty() {
                 return Err("unexpected App Server output during initialized".into());
             }
         }
         Ok(())
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn report_invalid_app_server_stdout(transport: &StdioTransport) {
+        if let Some(preview) = transport.trusted_probe_invalid_stdout_frame_preview() {
+            let hex = preview
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<Vec<_>>()
+                .join("");
+            eprintln!("PAP_TRUSTED_APP_SERVER_INVALID_STDOUT_HEX={hex}");
+        }
     }
 
     #[cfg(feature = "trusted-app-server-probe")]

@@ -273,6 +273,12 @@ impl StdioTransport {
         &self.trusted_probe_stderr
     }
 
+    #[cfg(feature = "trusted-app-server-probe")]
+    #[doc(hidden)]
+    pub fn trusted_probe_invalid_stdout_frame_preview(&self) -> Option<&[u8]> {
+        self.decoder.trusted_probe_invalid_frame_preview()
+    }
+
     /// Both output endpoints are closed, and there are no pending writes.
     /// This is still not proof that the child process has exited.
     pub fn is_drained(&self) -> bool {

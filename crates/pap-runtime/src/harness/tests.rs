@@ -214,6 +214,24 @@ fn malformed_or_ambiguous_envelopes_reject() {
     ));
 }
 
+#[cfg(feature = "trusted-app-server-probe")]
+#[test]
+fn trusted_probe_invalid_frame_preview_is_bounded_and_preserved() {
+    let raw = format!(
+        r#"{{"method":"notice","params":1,"padding":"{}"}}"#,
+        "x".repeat(2048)
+    );
+    let input = format!("{raw}\n");
+    let mut decoder = JsonlDecoder::new(DecodeLimits::default()).unwrap();
+    assert!(matches!(
+        decoder.feed(input.as_bytes()),
+        Err(ProtocolError::InvalidEnvelope)
+    ));
+    let preview = decoder.trusted_probe_invalid_frame_preview().unwrap();
+    assert_eq!(preview.len(), 512);
+    assert_eq!(preview, &raw.as_bytes()[..512]);
+}
+
 #[test]
 fn handshake_requires_order_and_exact_reply_id() {
     let mut h = CodexHandshake::new(100).unwrap();

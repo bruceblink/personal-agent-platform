@@ -10,6 +10,8 @@ pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
 pub const MAX_STREAM_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_STREAM_FRAMES: usize = 4096;
 const MAX_IDENTIFIER_BYTES: usize = 128;
+#[cfg(feature = "trusted-app-server-probe")]
+const TRUSTED_PROBE_INVALID_FRAME_PREVIEW_BYTES: usize = 512;
 
 /// Reject duplicate JSON member names at every level before interpreting any
 /// security-sensitive fields. serde_json supplies its normal recursion limit.
@@ -255,6 +257,8 @@ pub struct JsonlDecoder {
     bytes: usize,
     frames: usize,
     closed: bool,
+    #[cfg(feature = "trusted-app-server-probe")]
+    invalid_frame_preview: Option<Vec<u8>>,
 }
 
 impl JsonlDecoder {
@@ -272,7 +276,14 @@ impl JsonlDecoder {
             bytes: 0,
             frames: 0,
             closed: false,
+            #[cfg(feature = "trusted-app-server-probe")]
+            invalid_frame_preview: None,
         })
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    pub(super) fn trusted_probe_invalid_frame_preview(&self) -> Option<&[u8]> {
+        self.invalid_frame_preview.as_deref()
     }
 
     pub fn feed(&mut self, bytes: &[u8]) -> Result<Vec<IncomingFrame>, ProtocolError> {
@@ -299,7 +310,22 @@ impl JsonlDecoder {
                 if self.frames >= self.limits.frames {
                     return Err(ProtocolError::TooManyFrames);
                 }
-                decoded.push(parse_line(&self.buffer)?);
+                match parse_line(&self.buffer) {
+                    Ok(frame) => decoded.push(frame),
+                    Err(error) => {
+                        #[cfg(feature = "trusted-app-server-probe")]
+                        if self.invalid_frame_preview.is_none() {
+                            self.invalid_frame_preview = Some(
+                                self.buffer
+                                    .iter()
+                                    .copied()
+                                    .take(TRUSTED_PROBE_INVALID_FRAME_PREVIEW_BYTES)
+                                    .collect(),
+                            );
+                        }
+                        return Err(error);
+                    }
+                }
                 self.frames += 1;
                 self.buffer.clear();
             } else {
