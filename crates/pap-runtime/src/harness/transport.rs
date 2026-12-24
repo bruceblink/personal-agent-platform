@@ -22,6 +22,8 @@ pub const MAX_STDERR_BYTES: usize = 1024 * 1024;
 pub const MAX_SESSION_WAIT: Duration = Duration::from_secs(120);
 pub const MAX_POLL_WAIT: Duration = Duration::from_millis(50);
 const CHUNK: usize = 16 * 1024;
+#[cfg(feature = "trusted-app-server-probe")]
+const TRUSTED_PROBE_STDERR_CAPTURE_BYTES: usize = 4096;
 
 #[derive(Clone, Copy, Debug)]
 pub struct TransportLimits {
@@ -118,6 +120,8 @@ pub struct StdioTransport {
     pending_bytes: usize,
     accepted_input: usize,
     stderr_bytes: usize,
+    #[cfg(feature = "trusted-app-server-probe")]
+    trusted_probe_stderr: Vec<u8>,
     limits: TransportLimits,
     deadline: Instant,
     failed: bool,
@@ -168,6 +172,8 @@ impl StdioTransport {
             pending_bytes: 0,
             accepted_input: 0,
             stderr_bytes: 0,
+            #[cfg(feature = "trusted-app-server-probe")]
+            trusted_probe_stderr: Vec::new(),
             limits,
             deadline,
             failed: false,
@@ -260,6 +266,11 @@ impl StdioTransport {
 
     pub fn stderr_bytes(&self) -> usize {
         self.stderr_bytes
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    pub(crate) fn trusted_probe_stderr(&self) -> &[u8] {
+        &self.trusted_probe_stderr
     }
 
     /// Both output endpoints are closed, and there are no pending writes.
@@ -377,6 +388,13 @@ impl StdioTransport {
                         .checked_add(n)
                         .filter(|n| *n <= self.limits.stderr_bytes)
                         .ok_or(TransportError::StderrLimit)?;
+                    #[cfg(feature = "trusted-app-server-probe")]
+                    {
+                        let remaining = TRUSTED_PROBE_STDERR_CAPTURE_BYTES
+                            .saturating_sub(self.trusted_probe_stderr.len());
+                        self.trusted_probe_stderr
+                            .extend_from_slice(&buffer[..n.min(remaining)]);
+                    }
                 }
                 Err(err) if retryable(&err) => {}
                 Err(err) => return Err(err.into()),

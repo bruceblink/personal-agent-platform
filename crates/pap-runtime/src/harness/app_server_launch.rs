@@ -46,6 +46,18 @@ const TRUSTED_HELPER_PATH: &str = "/proc/self/exe";
 #[cfg(feature = "trusted-app-server-probe")]
 pub const APP_SERVER_START_GATE: &[u8] = b"{\"pap/launcherStart\":true}\n";
 
+#[cfg(feature = "trusted-app-server-probe")]
+fn report_trusted_probe_child_exit(transport: &mut StdioTransport, stage: &str) {
+    let pump = transport
+        .pump()
+        .map(|batch| (batch.stdout_eof, batch.stderr_eof, batch.frames.len()));
+    let stderr = String::from_utf8_lossy(transport.trusted_probe_stderr());
+    eprintln!(
+        "PAP_TRUSTED_APP_SERVER_HELPER={stage} stderr_bytes={} stderr={stderr:?} pump={pump:?}",
+        transport.stderr_bytes()
+    );
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LaunchProfileError {
     RecordTooLarge,
@@ -342,9 +354,8 @@ impl<'scope, 'binding, 'mount, 'layout>
         loop {
             let state = owner.state();
             if state != DirectChildState::Running {
-                eprintln!(
-                    "PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_CHILD_STATE state={state:?} last={last_launch_error:?}"
-                );
+                report_trusted_probe_child_exit(&mut transport, "LAUNCH_CHILD_STATE");
+                eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_STATE state={state:?} last={last_launch_error:?}");
                 return Err(match state {
                     DirectChildState::Reaped(exit) => LaunchPreparationError::ChildExited(exit),
                     _ => LaunchPreparationError::Child(last_launch_error),
@@ -354,6 +365,17 @@ impl<'scope, 'binding, 'mount, 'layout>
                 Ok(()) => break,
                 Err(error) => {
                     last_launch_error = error;
+                    let state = owner.state();
+                    if state != DirectChildState::Running {
+                        report_trusted_probe_child_exit(&mut transport, "LAUNCH_CHILD_EXIT");
+                        eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_STATE state={state:?} last={last_launch_error:?}");
+                        return Err(match state {
+                            DirectChildState::Reaped(exit) => {
+                                LaunchPreparationError::ChildExited(exit)
+                            }
+                            _ => LaunchPreparationError::Child(last_launch_error),
+                        });
+                    }
                     if Instant::now() >= launch_deadline {
                         eprintln!(
                             "PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_TIMEOUT state={:?} last={last_launch_error:?}",
