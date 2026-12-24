@@ -413,5 +413,24 @@ pub(super) fn observe_owned_pid(pid: u32, contract: PipeContract) -> Result<(), 
     }
     verify_names(&directory)
 }
+
+/// Verify only the fixed 0/1/2 pipe identities after exec. The strict
+/// pre-exec observation above rejects inherited extras; an App Server may
+/// open its own runtime descriptors after it starts.
+pub(super) fn observe_owned_standard_pipes(
+    pid: u32,
+    contract: PipeContract,
+) -> Result<(), FdBoundaryError> {
+    let proc = current_procfs()?;
+    let process = proc_directory(&proc, &pid.to_string())?;
+    let directory = proc_directory(&process, "fd")?;
+    let info = proc_directory(&process, "fdinfo")?;
+    for _ in 0..2 {
+        for (index, identity) in contract.0.into_iter().enumerate() {
+            verify_pipe(&directory, &info, index, identity)?;
+        }
+    }
+    Ok(())
+}
 #[cfg(test)]
 mod tests;

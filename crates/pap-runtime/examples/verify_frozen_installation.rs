@@ -526,12 +526,15 @@ mod linux {
                 .verify_fixed_app_server_launch(&scope, &root, &network, &exec_view)
                 .map_err(|error| format!("fixed App Server running image: {error:?}"))?;
             owner
-                .verify_stdio_boundary(&scope, &transport)
+                .verify_bound_stdio_pipes(&scope, &transport)
                 .map_err(|error| format!("App Server startup stdio: {error:?}"))?;
             initialize_app_server(&mut transport)?;
             owner
                 .verify_fixed_app_server_launch(&scope, &root, &network, &exec_view)
                 .map_err(|error| format!("fixed App Server post-initialize image: {error:?}"))?;
+            owner
+                .verify_bound_stdio_pipes(&scope, &transport)
+                .map_err(|error| format!("App Server post-initialize stdio: {error:?}"))?;
             let exit = finish_app_server(&mut owner, &mut transport)?;
             if exit != DirectChildExit::Exited(0) {
                 return Err(format!("App Server did not exit successfully: {exit:?}").into());

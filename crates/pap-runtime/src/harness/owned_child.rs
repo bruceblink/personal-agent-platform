@@ -244,6 +244,28 @@ impl OwnedDirectChild {
         result.map_err(ChildError::FdBoundary)
     }
 
+    /// Verify the retained standard pipe identities after a fixed executable
+    /// has started. The strict pre-exec boundary check has already rejected
+    /// inherited extras; this accepts runtime descriptors opened by the
+    /// App Server itself while retaining 0/1/2 pipe identity and direction.
+    pub fn verify_bound_stdio_pipes(
+        &mut self,
+        scope: &SupervisorScope,
+        transport: &StdioTransport,
+    ) -> Result<(), ChildError> {
+        self.verify_fixed_profile(scope)?;
+        let expected = self.pipe_contract.ok_or(ChildError::FdBoundary(
+            FdBoundaryError::TransportUnavailable,
+        ))?;
+        let actual = transport.pipe_contract().map_err(ChildError::FdBoundary)?;
+        if actual != expected {
+            return Err(ChildError::FdBoundary(FdBoundaryError::WrongTransport));
+        }
+        let result = fd_boundary::observe_owned_standard_pipes(self.child.id(), expected);
+        self.verify_fixed_profile(scope)?;
+        result.map_err(ChildError::FdBoundary)
+    }
+
     /// Verify the live owned child's actual root and working directory.
     /// Fixed scope and credential profile are observed before and after;
     /// failure retains ownership. This is not a complete sandbox proof.

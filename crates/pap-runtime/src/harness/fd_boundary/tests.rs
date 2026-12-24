@@ -177,6 +177,19 @@ fn actual_three_pipe_identities_and_directions_match() {
     assert_eq!(observe_owned_pid(pid, io.pipe_contract().unwrap()), Ok(()));
     finish(owner, io);
 }
+
+#[test]
+fn post_exec_stdio_check_allows_child_owned_runtime_descriptors() {
+    let (pid, owner, io) = pipe_fixture(Some(false));
+    let contract = io.pipe_contract().unwrap();
+    assert_eq!(
+        observe_owned_pid(pid, contract),
+        Err(FdBoundaryError::UnexpectedDescriptor)
+    );
+    assert_eq!(observe_owned_standard_pipes(pid, contract), Ok(()));
+    finish(owner, io);
+}
+
 #[test]
 fn actual_extra_inherited_descriptor_rejected() {
     let (pid, owner, io) = fixture(true);

@@ -390,7 +390,7 @@ impl<'scope, 'binding, 'mount, 'layout>
         }
         eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_PASS");
         owner
-            .verify_stdio_boundary(scope, &transport)
+            .verify_bound_stdio_pipes(scope, &transport)
             .map_err(LaunchPreparationError::Child)?;
         Ok((owner, transport))
     }
