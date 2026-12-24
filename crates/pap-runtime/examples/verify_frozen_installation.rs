@@ -15,7 +15,8 @@ mod linux {
     #[cfg(feature = "trusted-app-server-probe")]
     use pap_runtime::harness::{
         app_server_launch::{
-            APP_SERVER_ARGS, APP_SERVER_CWD, APP_SERVER_ENV, APP_SERVER_PATH, APP_SERVER_START_GATE,
+            APP_SERVER_ARGS, APP_SERVER_CODEX_HOME, APP_SERVER_CWD, APP_SERVER_ENV,
+            APP_SERVER_PATH, APP_SERVER_START_GATE,
         },
         child_profile::{apply_fixed_app_server_probe_child_profile, SyntheticProfileError},
         loopback::LoopbackScope,
@@ -138,6 +139,13 @@ mod linux {
         if gate != APP_SERVER_START_GATE {
             eprintln!("fixed App Server start gate mismatch");
             return ExitCode::from(7);
+        }
+        if let Err(error) = std::fs::create_dir(APP_SERVER_CODEX_HOME) {
+            eprintln!(
+                "fixed App Server CODEX_HOME preparation: {:?}",
+                error.kind()
+            );
+            return ExitCode::from(9);
         }
         let mut app_server = Command::new(APP_SERVER_PATH);
         app_server

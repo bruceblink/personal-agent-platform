@@ -30,12 +30,13 @@ use std::{
 
 pub const APP_SERVER_PATH: &str = "/opt/pap-exec/bin/codex";
 pub const APP_SERVER_CWD: &str = "/work";
+pub const APP_SERVER_CODEX_HOME: &str = "/work/.codex";
 pub const APP_SERVER_ARGS: [&str; 3] = ["app-server", "--listen", "stdio://"];
 // A fresh disposable work directory only; never copy the host environment,
 // home, credentials, proxy settings or model-provider configuration.
 pub const APP_SERVER_ENV: [(&str, &str); 5] = [
     ("HOME", "/work"),
-    ("CODEX_HOME", "/work/.codex"),
+    ("CODEX_HOME", APP_SERVER_CODEX_HOME),
     ("PATH", "/opt/pap-exec/bin"),
     ("LANG", "C.UTF-8"),
     ("TMPDIR", "/work"),
