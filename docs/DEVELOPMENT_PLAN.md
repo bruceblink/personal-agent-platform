@@ -272,6 +272,8 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 ## 13. 当前执行队列与文档职责
 
+2026-12-24 增量：PAP [PR #76](https://github.com/bruceblink/personal-agent-platform/pull/76) 已 Rebase 合并至 `db8389bd4706b727a64fba157bc70a243f32a387`。[主线 Rust CI #49423742068](https://github.com/bruceblink/personal-agent-platform/actions/runs/49423742068) 五项全部成功；Linux 特权 job [152130569211](https://github.com/bruceblink/personal-agent-platform/actions/runs/49423742068/job/152130569211) 实际出现 `PAP_SYNTHETIC_REJECTION_REAP=PASS wrong_inode_rejected=true stdin_open_until_signal_exit=true rejected_direct_children_reaped=true output_drained=true natural_positive_exit=true`。关闭固定合成拒绝回收子切片；不关闭完整 S4-B。下一项仍是可信 Linux Launcher 的无账户合成 App Server 启动，完整进程树与持续隔离门禁保留。
+
 2026-12-15：PAP [PR #75](https://github.com/bruceblink/personal-agent-platform/pull/75) 已 Rebase 合并为 `8aae45945ce4972b804481fa58770393b9c43c1c`，受测树一致；[主线 Rust CI 49302251127](https://github.com/bruceblink/personal-agent-platform/actions/runs/49302251127) 五项通过，[真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49302251127/job/151697334619) 已实际出现 PAP_NATIVE_SYNTHETIC_EXEC_FD=PASS 及既有标记，关闭固定合成执行描述符子切片。Desktop CI 按既有 examples 路径规则未触发，不计为通过。Ramag PR #80 保持已验收基线；PR #81 的 macOS 作业已取消并单独重新执行，未关闭验收。
 
 本轮 PAP 候选：固定错误 inode 运行时拒绝后保持 stdin 打开，经原 OwnedDirectChild 的 pidfd 显式停止并实际消费信号退出，再有界排空；正例仍正常 EOF 退出。预检与正常结束失败保留原错误，清理未确认附加错误，不恢复授权。四个普通回归覆盖信号回收、原错误、正常退出仍失败和竞争等待者造成所有权丢失。私有 example 模块，不变更生产 API/依赖/CI。Sprite fmt、Workspace Check、严格 Clippy 与 diff 已复验；新 PAP_SYNTHETIC_REJECTION_REAP 实际标记待主线 CI。完整 S4-B、持续隔离和整树回收不关闭，详见[合成身份验收](PHASE-1-S4-B-SYNTHETIC-FROZEN-IDENTITY-ACCEPTANCE.md)。

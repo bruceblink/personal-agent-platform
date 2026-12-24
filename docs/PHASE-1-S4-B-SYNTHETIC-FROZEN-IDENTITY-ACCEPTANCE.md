@@ -98,3 +98,9 @@ Sprite Linux stable 1.100.1：cargo fmt --all -- --check、cargo check --workspa
 新候选仅限现有 reviewed-main 合成执行例程。将同字节错误 inode 的运行中拒绝与正常结束分开：旧 prlimit/setpriv 对照和原生描述符路径的两个错误 inode 夹具，在 `RunningMismatch` 被确认后保留 stdin 打开，通过原 OwnedDirectChild 的 pidfd 请求停止并实际消费 `Signaled(9)` 终态，随后关闭输入并有界排空输出。成功镜像仍以 stdin EOF 自然退出且必须实际回收。已接管直接子进程的预检失败及正常结束路径失败均显式尝试有界停止和回收；保留原始错误，若无法确认回收则同时报告清理失败，不将自然退出或所有权丢失解释为验收成功。未能取得 pidfd 所有权的失败仍由一次性 PID namespace 的外层监督者处理，不增加数字 PID 信号回退。
 
 抽取 example 私有 `fixture_lifecycle` 模块，新增四个非特权回归，覆盖显式信号退出及输出排空、预检失败的原始错误保留、已自然退出的失败不变为成功、竞争等待者导致所有权丢失时拒绝确认清理。新增预期 `PAP_SYNTHETIC_REJECTION_REAP=PASS wrong_inode_rejected=true stdin_open_until_signal_exit=true rejected_direct_children_reaped=true output_drained=true natural_positive_exit=true`；须在合并后实际特权 probe 出现。Sprite Linux Rust stable 1.100.1 已执行 fmt、Workspace Check（含所有目标）、严格 Clippy 和 diff 检查，均通过。模块拆分后首次 Clippy 检出遗留未使用导入，已修复并复验；依照本仓库分工未本地运行 Workspace/特权测试。无依赖、锁文件、CI 或生产 API 变更。仅证明固定直接子进程的显式失败回收候选，不证明整棵进程树回收、持续隔离、真实 Harness 取消完成或生产 Launcher；完整 S4-B 保持开放。
+
+## 2026-12-24：显式拒绝回收主线验收
+
+[PR #76](https://github.com/bruceblink/personal-agent-platform/pull/76) 已 Rebase 合并至 `db8389bd4706b727a64fba157bc70a243f32a387`。主线 [Rust CI #49423742068](https://github.com/bruceblink/personal-agent-platform/actions/runs/49423742068) 五项全部成功；Linux 特权 job [152130569211](https://github.com/bruceblink/personal-agent-platform/actions/runs/49423742068/job/152130569211) 实际出现 `PAP_SYNTHETIC_REJECTION_REAP=PASS wrong_inode_rejected=true stdin_open_until_signal_exit=true rejected_direct_children_reaped=true output_drained=true natural_positive_exit=true`，既有执行描述符、profile、冻结身份和外层不变门禁通过。关闭固定合成直接子进程显式拒绝回收子切片。
+
+本结果不证明完整进程树回收、生产 Launcher、持续隔离、真实 Harness 取消或业务终态。S4-B 仍开放；下一窄切片按主线计划验证可信 Linux Launcher 的无账户合成 App Server 实际启动。
