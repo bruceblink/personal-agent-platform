@@ -794,6 +794,12 @@ mod linux {
             if exit != DirectChildExit::Exited(0) {
                 return Err(format!("App Server did not exit successfully: {exit:?}").into());
             }
+            // Verify that the private namespace still matches its original
+            // loopback-only topology after the actual App Server has exited.
+            // This is a point-in-time observation, not continuous enforcement.
+            network
+                .recheck(&scope)
+                .map_err(|error| format!("App Server post-exit loopback topology: {error:?}"))?;
             if startup_notice_counts.total > 0 {
                 eprintln!(
                     "PAP_TRUSTED_APP_SERVER_STARTUP_NOTICE=PASS config_warning_count={} remote_control_disabled_count={} total={}",
@@ -807,7 +813,7 @@ mod linux {
                 .map_err(|error| format!("App Server final execution view: {error:?}"))?;
             verify_supervisor_inheritance(&scope)
                 .map_err(|error| format!("App Server final supervisor FD boundary: {error:?}"))?;
-            println!("PAP_TRUSTED_APP_SERVER_START=PASS fixed_image=true exact_argv=true explicit_env=true fixed_cwd=true profile_verified=true stdio_verified=true initialize_initialized=true account_free=true model_request=false tools=false eof=true streams_drained=true direct_child_reaped=true exit=0");
+            println!("PAP_TRUSTED_APP_SERVER_START=PASS fixed_image=true exact_argv=true explicit_env=true fixed_cwd=true profile_verified=true stdio_verified=true initialize_initialized=true account_free=true model_request=false tools=false eof=true streams_drained=true direct_child_reaped=true network_topology_after_exit=true exit=0");
         }
         println!("PAP_FROZEN_PACKAGE_MOUNT=PASS entries=52 mounts=7 package_identity_bound=true original_noexec=true superblock_ro=true kernel_create_denied=EROFS replacement_rejected=true extra_root_entry_rejected=true root_budget_verified=true recovery_verified=true host_usr_absent=true");
         Ok(())
