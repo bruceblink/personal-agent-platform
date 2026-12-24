@@ -4,13 +4,13 @@ use super::{
     read_record, verify_limits, verify_status, ProfileError, ADDRESS_BYTES, CPU_SECONDS,
     FILE_BYTES, FIXED_GID, FIXED_UID, OPEN_FILES,
 };
+#[cfg(feature = "trusted-app-server-probe")]
+use crate::harness::root_scope::verify_app_server_probe_child_root;
 use crate::harness::{
     fd_boundary::verify_current_inheritable_fds,
     namespace::{current_procfs, proc_directory, verify_synthetic_child_scope, NamespaceSnapshot},
     root_scope::{verify_synthetic_child_root, OuterRoot, RootScopeError},
 };
-#[cfg(feature = "trusted-app-server-probe")]
-use crate::harness::root_scope::verify_app_server_probe_child_root;
 use rustix::{
     fs::Dir,
     io::Errno,
@@ -101,7 +101,9 @@ fn check_context_root_mode(
         #[cfg(feature = "trusted-app-server-probe")]
         verify_app_server_probe_child_root(outer).map_err(SyntheticProfileError::Root)?;
         #[cfg(not(feature = "trusted-app-server-probe"))]
-        return Err(SyntheticProfileError::Root(RootScopeError::InvalidRootMount));
+        return Err(SyntheticProfileError::Root(
+            RootScopeError::InvalidRootMount,
+        ));
     }
     require_single_thread()?;
     verify_current_inheritable_fds().map_err(SyntheticProfileError::Fd)?;

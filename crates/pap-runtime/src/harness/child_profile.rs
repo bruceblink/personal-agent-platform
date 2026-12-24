@@ -201,9 +201,9 @@ pub(super) fn observe_owned_pid(pid: u32) -> Result<(), ProfileError> {
 }
 
 mod synthetic;
-pub use synthetic::{apply_fixed_synthetic_child_profile, SyntheticProfileError};
 #[cfg(feature = "trusted-app-server-probe")]
 pub use synthetic::apply_fixed_app_server_probe_child_profile;
+pub use synthetic::{apply_fixed_synthetic_child_profile, SyntheticProfileError};
 
 #[cfg(test)]
 mod tests;

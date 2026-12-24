@@ -296,9 +296,7 @@ pub(super) fn verify_synthetic_child_root(outer: OuterRoot) -> Result<(), RootSc
 // The App Server smoke probe uses the same bounded private tmpfs root but
 // keeps /work writable for its empty, no-account CODEX_HOME directory.
 #[cfg(feature = "trusted-app-server-probe")]
-pub(super) fn verify_app_server_probe_child_root(
-    outer: OuterRoot,
-) -> Result<(), RootScopeError> {
+pub(super) fn verify_app_server_probe_child_root(outer: OuterRoot) -> Result<(), RootScopeError> {
     verify_synthetic_child_root_mode(outer, false)
 }
 
