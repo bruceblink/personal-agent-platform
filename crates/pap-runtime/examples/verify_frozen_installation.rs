@@ -235,7 +235,12 @@ mod linux {
         if frame.kind() != FrameKind::Notification {
             return Ok(false);
         }
-        if frame.method() != Some("configWarning") || !valid_config_warning(frame) {
+        if frame.method() != Some("configWarning") {
+            report_unexpected_app_server_startup_frame(frame, "method");
+            return Err("unexpected or invalid App Server startup notification".into());
+        }
+        if !valid_config_warning(frame) {
+            report_unexpected_app_server_startup_frame(frame, "schema");
             return Err("unexpected or invalid App Server startup notification".into());
         }
         *accepted += 1;
@@ -243,6 +248,27 @@ mod linux {
             return Err("App Server startup notification budget exceeded".into());
         }
         Ok(true)
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn report_unexpected_app_server_startup_frame(frame: &IncomingFrame, reason: &str) {
+        let method = frame
+            .method()
+            .map(|method| method.chars().take(64).collect::<String>());
+        let param_keys = frame
+            .notification_params()
+            .and_then(|value| value.as_object())
+            .map(|params| {
+                params
+                    .keys()
+                    .take(8)
+                    .map(|key| key.chars().take(32).collect::<String>())
+                    .collect::<Vec<_>>()
+            });
+        eprintln!(
+            "PAP_TRUSTED_APP_SERVER_STARTUP_FRAME=REJECT kind={:?} method={method:?} reason={reason} param_keys={param_keys:?}",
+            frame.kind()
+        );
     }
 
     #[cfg(feature = "trusted-app-server-probe")]
@@ -259,7 +285,7 @@ mod linux {
             || !params
                 .get("summary")
                 .and_then(|value| value.as_str())
-                .is_some_and(|summary| !summary.trim().is_empty() && summary.len() <= 4096)
+                .is_some_and(|summary| summary.len() <= 4096)
         {
             return false;
         }

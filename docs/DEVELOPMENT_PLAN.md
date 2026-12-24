@@ -282,6 +282,8 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 2026-12-24 PAP main `fdc4c5e2b825d23fe6c517170ed7c875485b111f` 的 [Rust CI #51538332277](https://github.com/bruceblink/personal-agent-platform/actions/runs/51538332277) Linux、macOS、Windows 与固定协议作业全部通过；[Desktop CI #51538332368](https://github.com/bruceblink/personal-agent-platform/actions/runs/51538332368) 两平台通过。真实特权 job [159280911047](https://github.com/bruceblink/personal-agent-platform/actions/runs/51538332277/job/159280911047) 通过既有挂载/namespace/root 前置并到达 `PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_PASS`，但 EOF drain 收到一帧未分类协议输出并以 `unexpected App Server protocol output after EOF` 拒绝，未产生最终启动/回收 PASS。下一候选在有界 EOF drain 中仍只接受最多四条 schema 合法的 `configWarning`，并延后输出计数 marker；其他帧继续 fail-closed，同时新增不含 payload、method 最多 64 字符的拒绝诊断。Sprite 全工作区与 191 项特性测试、fmt、workspace check、严格/特性 Clippy 和 Linux musl 静态构建通过；新主线特权 CI 待跑，不关闭启动切片、J1-A 或 S4-B。
 
+2026-12-24 PAP main `9c5022a62a4aace54211e79a36dd1be3b60b6e61` 的 [Rust CI #51540469170](https://github.com/bruceblink/personal-agent-platform/actions/runs/51540469170) 常规 Linux/macOS/Windows 与固定协议作业全部成功；真实特权 job [159287892756](https://github.com/bruceblink/personal-agent-platform/actions/runs/51540469170/job/159287892756) 通过原挂载、namespace 与冻结 root 门禁并到达 `LAUNCH_PASS`，随后在握手阶段拒绝一条受限启动告警。日志没有暴露载荷或 method，故原因尚未确定。下一候选为启动通知拒绝增加只记录 kind、截断 method、静态拒绝原因与最多八个字段名的诊断，并按固定 schema 允许空字符串 summary（仍有长度上限）；未知 method、未知字段、其他类型及不合 schema 的值继续 fail-closed。Sprite 全工作区与 191 项特性测试、fmt、workspace check、严格/特性 Clippy 和 Linux musl 静态构建通过，新主线特权 CI 待跑；不关闭启动切片、J1-A 或 S4-B。
+
 现有 `codex_protocol_isolated.sh` 使用独立 Python `Popen` 验证正式包、本地合成模型及 `initialize`/`initialized`，不使用账户或密钥；它不经过 Rust `PreparedAppServerCommand`、`OwnedDirectChild` 或冻结执行视图，不能代替下一切片的集成验收。
 
 下一 PAP 切片（代码前固定范围、验收和回滚）：
