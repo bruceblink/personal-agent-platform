@@ -245,6 +245,7 @@ impl<'scope, 'binding, 'mount, 'layout>
         let child = launcher
             .spawn()
             .map_err(|error| LaunchPreparationError::Spawn(error.kind()))?;
+        eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=SPAWNED pid={}", child.id());
         let mut owner = match OwnedDirectChild::adopt(child) {
             Ok(owner) => owner,
             Err(failure) => {
@@ -277,6 +278,9 @@ impl<'scope, 'binding, 'mount, 'layout>
         loop {
             let state = owner.state();
             if state != DirectChildState::Running {
+                eprintln!(
+                    "PAP_TRUSTED_APP_SERVER_HELPER=PROFILE_CHILD_STATE state={state:?} last={last_profile_error:?}"
+                );
                 return Err(match state {
                     DirectChildState::Reaped(exit) => LaunchPreparationError::ChildExited(exit),
                     _ => LaunchPreparationError::Child(last_profile_error),
@@ -287,6 +291,10 @@ impl<'scope, 'binding, 'mount, 'layout>
                 Err(error) => {
                     last_profile_error = error;
                     if Instant::now() >= profile_deadline {
+                        eprintln!(
+                            "PAP_TRUSTED_APP_SERVER_HELPER=PROFILE_TIMEOUT state={:?} last={last_profile_error:?}",
+                            owner.state()
+                        );
                         return match owner
                             .poll_exit(Duration::ZERO)
                             .map_err(LaunchPreparationError::Child)?
@@ -301,6 +309,7 @@ impl<'scope, 'binding, 'mount, 'layout>
                 }
             }
         }
+        eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=PROFILE_PASS");
 
         let mut transport = owner
             .take_prepared_transport(scope, parent, limits)
@@ -308,6 +317,7 @@ impl<'scope, 'binding, 'mount, 'layout>
         owner
             .verify_stdio_boundary(scope, &transport)
             .map_err(LaunchPreparationError::Child)?;
+        eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=STDIO_PASS");
         transport
             .enqueue(APP_SERVER_START_GATE.to_vec())
             .map_err(LaunchPreparationError::Transport)?;
@@ -325,12 +335,16 @@ impl<'scope, 'binding, 'mount, 'layout>
                 return Err(LaunchPreparationError::UnexpectedLauncherOutput);
             }
         }
+        eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=GATE_PASS");
 
         let launch_deadline = Instant::now() + Duration::from_secs(10);
         let mut last_launch_error = ChildError::NotRunning;
         loop {
             let state = owner.state();
             if state != DirectChildState::Running {
+                eprintln!(
+                    "PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_CHILD_STATE state={state:?} last={last_launch_error:?}"
+                );
                 return Err(match state {
                     DirectChildState::Reaped(exit) => LaunchPreparationError::ChildExited(exit),
                     _ => LaunchPreparationError::Child(last_launch_error),
@@ -341,12 +355,17 @@ impl<'scope, 'binding, 'mount, 'layout>
                 Err(error) => {
                     last_launch_error = error;
                     if Instant::now() >= launch_deadline {
+                        eprintln!(
+                            "PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_TIMEOUT state={:?} last={last_launch_error:?}",
+                            owner.state()
+                        );
                         return Err(LaunchPreparationError::Child(last_launch_error));
                     }
                     thread::sleep(Duration::from_millis(10));
                 }
             }
         }
+        eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_PASS");
         owner
             .verify_stdio_boundary(scope, &transport)
             .map_err(LaunchPreparationError::Child)?;

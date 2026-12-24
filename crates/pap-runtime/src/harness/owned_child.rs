@@ -466,6 +466,16 @@ impl OwnedDirectChild {
                 }
             }
             Err(Errno::CHILD) => {
+                #[cfg(feature = "trusted-app-server-probe")]
+                {
+                    let mut pollfds = [PollFd::new(fd, PollFlags::IN)];
+                    let readiness = poll(&mut pollfds, Some(&Timespec::default()))
+                        .map(|_| pollfds[0].revents());
+                    eprintln!(
+                        "PAP_OWNED_CHILD_WAIT=LOST pid={} pidfd_revents={readiness:?}",
+                        self.child.id()
+                    );
+                }
                 self.state = DirectChildState::OwnershipLost;
                 self.pidfd = None;
             }
