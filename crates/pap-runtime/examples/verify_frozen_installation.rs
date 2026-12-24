@@ -515,7 +515,9 @@ mod linux {
             let prepared = PreparedAppServerCommand::prepare(&scope, &root, &exec_view)
                 .map_err(|error| format!("App Server launch preparation: {error:?}"))?;
             let limits = TransportLimits {
-                wall_time: Duration::from_secs(30),
+                // This budget starts at stdio handoff and includes the trusted
+                // helper gate plus post-exec identity checks before initialize.
+                wall_time: Duration::from_secs(120),
                 stderr_bytes: 64 * 1024,
                 ..TransportLimits::default()
             };
