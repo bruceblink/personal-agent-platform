@@ -161,10 +161,10 @@ mod linux {
     #[cfg(feature = "trusted-app-server-probe")]
     fn initialize_app_server(
         transport: &mut StdioTransport,
+        startup_notice_count: &mut usize,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let mut handshake = CodexHandshake::new(1)
             .map_err(|error| format!("App Server handshake limits: {error:?}"))?;
-        let mut startup_notice_count = 0;
         let initialize = handshake
             .initialize()
             .map_err(|error| format!("App Server initialize encode: {error:?}"))?;
@@ -187,7 +187,7 @@ mod linux {
                 return Err("App Server closed a stream during initialize".into());
             }
             for frame in batch.frames {
-                if accept_startup_config_warning(&frame, &mut startup_notice_count)? {
+                if accept_startup_config_warning(&frame, startup_notice_count)? {
                     continue;
                 }
                 handshake
@@ -219,15 +219,10 @@ mod linux {
                 return Err("App Server closed a stream during initialized".into());
             }
             for frame in batch.frames {
-                if !accept_startup_config_warning(&frame, &mut startup_notice_count)? {
+                if !accept_startup_config_warning(&frame, startup_notice_count)? {
                     return Err("unexpected App Server output during initialized".into());
                 }
             }
-        }
-        if startup_notice_count > 0 {
-            eprintln!(
-                "PAP_TRUSTED_APP_SERVER_STARTUP_NOTICE=PASS config_warning_count={startup_notice_count}"
-            );
         }
         Ok(())
     }
@@ -318,6 +313,7 @@ mod linux {
     fn finish_app_server(
         owner: &mut OwnedDirectChild,
         transport: &mut StdioTransport,
+        startup_notice_count: &mut usize,
     ) -> Result<DirectChildExit, Box<dyn std::error::Error>> {
         transport
             .close_input()
@@ -330,8 +326,18 @@ mod linux {
             let batch = transport
                 .pump()
                 .map_err(|error| format!("App Server output drain: {error:?}"))?;
-            if !batch.frames.is_empty() {
-                return Err("unexpected App Server protocol output after EOF".into());
+            for frame in batch.frames {
+                match accept_startup_config_warning(&frame, startup_notice_count) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        report_unexpected_app_server_drain_frame(&frame);
+                        return Err("unexpected App Server protocol output after EOF".into());
+                    }
+                    Err(error) => {
+                        report_unexpected_app_server_drain_frame(&frame);
+                        return Err(error);
+                    }
+                }
             }
         }
         let wait_deadline = Instant::now() + Duration::from_secs(15);
@@ -346,6 +352,17 @@ mod linux {
                 other => return Err(format!("App Server exit was not confirmed: {other:?}").into()),
             }
         }
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn report_unexpected_app_server_drain_frame(frame: &IncomingFrame) {
+        let method = frame
+            .method()
+            .map(|method| method.chars().take(64).collect::<String>());
+        eprintln!(
+            "PAP_TRUSTED_APP_SERVER_DRAIN_FRAME=REJECT kind={:?} method={method:?}",
+            frame.kind()
+        );
     }
 
     fn probe(
@@ -634,16 +651,22 @@ mod linux {
             owner
                 .verify_bound_stdio_pipes(&scope, &transport)
                 .map_err(|error| format!("App Server startup stdio: {error:?}"))?;
-            initialize_app_server(&mut transport)?;
+            let mut startup_notice_count = 0;
+            initialize_app_server(&mut transport, &mut startup_notice_count)?;
             owner
                 .verify_fixed_app_server_launch(&scope, &root, &network, &exec_view)
                 .map_err(|error| format!("fixed App Server post-initialize image: {error:?}"))?;
             owner
                 .verify_bound_stdio_pipes(&scope, &transport)
                 .map_err(|error| format!("App Server post-initialize stdio: {error:?}"))?;
-            let exit = finish_app_server(&mut owner, &mut transport)?;
+            let exit = finish_app_server(&mut owner, &mut transport, &mut startup_notice_count)?;
             if exit != DirectChildExit::Exited(0) {
                 return Err(format!("App Server did not exit successfully: {exit:?}").into());
+            }
+            if startup_notice_count > 0 {
+                eprintln!(
+                    "PAP_TRUSTED_APP_SERVER_STARTUP_NOTICE=PASS config_warning_count={startup_notice_count}"
+                );
             }
             exec_view
                 .recheck(&scope, &root)
