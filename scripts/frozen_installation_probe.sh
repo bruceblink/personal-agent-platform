@@ -19,7 +19,7 @@ mkdir -m 0700 "$state/root"
 trap 'rmdir -- "$state/root" "$state"' EXIT
 # Actual namespace creation before mount; no host fallback. The private
 # PID view permits the Rust probe to prove PID1 before any pivot/remount.
-timeout --signal=TERM --kill-after=5s 180s \
+timeout --signal=TERM --kill-after=5s 360s \
     env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 \
     unshare --mount --propagation private --net --pid --ipc --uts --fork --kill-child=KILL --mount-proc \
     /bin/bash -ceu '
