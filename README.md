@@ -6,11 +6,11 @@
 
 ## 当前状态
 
-截至 2026-12-13，PAP 处于 **Agent 基础设施与原生工作台阶段**，工程版本为 `0.1.0`（开发版本，尚无正式 Tag 或 GitHub Release）。
+截至 2026-12-24，PAP 处于 **Agent 基础设施与原生工作台阶段**，工程版本为 `0.1.0`（开发版本，尚无正式 Tag 或 GitHub Release）。
 
 - Phase 0、Phase 0-G、Phase 1-S1/S2/S3/S4-A 与 Phase 1-D1/D2/D3 已验收关闭；S4-B 已验收多个有界子切片，完整 S4、Runtime MVP 与完整桌面产品仍未验收。
-- 最近关闭的功能子切片：[PR #61](https://github.com/bruceblink/personal-agent-platform/pull/61)，固定 App Server 启动合同与运行中身份核验。受测主线 [b797d6766fd7c5c75b7ba47c07012c695252d91d](https://github.com/bruceblink/personal-agent-platform/commit/b797d6766fd7c5c75b7ba47c07012c695252d91d) 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260) 五作业与 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261290) 两作业均成功，Linux 新增四项合成回归通过。
-- [真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49065261260/job/150925964440) 保留已验收的挂载/namespace/凭据/FD/root/cwd/网络/固定入口及合成执行探针；本次不实际启动 Codex 发行包，不证明真实 Harness、持续隔离或完整进程树回收。
+- 最近关闭的功能子切片：固定 App Server 的无账户启动 smoke。主线提交 [`61d0486`](https://github.com/bruceblink/personal-agent-platform/commit/61d0486ad0305d96279807e7724c56d7b8edb9bf) 的 [Rust CI #158](https://github.com/bruceblink/personal-agent-platform/actions/runs/51544657306) 五项全部成功；特权 job [159301702533](https://github.com/bruceblink/personal-agent-platform/actions/runs/51544657306/job/159301702533) 实际出现启动通知、`initialize/initialized`、EOF 双流排空和直接子进程退出 0 的 PASS 标记。
+- 该特权 smoke 在固定、已校验的 Codex v0.167.0 发行包上运行，不登录账户、不请求模型、不调用工具；它只关闭 main-only 启动验收子切片，不证明生产级 Launcher、持续隔离、aggregate 资源限额或完整进程树回收。完整 S4-B、Runtime MVP 与完整桌面产品仍未验收。
 - 双方已核对主线记录并关闭 J0 设计与计划验收。J1 中 PAP 继续 Phase 1 的 S4-B，Ramag 在 0.11.0 正式发布验收和在途维护收口后依次验证系统摘要、隔离 Git 状态。真实 Worker 联调安排在 J4。见 [ADR 0009](docs/adr/0009-ramag-desktop-worker-integration.md)。
 - 技术基线：Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体；桌面端固定 GPUI Kit 0.13.0（独立 Workspace 与锁文件）。
 - 唯一长期分支为 main。普通审查、适用 CI、实际安全回归及单一责任主体协调规则不变；详见 [AGENTS.md](AGENTS.md)。
@@ -142,7 +142,7 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked -- --snapshot /path/t
 - [x] Phase 1-S2 — CLI 合同与完整回归（PR #16、#17、#18）。
 - [x] 主线并发竞争回归修复与验收（PR #19）。
 - [x] Phase 1-S3 — Capability Gateway 与 Tasks/System（PR #23，主线验收通过）。
-- [ ] **Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期：** S4-A 已验收；S4-B 传输、发行包校验和归档密封已验收，安全暂存、真实只读 tmpfs、最小权限布局冻结、独占直接子进程、namespace 身份、固定子进程降权/资源核验、继承 FD 边界、root/cwd 身份、固定合成根挂载白名单、冻结包挂载合同及固定 Loopback 网络拓扑与单播策略路由核验、固定执行入口 ELF 格式核验与固定合成程序最小执行验证、固定合成可执行安装冻结与运行时身份核验、固定发行包执行前入口身份绑定、固定三入口只读执行视图、固定 App Server 启动合同与运行中身份核验子切片已验收；可信隔离 Launcher、持续网络/FD 安全、aggregate 资源限额、独占 supervisor 及 driver 待完成，保留 S4-C/D。
+- [ ] **Phase 1-S4 — 固定 Harness Adapter 与真实进程生命周期：** S4-A 已验收；S4-B 传输、发行包校验和归档密封已验收，安全暂存、真实只读 tmpfs、最小权限布局冻结、独占直接子进程、namespace 身份、固定子进程降权/资源核验、继承 FD 边界、root/cwd 身份、固定合成根挂载白名单、冻结包挂载合同及固定 Loopback 网络拓扑与单播策略路由核验、固定执行入口 ELF 格式核验与固定合成程序最小执行验证、固定合成可执行安装冻结与运行时身份核验、固定发行包执行前入口身份绑定、固定三入口只读执行视图、固定 App Server 启动合同与运行中身份核验、main-only 无账户启动 smoke 子切片已验收；生产级 Launcher、持续网络/FD 安全、aggregate 资源限额、协议 driver、独占 supervisor 与完整进程树回收仍待完成，保留 S4-C/D。
 - [ ] Phase 1-S5 — Manager、REST/CLI 与 SSE。
 - [ ] Phase 1-S6 — 持久化调度器。
 - [ ] Phase 1-S7 — 完整 MVP 验收。

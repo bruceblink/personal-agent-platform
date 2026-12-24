@@ -62,4 +62,7 @@ J5 保留 PAP 已规划的隔离 Windows 合成 Office 闭环；Ramag 的 macOS 
 - PAP [0485e6d](https://github.com/bruceblink/personal-agent-platform/commit/0485e6da3830409a7a0e79baa58f78b4417c425f)，核对时主线为 `2c5542e4bb801e5769cc8ff6898a3e1f905ed742`。
 - Ramag [f9012b3c](https://github.com/bruceblink/ramag-platform/commit/f9012b3c9496542b202d63bf885da733a81a2333)，核对时主线为 `0f292dbfea7d5154c83b2d2010428b48b24b376f`。
 
-J1 两边独立验收。PAP 继续 S4-B，Ramag 等待 0.11.0 正式发布验收和在途维护收口。各自记录受测提交、平台、命令、实际输入与结果、失败路径、回收证据及未验证项。联合状态以两边实际结果为准，任一侧缺少证据时 J1 保持未完成。
+J1 两边独立验收，PAP S4-B 与 Ramag J1-A 中不依赖真实 Worker/J4 的切片可并行实施；交叉调用和真实 Worker 仍受各自前置及 J4 门禁约束。各自记录受测提交、平台、命令、实际输入与结果、失败路径、回收证据及未验证项。联合状态以两边实际结果为准，任一侧缺少证据时 J1 保持未完成。
+
+
+2026-12-24 联合进度：PAP main `61d0486ad0305d96279807e7724c56d7b8edb9bf` 的 Rust CI #51544657306 五项成功，特权 job 159301702533 实际通过固定 Codex v0.167.0 无账户启动、initialize/initialized、EOF 双流排空及直接子进程退出 0；只关闭 main-only startup smoke 子切片，不关闭完整 S4-B 或 J1-A。后续 PAP 与 Ramag 可并行推进各自不依赖 J4 的安全实现与验收；真实 Worker 联调仍须等待双方前置。

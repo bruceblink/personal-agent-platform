@@ -1,6 +1,6 @@
 # Phase 1-S4-B — 固定 App Server 启动合同与运行中身份核验
 
-日期：2026-12-13。状态：受限合同与观察子切片已验收关闭；真实 Launcher/实际启动仍未验收。前置：[固定执行视图验收](PHASE-1-S4-B-FIXED-EXECUTABLE-VIEW-ACCEPTANCE.md)，ADR [0008](adr/0008-fixed-codex-executable-view-and-trusted-launcher.md)。
+日期：2026-12-24 更新。状态：固定启动合同/观察及 main-only 无账户 App Server 启动 smoke 已按受限范围验收；生产级 Launcher、持续隔离和完整进程树回收仍未验收。前置：[固定执行视图验收](PHASE-1-S4-B-FIXED-EXECUTABLE-VIEW-ACCEPTANCE.md)，ADR [0008](adr/0008-fixed-codex-executable-view-and-trusted-launcher.md)。
 
 ## 实现范围
 
@@ -20,6 +20,16 @@ Linux PR job [150850423402](https://github.com/bruceblink/personal-agent-platfor
 本切片不实现 spawn，不执行任何固定发行包程序，不提供启动授权。cmdline/environ 可以在进程运行时被改变，重复观察不证明原子执行绑定、清洁初始环境的强制执行、持续隔离、FD 安全或完整进程树回收。实际启动时必须先有可信降权与资源/继承 FD 构造路径，实际验证新固定配置、合成本地协议和关闭回收；不得以本次单元测试或既有探针代替。S4-B 不关闭，D4 仍依赖 S5。无依赖、锁文件、Schema、Policy、CI 配置或生产权限变化。
 
 回滚：移除新增启动合同与运行中观察入口，恢复前置固定执行视图；不修改已验收发行包和隔离门禁。
+
+## 2026-12-24：无账户固定 App Server 启动 smoke 验收
+
+PAP main `61d0486ad0305d96279807e7724c56d7b8edb9bf` 的 [Rust CI #51544657306](https://github.com/bruceblink/personal-agent-platform/actions/runs/51544657306) 五项作业全部成功；特权 job [159301702533](https://github.com/bruceblink/personal-agent-platform/actions/runs/51544657306/job/159301702533) 使用已校验的固定 Codex v0.167.0 Linux 发行包，在原冻结只读视图、私有 namespace/root、固定权限和 stdio 前置中实际启动 App Server。
+
+特权日志实际记录 `PAP_TRUSTED_APP_SERVER_STARTUP_NOTICE=PASS config_warning_count=1 remote_control_disabled_count=1 total=2`，以及 `PAP_TRUSTED_APP_SERVER_START=PASS fixed_image=true exact_argv=true explicit_env=true fixed_cwd=true profile_verified=true stdio_verified=true initialize_initialized=true account_free=true model_request=false tools=false eof=true streams_drained=true direct_child_reaped=true exit=0`。其中远程控制状态仅接受 `disabled` 且 `environmentId=null`；没有账号登录、模型请求或工具调用。保留的挂载、namespace、FD、执行视图和拒绝回收标记亦通过。
+
+Sprite pap-phase0、Rust 1.100.1：`cargo fmt --all -- --check`、`cargo test --workspace --all-targets --locked --offline`、`cargo test -p pap-runtime --features trusted-app-server-probe --lib --locked --offline -- --test-threads=1`（191 项）、新增例程测试（2 项）、workspace check、workspace/feature 严格 Clippy 和 Linux musl 静态构建均通过；`readelf -l` 确认无 `INTERP`。本地源码与 Sprite 文件 SHA-256 一致。
+
+仅关闭固定 Linux main-only acceptance probe 的无账户 App Server 启动 smoke 子切片。它不关闭完整 S4-B/J1-A，也不证明产品级 launcher 安装信任、持续网络/FD 隔离、aggregate 资源限额、完整进程树回收或生产任务执行。下一步继续补齐独占 supervisor、协议驱动生命周期/取消与终态竞争、资源预算及整树回收证据；任何前置失败仍须默认拒绝。
 
 
 ## 2026-12-13：管道移交验收与固定命令准备候选
