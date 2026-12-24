@@ -17,7 +17,7 @@ mod linux {
         app_server_launch::{
             APP_SERVER_ARGS, APP_SERVER_CWD, APP_SERVER_ENV, APP_SERVER_PATH, APP_SERVER_START_GATE,
         },
-        child_profile::apply_fixed_app_server_probe_child_profile,
+        child_profile::{apply_fixed_app_server_probe_child_profile, SyntheticProfileError},
         loopback::LoopbackScope,
         owned_child::{DirectChildExit, DirectChildState, OwnedDirectChild},
         transport::{StdioTransport, TransportLimits},
@@ -119,7 +119,16 @@ mod linux {
         };
         if let Err(error) = apply_fixed_app_server_probe_child_profile(baseline, outer) {
             eprintln!("fixed App Server child profile: {error:?}");
-            return ExitCode::from(5);
+            let exit_code = match error {
+                SyntheticProfileError::Root(_) => 20,
+                SyntheticProfileError::Profile(_) => 30,
+                SyntheticProfileError::Fd(_) => 40,
+                SyntheticProfileError::NotSingleThreaded => 50,
+                SyntheticProfileError::NotRoot => 51,
+                SyntheticProfileError::LimitWouldIncrease => 52,
+                SyntheticProfileError::Kernel(_) => 53,
+            };
+            return ExitCode::from(exit_code);
         }
         let mut gate = vec![0; APP_SERVER_START_GATE.len()];
         if let Err(error) = std::io::stdin().read_exact(&mut gate) {

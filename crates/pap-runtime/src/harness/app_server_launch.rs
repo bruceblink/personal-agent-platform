@@ -287,7 +287,15 @@ impl<'scope, 'binding, 'mount, 'layout>
                 Err(error) => {
                     last_profile_error = error;
                     if Instant::now() >= profile_deadline {
-                        return Err(LaunchPreparationError::Child(last_profile_error));
+                        return match owner
+                            .poll_exit(Duration::ZERO)
+                            .map_err(LaunchPreparationError::Child)?
+                        {
+                            DirectChildState::Reaped(exit) => {
+                                Err(LaunchPreparationError::ChildExited(exit))
+                            }
+                            _ => Err(LaunchPreparationError::Child(last_profile_error)),
+                        };
                     }
                     thread::sleep(Duration::from_millis(10));
                 }
