@@ -18,12 +18,12 @@ mod linux {
             APP_SERVER_ARGS, APP_SERVER_CODEX_HOME, APP_SERVER_CWD, APP_SERVER_ENV,
             APP_SERVER_GATE_REJECTED_MARKER, APP_SERVER_PATH, APP_SERVER_REJECTED_GATE_EXIT,
             APP_SERVER_START_GATE, FIXED_APP_SERVER_CHILD_ARGUMENT,
-            GATE_REJECTION_PROBE_CHILD_ARGUMENT,
+            GATE_REJECTION_PROBE_CHILD_ARGUMENT, MAX_TRUSTED_APP_SERVER_STARTUP_BUDGET,
         },
         child_profile::{apply_fixed_app_server_probe_child_profile, SyntheticProfileError},
         loopback::LoopbackScope,
         owned_child::{DirectChildExit, DirectChildState, OwnedDirectChild},
-        transport::{StdioTransport, TransportLimits},
+        transport::{StdioTransport, TransportLimits, MAX_STDOUT_BYTES},
         CodexHandshake, FrameKind, HandshakeStage, IncomingFrame,
     };
     #[cfg(all(test, feature = "trusted-app-server-probe"))]
@@ -185,18 +185,21 @@ mod linux {
     fn initialize_app_server(
         transport: &mut StdioTransport,
         startup_notice_counts: &mut StartupNoticeCounts,
+        startup_deadline: Instant,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let mut handshake = CodexHandshake::new(1)
             .map_err(|error| format!("App Server handshake limits: {error:?}"))?;
         let initialize = handshake
             .initialize()
             .map_err(|error| format!("App Server initialize encode: {error:?}"))?;
+        if Instant::now() >= startup_deadline {
+            return Err("App Server initialize deadline exceeded".into());
+        }
         transport
             .enqueue(initialize)
             .map_err(|error| format!("App Server initialize send: {error:?}"))?;
-        let deadline = Instant::now() + Duration::from_secs(10);
         loop {
-            if Instant::now() >= deadline {
+            if Instant::now() >= startup_deadline {
                 return Err("App Server initialize deadline exceeded".into());
             }
             let batch = match transport.pump() {
@@ -206,6 +209,9 @@ mod linux {
                     return Err(format!("App Server initialize receive: {error:?}").into());
                 }
             };
+            if Instant::now() >= startup_deadline {
+                return Err("App Server initialize deadline exceeded".into());
+            }
             if batch.stdout_eof || batch.stderr_eof {
                 return Err("App Server closed a stream during initialize".into());
             }
@@ -216,6 +222,9 @@ mod linux {
                 handshake
                     .accept_reply(&frame)
                     .map_err(|error| format!("App Server initialize reply: {error:?}"))?;
+            }
+            if Instant::now() >= startup_deadline {
+                return Err("App Server initialize deadline exceeded".into());
             }
             if handshake.stage() == HandshakeStage::SendInitialized {
                 let initialized = handshake
@@ -228,7 +237,7 @@ mod linux {
             }
         }
         while transport.pending_bytes() != 0 {
-            if Instant::now() >= deadline {
+            if Instant::now() >= startup_deadline {
                 return Err("App Server initialized write deadline exceeded".into());
             }
             let batch = match transport.pump() {
@@ -238,6 +247,9 @@ mod linux {
                     return Err(format!("App Server initialized write: {error:?}").into());
                 }
             };
+            if Instant::now() >= startup_deadline {
+                return Err("App Server initialized write deadline exceeded".into());
+            }
             if batch.stdout_eof || batch.stderr_eof {
                 return Err("App Server closed a stream during initialized".into());
             }
@@ -246,6 +258,9 @@ mod linux {
                     return Err("unexpected App Server output during initialized".into());
                 }
             }
+        }
+        if Instant::now() >= startup_deadline {
+            return Err("App Server initialized write deadline exceeded".into());
         }
         Ok(())
     }
@@ -779,15 +794,28 @@ mod linux {
                 .map_err(|error| format!("App Server prelaunch view: {error:?}"))?;
             let prepared = PreparedAppServerCommand::prepare(&scope, &root, &exec_view)
                 .map_err(|error| format!("App Server launch preparation: {error:?}"))?;
-            let limits = TransportLimits {
+            let mut limits = TransportLimits {
                 // This budget starts at stdio handoff and includes the trusted
                 // helper gate plus post-exec identity checks before initialize.
                 wall_time: Duration::from_secs(120),
+                pending_frames: 8,
+                stdout_bytes: MAX_STDOUT_BYTES,
                 stderr_bytes: 64 * 1024,
                 ..TransportLimits::default()
             };
-            let (mut owner, mut transport) = prepared
-                .launch_trusted_probe(baseline, outer, &network, limits)
+            // Keep all other transports at their existing 4 MiB decoder
+            // default. This fixed acceptance probe deliberately selects the
+            // matching 8 MiB decoder budget so its explicit stdout cap is
+            // reachable without relaxing the per-frame 1 MiB limit.
+            limits.decode.stream_bytes = MAX_STDOUT_BYTES;
+            let (mut owner, mut transport, startup_deadline) = prepared
+                .launch_trusted_probe(
+                    baseline,
+                    outer,
+                    &network,
+                    limits,
+                    MAX_TRUSTED_APP_SERVER_STARTUP_BUDGET,
+                )
                 .map_err(|error| format!("fixed App Server launch: {error:?}"))?;
             owner
                 .verify_fixed_app_server_launch(&scope, &root, &network, &exec_view)
@@ -796,7 +824,7 @@ mod linux {
                 .verify_bound_stdio_pipes(&scope, &transport)
                 .map_err(|error| format!("App Server startup stdio: {error:?}"))?;
             let mut startup_notice_counts = StartupNoticeCounts::default();
-            initialize_app_server(&mut transport, &mut startup_notice_counts)?;
+            initialize_app_server(&mut transport, &mut startup_notice_counts, startup_deadline)?;
             owner
                 .verify_fixed_app_server_launch(&scope, &root, &network, &exec_view)
                 .map_err(|error| format!("fixed App Server post-initialize image: {error:?}"))?;

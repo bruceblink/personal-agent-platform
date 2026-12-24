@@ -23,6 +23,63 @@ fn fixture(limits: TransportLimits) -> (StdioTransport, Peer) {
 }
 
 const REPLY: &[u8] = b"{\"id\":1,\"result\":{}}\n";
+const LARGE_REPLY_FRAMES: usize = 9;
+
+fn large_reply_stream(target_bytes: usize) -> Vec<u8> {
+    const PREFIX: &[u8] = b"{\"id\":1,\"result\":\"";
+    const SUFFIX: &[u8] = b"\"}\n";
+
+    let base_frame_bytes = target_bytes / LARGE_REPLY_FRAMES;
+    let remainder = target_bytes % LARGE_REPLY_FRAMES;
+    let mut stream = Vec::with_capacity(target_bytes);
+    for index in 0..LARGE_REPLY_FRAMES {
+        let frame_bytes = base_frame_bytes + usize::from(index < remainder);
+        assert!(frame_bytes > PREFIX.len() + SUFFIX.len());
+        assert!(frame_bytes - 1 <= MAX_FRAME_BYTES);
+        stream.extend_from_slice(PREFIX);
+        stream.resize(
+            stream.len() + frame_bytes - PREFIX.len() - SUFFIX.len(),
+            b'a',
+        );
+        stream.extend_from_slice(SUFFIX);
+    }
+    assert_eq!(stream.len(), target_bytes);
+    stream
+}
+
+fn nonblocking_writer(output: File, bytes: Vec<u8>) -> std::thread::JoinHandle<io::Result<()>> {
+    std::thread::spawn(move || {
+        let mut output = output;
+        let mut offset = 0;
+        while offset < bytes.len() {
+            match output.write(&bytes[offset..]) {
+                Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+                Ok(written) => offset += written,
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                    ) =>
+                {
+                    std::thread::yield_now();
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
+    })
+}
+
+fn eight_mib_stdout_limits() -> TransportLimits {
+    TransportLimits {
+        stdout_bytes: MAX_STDOUT_BYTES,
+        decode: DecodeLimits {
+            stream_bytes: MAX_STDOUT_BYTES,
+            ..DecodeLimits::default()
+        },
+        ..TransportLimits::default()
+    }
+}
 
 #[test]
 fn reads_both_streams_and_writes_one_queued_frame() {
@@ -171,6 +228,37 @@ fn cumulative_stdout_limit_poisoned_across_polls() {
 }
 
 #[test]
+fn accepts_exact_eight_mib_cumulative_stdout_budget() {
+    let (mut pump, peer) = fixture(eight_mib_stdout_limits());
+    let writer = nonblocking_writer(peer.output, large_reply_stream(MAX_STDOUT_BYTES));
+    let mut frames = 0;
+    while pump.stdout_bytes() < MAX_STDOUT_BYTES {
+        frames += pump.pump().unwrap().frames.len();
+    }
+    writer.join().unwrap().unwrap();
+    assert_eq!(pump.stdout_bytes(), MAX_STDOUT_BYTES);
+    assert_eq!(frames, LARGE_REPLY_FRAMES);
+}
+
+#[test]
+fn rejects_eight_mib_plus_one_cumulative_stdout_before_decoder() {
+    let (mut pump, peer) = fixture(eight_mib_stdout_limits());
+    let writer = nonblocking_writer(peer.output, large_reply_stream(MAX_STDOUT_BYTES + 1));
+    let mut frames = 0;
+    let error = loop {
+        match pump.pump() {
+            Ok(batch) => frames += batch.frames.len(),
+            Err(error) => break error,
+        }
+    };
+    writer.join().unwrap().unwrap();
+    assert_eq!(error, TransportError::StdoutLimit);
+    assert!(pump.stdout_bytes() <= MAX_STDOUT_BYTES);
+    assert!(frames < LARGE_REPLY_FRAMES);
+    assert!(matches!(pump.pump(), Err(TransportError::Closed)));
+}
+
+#[test]
 fn truncated_eof_and_broken_stdin_fail_closed() {
     let (mut pump, mut peer) = fixture(TransportLimits::default());
     peer.output.write_all(b"{").unwrap();
@@ -219,6 +307,23 @@ fn invalid_limits_and_bad_frame_leave_no_unbounded_write_path() {
         pump.enqueue(REPLY.to_vec()),
         Err(TransportError::InputClosed)
     );
+    for stdout_bytes in [0, MAX_STDOUT_BYTES + 1] {
+        let (_input, stdin) = pipe_with(PipeFlags::CLOEXEC).unwrap();
+        let (stdout, _output) = pipe_with(PipeFlags::CLOEXEC).unwrap();
+        let (stderr, _errors) = pipe_with(PipeFlags::CLOEXEC).unwrap();
+        assert!(matches!(
+            StdioTransport::new(
+                stdin,
+                stdout,
+                stderr,
+                TransportLimits {
+                    stdout_bytes,
+                    ..TransportLimits::default()
+                }
+            ),
+            Err(TransportError::InvalidLimits)
+        ));
+    }
     let (stdout, _out) = pipe_with(PipeFlags::CLOEXEC).unwrap();
     let (stderr, _err) = pipe_with(PipeFlags::CLOEXEC).unwrap();
     let (_in, stdin) = pipe_with(PipeFlags::CLOEXEC).unwrap();

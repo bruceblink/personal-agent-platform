@@ -32,6 +32,8 @@ pub const APP_SERVER_PATH: &str = "/opt/pap-exec/bin/codex";
 pub const APP_SERVER_CWD: &str = "/work";
 pub const APP_SERVER_CODEX_HOME: &str = "/work/.codex";
 pub const APP_SERVER_ARGS: [&str; 3] = ["app-server", "--listen", "stdio://"];
+#[cfg(feature = "trusted-app-server-probe")]
+pub const MAX_TRUSTED_APP_SERVER_STARTUP_BUDGET: Duration = Duration::from_secs(30);
 // A fresh disposable work directory only; never copy the host environment,
 // home, credentials, proxy settings or model-provider configuration.
 pub const APP_SERVER_ENV: [(&str, &str); 5] = [
@@ -485,7 +487,8 @@ impl<'scope, 'binding, 'mount, 'layout>
     /// feature-gated helper applies the existing synthetic child profile,
     /// waits for parent profile/stdio verification, then execs this fixed
     /// App Server. This is not a production spawn API or arbitrary command
-    /// surface.
+    /// surface. The bounded startup budget begins after the fixed start gate
+    /// and its returned absolute deadline also covers initialize/initialized.
     #[cfg(feature = "trusted-app-server-probe")]
     #[doc(hidden)]
     pub fn launch_trusted_probe(
@@ -494,7 +497,13 @@ impl<'scope, 'binding, 'mount, 'layout>
         outer: OuterRoot,
         network: &LoopbackScope,
         limits: TransportLimits,
-    ) -> Result<(OwnedDirectChild, StdioTransport), LaunchPreparationError> {
+        startup_budget: Duration,
+    ) -> Result<(OwnedDirectChild, StdioTransport, Instant), LaunchPreparationError> {
+        if startup_budget.is_zero() || startup_budget > MAX_TRUSTED_APP_SERVER_STARTUP_BUDGET {
+            return Err(LaunchPreparationError::Transport(
+                TransportError::InvalidLimits,
+            ));
+        }
         self.recheck()?;
         let (scope, root, view) = (self.scope, self.root, self.view);
         let rejection_probe = Self::prepare(scope, root, view)?;
@@ -505,9 +514,19 @@ impl<'scope, 'binding, 'mount, 'layout>
         Self::send_fixed_gate(&mut transport, TrustedProbeGate::AppServerStart)?;
         eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=GATE_PASS");
 
-        let launch_deadline = Instant::now() + Duration::from_secs(10);
+        let startup_deadline =
+            Instant::now()
+                .checked_add(startup_budget)
+                .ok_or(LaunchPreparationError::Transport(
+                    TransportError::InvalidLimits,
+                ))?;
         let mut last_launch_error = ChildError::NotRunning;
         loop {
+            if Instant::now() >= startup_deadline {
+                return Err(LaunchPreparationError::Transport(
+                    TransportError::DeadlineExceeded,
+                ));
+            }
             let state = owner.state();
             if state != DirectChildState::Running {
                 report_trusted_probe_child_exit(&mut transport, "LAUNCH_CHILD_STATE");
@@ -518,7 +537,12 @@ impl<'scope, 'binding, 'mount, 'layout>
                 });
             }
             match owner.verify_fixed_app_server_launch(scope, root, network, view) {
-                Ok(()) => break,
+                Ok(()) if Instant::now() < startup_deadline => break,
+                Ok(()) => {
+                    return Err(LaunchPreparationError::Transport(
+                        TransportError::DeadlineExceeded,
+                    ));
+                }
                 Err(error) => {
                     last_launch_error = error;
                     let state = owner.state();
@@ -532,7 +556,7 @@ impl<'scope, 'binding, 'mount, 'layout>
                             _ => LaunchPreparationError::Child(last_launch_error),
                         });
                     }
-                    if Instant::now() >= launch_deadline {
+                    if Instant::now() >= startup_deadline {
                         eprintln!(
                             "PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_TIMEOUT state={:?} last={last_launch_error:?}",
                             owner.state()
@@ -547,7 +571,7 @@ impl<'scope, 'binding, 'mount, 'layout>
         owner
             .verify_bound_stdio_pipes(scope, &transport)
             .map_err(LaunchPreparationError::Child)?;
-        Ok((owner, transport))
+        Ok((owner, transport, startup_deadline))
     }
 }
 

@@ -4,6 +4,13 @@
 > This document is for owner review. It does not change ADR 0008 or authorize a
 > production Launcher, process-spawn API, or production task execution.
 
+> **Selected local-trial baseline:** the owner selected Option A for a bounded
+> Linux-only local trial. The values and role split below apply only to fixed,
+> isolated acceptance probes. They do not freeze the production supervisor
+> contract or authorize a production Launcher or PAP-Ramag Worker. Production
+> installation trust, lifecycle semantics, aggregate enforcement, and complete
+> process-tree reclamation remain open.
+
 The existing fixed helper probes establish bounded evidence for individual
 properties. They do not define the complete production supervisor contract.
 Before implementation, the owner should decide and freeze the contracts below.
@@ -20,11 +27,19 @@ environment, inherited descriptors, and credential setup as closed sets, as
 required by ADR 0008. Any mismatch or incomplete identity check must reject the
 launch.
 
-**Owner decisions required:** who installs and updates the Launcher and how
-that identity is trusted; which actor constructs the namespaces and lowers
-UID/GID/groups; which namespace, root/cwd, and descriptor boundary is required;
-and whether a separate trusted Guardian/Custodian participates in launch or
-observation. Do not infer these choices from the current acceptance helper.
+For the selected local trial, use only the exact fixed fixture digest supplied
+by the test setup and verify that the sealed object is the object actually
+executed. This is a reproducibility input, not a release trust root or a rule
+that production Workers cannot update. Runtime worker discovery and artifact
+release/update trust are separate concerns; neither registry discovery nor a
+self-reported capability snapshot authenticates executable bytes.
+
+**Production owner decisions remain required:** who installs and updates the
+Launcher and how that identity is trusted; which actor constructs the
+namespaces and lowers UID/GID/groups; which namespace, root/cwd, and descriptor
+boundary is required; and whether a separate trusted Guardian/Custodian
+participates in launch or observation. Do not infer these choices from the
+current acceptance helper.
 
 **Reviewable evidence:** positive and negative tests bind the trusted
 installation to the executed object and reject changed/replaced identities,
@@ -47,9 +62,19 @@ race, or unproven stop/reap must not be rewritten as success or `Cancelled`.
 Any retry behavior for `OutcomeUnknown` must follow the existing domain
 contract, not infer that no side effect occurred.
 
-**Owner decisions required:** event precedence and allowed transitions;
-whether a result can be reported before resource reclamation evidence; which
-failures produce `OutcomeUnknown`; and how restart/recovery records that state.
+For the selected local trial, one short-lived custodian exclusively owns the
+direct child and performs the actual wait/reap. A guardian may observe and
+fence, but does not take over reaping. Loss of either role or missing custody
+evidence yields `OutcomeUnknown`, denies new trial calls, and does not
+automatically transfer ownership or restore authorization. Cancellation gets
+a 2-second grace period, then force-stop; allow 2 seconds to confirm direct
+child reaping. If it is not confirmed, retain `OutcomeUnknown`.
+
+**Production owner decisions remain required:** event precedence and allowed
+transitions; whether a result can be reported before complete resource
+reclamation evidence; which additional failures produce `OutcomeUnknown`; and
+how restart/recovery records that state. The trial rule above is not proof of
+full descendant-tree reclamation.
 
 **Reviewable evidence:** deterministic transition tests for each event order,
 including acknowledgement without terminal completion, EOF before/after child
@@ -63,14 +88,50 @@ enforce them at the scope the contract claims. Use monotonic deadlines for
 elapsed time. Do not describe per-process RLIMITs or current probe defaults as
 aggregate limits.
 
-The owner must set the actual numeric values and approve the enforcement
-mechanism for each applicable item; no values are proposed here:
+The owner selected the following **trial-only** profile. These are target
+acceptance limits, not production aggregate-resource guarantees. The current
+feature-only candidate implements a subset for the fixed
+no-account App Server probe; its regression tests still require CI acceptance.
 
-| Budget | Values the owner must define |
+| Budget | Selected Linux local-trial value |
 | --- | --- |
-| Time | startup/initialization deadline; total run deadline; graceful-cancel grace; forced-stop/reap deadline |
-| Protocol and output | maximum frame bytes; maximum stdout and stderr bytes individually and together; queue/frame-count bounds and drain behavior |
-| Compute and kernel resources | aggregate CPU time, memory, process/PID count, and open-FD limits; enforcement scope and behavior if the mechanism is unavailable |
+| Time | startup/initialize 30 s; one run at most 120 s; 2 s cancel grace before force-stop; then 2 s to confirm direct-child reaping |
+| Protocol and output | maximum frame 1 MiB; stdout 8 MiB; stderr 1 MiB; at most 8 queued frames; overflow or unavailable enforcement fails closed |
+| Compute and kernel resources | Linux cgroup v2 `cpu.max=200000 100000` (2 CPU quota), `memory.max=1 GiB`, `pids.max=32`; per-process `RLIMIT_NOFILE=128` |
+
+This profile applies only to the fixed Linux local acceptance path. Fail closed
+if required Linux facilities (cgroup v2 delegation, pidfd, `clone3`, executable
+sealed memfd, or the selected isolation capabilities) are unavailable. Do not
+fall back to path execution or silently omit a limit. Capability-specific
+budgets may be narrower than the 120-second outer run ceiling.
+
+**Implementation status:** the feature-only candidate adds a
+cumulative stdout counter to `StdioTransport`; it checks the configured limit
+before calling the decoder and fails closed with `StdoutLimit`. The fixed
+no-account App Server probe selects stdout and decoder stream limits of 8 MiB,
+keeps the per-frame limit at 1 MiB, and selects at most 8 queued request frames.
+The same 30-second absolute deadline now runs from the fixed App Server start
+gate through launch identity checks and `initialize/initialized`; the existing
+120-second session ceiling remains unchanged. Deterministic exact-8-MiB and
+8-MiB-plus-one tests have been added. They have not been run locally, and CI
+acceptance is pending; local fmt, workspace check, and Clippy are compile and
+lint checks, not test results.
+
+The other paths retain stricter defaults: `TransportLimits` stdout and
+`DecodeLimits` stream defaults are each 4 MiB, while the decoder's configurable
+maximum is 8 MiB. The main App Server probe still sets stderr to 64 KiB, which
+is below the selected 1 MiB trial ceiling; the default pending-request queue is
+64 frames, while that probe explicitly uses 8. `request_stop` currently sends
+SIGKILL without a graceful-cancel interval, and direct-child reaping uses a
+5-second budget. The synthetic child profile observes per-process RLIMITs of
+120 CPU seconds, 64 MiB file size, zero core size, 256 open files, and 2 GiB
+address space; this is not aggregate cgroup enforcement. The selected 2-second
+cancel/reap timing, `RLIMIT_NOFILE=128`, and cgroup v2 CPU/memory/PID
+enforcement remain unimplemented. Do not infer descendant-tree reclamation
+from the direct-child reaper budget.
+
+Production aggregate CPU/memory/PID/FD enforcement, scope/accounting rules, and
+unavailable-mechanism behavior still require separate review and evidence.
 
 The contract should say when accounting begins and ends, whether limits include
 the supervisor/Guardian, and what evidence shows that the selected kernel
@@ -102,12 +163,16 @@ full-membership-empty evidence have succeeded.
 
 ## Owner review and freeze gate
 
-The owner should resolve the identity/trust root and launch actor, lifecycle
-precedence and unknown-state rules, every required numeric value and enforcing
-mechanism, and unique reaper/membership/empty-state observer. Record the agreed
-contract in the appropriate ADR/plan before production-supervisor
-implementation. Until then, continue only bounded feature-only acceptance
-probes that do not add production launch or execution behavior.
+The owner has selected the bounded Linux local-trial profile above. The
+feature-only candidate implements the transport and startup/initialize subset;
+run its isolated acceptance regressions and obtain CI evidence before counting
+that subset accepted. Record any further enforcement delta. The production
+freeze gate still requires resolving the identity/trust root and launch actor,
+lifecycle precedence and unknown-state rules, aggregate enforcement, and the
+unique-reaper/membership/empty-state observer contract. Record those decisions
+in the appropriate ADR/plan before production-supervisor implementation. Until
+then, continue only bounded feature-only acceptance probes that do not add
+production launch or execution behavior.
 
 The accepted Linux fixed-probe marker
 `only_pid1=true census_at_exit=true` is a single procfs census at one point in

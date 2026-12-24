@@ -18,9 +18,11 @@ use std::time::{Duration, Instant};
 pub const MAX_PENDING_INPUT_BYTES: usize = 256 * 1024;
 pub const MAX_PENDING_INPUT_FRAMES: usize = 64;
 pub const MAX_TOTAL_INPUT_BYTES: usize = 512 * 1024;
+pub const MAX_STDOUT_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_STDERR_BYTES: usize = 1024 * 1024;
 pub const MAX_SESSION_WAIT: Duration = Duration::from_secs(120);
 pub const MAX_POLL_WAIT: Duration = Duration::from_millis(50);
+const DEFAULT_STDOUT_BYTES: usize = 4 * 1024 * 1024;
 const CHUNK: usize = 16 * 1024;
 #[cfg(feature = "trusted-app-server-probe")]
 const TRUSTED_PROBE_STDERR_CAPTURE_BYTES: usize = 4096;
@@ -31,6 +33,7 @@ pub struct TransportLimits {
     pub pending_bytes: usize,
     pub pending_frames: usize,
     pub total_input_bytes: usize,
+    pub stdout_bytes: usize,
     pub stderr_bytes: usize,
     pub wall_time: Duration,
 }
@@ -42,6 +45,7 @@ impl Default for TransportLimits {
             pending_bytes: MAX_PENDING_INPUT_BYTES,
             pending_frames: MAX_PENDING_INPUT_FRAMES,
             total_input_bytes: MAX_TOTAL_INPUT_BYTES,
+            stdout_bytes: DEFAULT_STDOUT_BYTES,
             stderr_bytes: MAX_STDERR_BYTES,
             wall_time: MAX_SESSION_WAIT,
         }
@@ -55,6 +59,7 @@ pub enum TransportError {
     InvalidFrame,
     QueueFull,
     InputLimit,
+    StdoutLimit,
     StderrLimit,
     PendingInput,
     InputClosed,
@@ -119,6 +124,7 @@ pub struct StdioTransport {
     /// Counts entire retained allocations, even partially written frames.
     pending_bytes: usize,
     accepted_input: usize,
+    stdout_bytes: usize,
     stderr_bytes: usize,
     #[cfg(feature = "trusted-app-server-probe")]
     trusted_probe_stderr: Vec<u8>,
@@ -140,6 +146,8 @@ impl StdioTransport {
             || !(1..=MAX_PENDING_INPUT_FRAMES).contains(&limits.pending_frames)
             || !(1..=MAX_TOTAL_INPUT_BYTES).contains(&limits.total_input_bytes)
             || limits.pending_bytes > limits.total_input_bytes
+            || limits.stdout_bytes == 0
+            || limits.stdout_bytes > MAX_STDOUT_BYTES
             || limits.stderr_bytes > MAX_STDERR_BYTES
             || limits.wall_time.is_zero()
             || limits.wall_time > MAX_SESSION_WAIT
@@ -171,6 +179,7 @@ impl StdioTransport {
             pending: VecDeque::new(),
             pending_bytes: 0,
             accepted_input: 0,
+            stdout_bytes: 0,
             stderr_bytes: 0,
             #[cfg(feature = "trusted-app-server-probe")]
             trusted_probe_stderr: Vec::new(),
@@ -262,6 +271,12 @@ impl StdioTransport {
 
     pub fn accepted_input_bytes(&self) -> usize {
         self.accepted_input
+    }
+
+    /// Cumulative child stdout bytes accepted by this transport. A rejected
+    /// over-budget read is not counted or passed to the protocol decoder.
+    pub fn stdout_bytes(&self) -> usize {
+        self.stdout_bytes
     }
 
     pub fn stderr_bytes(&self) -> usize {
@@ -376,7 +391,14 @@ impl StdioTransport {
                     self.stdout = None;
                     batch.stdout_eof = true;
                 }
-                Ok(n) => batch.frames = self.decoder.feed(&buffer[..n])?,
+                Ok(n) => {
+                    self.stdout_bytes = self
+                        .stdout_bytes
+                        .checked_add(n)
+                        .filter(|bytes| *bytes <= self.limits.stdout_bytes)
+                        .ok_or(TransportError::StdoutLimit)?;
+                    batch.frames = self.decoder.feed(&buffer[..n])?;
+                }
                 Err(err) if retryable(&err) => {}
                 Err(err) => return Err(err.into()),
             }
