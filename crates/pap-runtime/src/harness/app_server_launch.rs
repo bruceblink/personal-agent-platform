@@ -376,11 +376,11 @@ impl<'scope, 'binding, 'mount, 'layout>
     fn send_fixed_gate(
         transport: &mut StdioTransport,
         gate: TrustedProbeGate,
+        deadline: Instant,
     ) -> Result<(), LaunchPreparationError> {
         transport
             .enqueue(gate.bytes().to_vec())
             .map_err(LaunchPreparationError::Transport)?;
-        let deadline = Instant::now() + Duration::from_secs(5);
         while transport.pending_bytes() != 0 {
             if Instant::now() >= deadline {
                 return Err(LaunchPreparationError::Transport(
@@ -419,7 +419,12 @@ impl<'scope, 'binding, 'mount, 'layout>
         view.recheck(scope, root)
             .map_err(LaunchPreparationError::FrozenView)?;
 
-        Self::send_fixed_gate(&mut transport, TrustedProbeGate::RejectedStart)?;
+        let gate_deadline = Instant::now() + Duration::from_secs(5);
+        Self::send_fixed_gate(
+            &mut transport,
+            TrustedProbeGate::RejectedStart,
+            gate_deadline,
+        )?;
         transport
             .close_input()
             .map_err(LaunchPreparationError::Transport)?;
@@ -487,8 +492,9 @@ impl<'scope, 'binding, 'mount, 'layout>
     /// feature-gated helper applies the existing synthetic child profile,
     /// waits for parent profile/stdio verification, then execs this fixed
     /// App Server. This is not a production spawn API or arbitrary command
-    /// surface. The bounded startup budget begins after the fixed start gate
-    /// and its returned absolute deadline also covers initialize/initialized.
+    /// surface. After the independent gate-rejection probe, the bounded
+    /// startup budget begins before spawning the fixed helper and its returned
+    /// absolute deadline also covers the start gate and initialize/initialized.
     #[cfg(feature = "trusted-app-server-probe")]
     #[doc(hidden)]
     pub fn launch_trusted_probe(
@@ -509,17 +515,21 @@ impl<'scope, 'binding, 'mount, 'layout>
         let rejection_probe = Self::prepare(scope, root, view)?;
         rejection_probe.verify_rejected_start_gate(baseline, outer, network, limits)?;
 
-        let (mut owner, mut transport) =
-            self.spawn_trusted_helper(baseline, outer, limits, TrustedProbeHelperMode::AppServer)?;
-        Self::send_fixed_gate(&mut transport, TrustedProbeGate::AppServerStart)?;
-        eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=GATE_PASS");
-
         let startup_deadline =
             Instant::now()
                 .checked_add(startup_budget)
                 .ok_or(LaunchPreparationError::Transport(
                     TransportError::InvalidLimits,
                 ))?;
+        let (mut owner, mut transport) =
+            self.spawn_trusted_helper(baseline, outer, limits, TrustedProbeHelperMode::AppServer)?;
+        Self::send_fixed_gate(
+            &mut transport,
+            TrustedProbeGate::AppServerStart,
+            startup_deadline,
+        )?;
+        eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=GATE_PASS");
+
         let mut last_launch_error = ChildError::NotRunning;
         loop {
             if Instant::now() >= startup_deadline {
