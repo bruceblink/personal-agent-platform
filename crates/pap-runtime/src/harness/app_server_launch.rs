@@ -15,7 +15,7 @@ use super::{
     namespace::NamespaceSnapshot,
     owned_child::{ChildError, DirectChildExit, DirectChildState, OwnedDirectChild},
     root_scope::OuterRoot,
-    transport::{StdioTransport, TransportError, TransportLimits},
+    transport::{StdioTransport, TransportError, TransportLimits, MAX_POLL_WAIT},
 };
 use rustix::fs::{fstat, fstatfs, openat2, FileType, Mode, OFlags, ResolveFlags, PROC_SUPER_MAGIC};
 use rustix::io::Errno;
@@ -46,6 +46,51 @@ const MAX_RECORD_BYTES: usize = 4096;
 const TRUSTED_HELPER_PATH: &str = "/proc/self/exe";
 #[cfg(feature = "trusted-app-server-probe")]
 pub const APP_SERVER_START_GATE: &[u8] = b"{\"pap/launcherStart\":true}\n";
+#[cfg(feature = "trusted-app-server-probe")]
+pub const APP_SERVER_WRONG_START_GATE: &[u8] = b"{\"pap/launcherStart\":null}\n";
+#[cfg(feature = "trusted-app-server-probe")]
+pub const APP_SERVER_REJECTED_GATE_EXIT: u8 = 7;
+#[cfg(feature = "trusted-app-server-probe")]
+pub const APP_SERVER_GATE_REJECTED_MARKER: &str =
+    "PAP_FIXED_APP_SERVER_GATE_REJECTED codex_exec=false";
+#[cfg(feature = "trusted-app-server-probe")]
+pub const FIXED_APP_SERVER_CHILD_ARGUMENT: &str = "--fixed-app-server-child";
+#[cfg(feature = "trusted-app-server-probe")]
+pub const GATE_REJECTION_PROBE_CHILD_ARGUMENT: &str = "--fixed-app-server-gate-rejection-probe";
+
+#[cfg(feature = "trusted-app-server-probe")]
+#[derive(Clone, Copy)]
+enum TrustedProbeHelperMode {
+    AppServer,
+    RejectGate,
+}
+
+#[cfg(feature = "trusted-app-server-probe")]
+impl TrustedProbeHelperMode {
+    fn argument(self) -> &'static str {
+        match self {
+            Self::AppServer => FIXED_APP_SERVER_CHILD_ARGUMENT,
+            Self::RejectGate => GATE_REJECTION_PROBE_CHILD_ARGUMENT,
+        }
+    }
+}
+
+#[cfg(feature = "trusted-app-server-probe")]
+#[derive(Clone, Copy)]
+enum TrustedProbeGate {
+    AppServerStart,
+    RejectedStart,
+}
+
+#[cfg(feature = "trusted-app-server-probe")]
+impl TrustedProbeGate {
+    fn bytes(self) -> &'static [u8] {
+        match self {
+            Self::AppServerStart => APP_SERVER_START_GATE,
+            Self::RejectedStart => APP_SERVER_WRONG_START_GATE,
+        }
+    }
+}
 
 #[cfg(feature = "trusted-app-server-probe")]
 fn report_trusted_probe_child_exit(transport: &mut StdioTransport, stage: &str) {
@@ -217,19 +262,13 @@ impl<'scope, 'binding, 'mount, 'layout>
             .map_err(LaunchPreparationError::FrozenView)
     }
 
-    /// Launch only from the reviewed, main-only Linux acceptance probe. The
-    /// feature-gated helper applies the existing synthetic child profile,
-    /// waits for parent profile/stdio verification, then execs this fixed
-    /// App Server. This is not a production spawn API or arbitrary command
-    /// surface.
     #[cfg(feature = "trusted-app-server-probe")]
-    #[doc(hidden)]
-    pub fn launch_trusted_probe(
+    fn spawn_trusted_helper(
         self,
         baseline: NamespaceSnapshot,
         outer: OuterRoot,
-        network: &LoopbackScope,
         limits: TransportLimits,
+        mode: TrustedProbeHelperMode,
     ) -> Result<(OwnedDirectChild, StdioTransport), LaunchPreparationError> {
         self.recheck()?;
         let Self {
@@ -237,8 +276,7 @@ impl<'scope, 'binding, 'mount, 'layout>
             parent,
             child_stdio,
             scope,
-            root,
-            view,
+            ..
         } = self;
         let namespace_record = baseline.to_handoff_record();
         let outer_root_record = outer.to_handoff_record();
@@ -246,7 +284,7 @@ impl<'scope, 'binding, 'mount, 'layout>
         let mut launcher = Command::new(TRUSTED_HELPER_PATH);
         launcher
             .args([
-                "--fixed-app-server-child",
+                mode.argument(),
                 namespace_record.as_str(),
                 outer_root_record.as_str(),
             ])
@@ -284,8 +322,6 @@ impl<'scope, 'binding, 'mount, 'layout>
         };
         verify_supervisor_inheritance(scope).map_err(LaunchPreparationError::Stdio)?;
 
-        // The helper pauses before exec so the parent can observe its fixed
-        // kernel profile and bind the exact three prepared pipe identities.
         let profile_deadline = Instant::now() + Duration::from_secs(5);
         let mut last_profile_error = ChildError::NotRunning;
         loop {
@@ -324,19 +360,27 @@ impl<'scope, 'binding, 'mount, 'layout>
         }
         eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=PROFILE_PASS");
 
-        let mut transport = owner
+        let transport = owner
             .take_prepared_transport(scope, parent, limits)
             .map_err(LaunchPreparationError::Child)?;
         owner
             .verify_stdio_boundary(scope, &transport)
             .map_err(LaunchPreparationError::Child)?;
         eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=STDIO_PASS");
+        Ok((owner, transport))
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn send_fixed_gate(
+        transport: &mut StdioTransport,
+        gate: TrustedProbeGate,
+    ) -> Result<(), LaunchPreparationError> {
         transport
-            .enqueue(APP_SERVER_START_GATE.to_vec())
+            .enqueue(gate.bytes().to_vec())
             .map_err(LaunchPreparationError::Transport)?;
-        let gate_deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(5);
         while transport.pending_bytes() != 0 {
-            if Instant::now() >= gate_deadline {
+            if Instant::now() >= deadline {
                 return Err(LaunchPreparationError::Transport(
                     TransportError::DeadlineExceeded,
                 ));
@@ -348,6 +392,117 @@ impl<'scope, 'binding, 'mount, 'layout>
                 return Err(LaunchPreparationError::UnexpectedLauncherOutput);
             }
         }
+        Ok(())
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn verify_rejected_start_gate(
+        self,
+        baseline: NamespaceSnapshot,
+        outer: OuterRoot,
+        network: &LoopbackScope,
+        limits: TransportLimits,
+    ) -> Result<(), LaunchPreparationError> {
+        let scope = self.scope;
+        let root = self.root;
+        let view = self.view;
+        let (mut owner, mut transport) =
+            self.spawn_trusted_helper(baseline, outer, limits, TrustedProbeHelperMode::RejectGate)?;
+        owner
+            .verify_filesystem_scope(scope, root)
+            .map_err(LaunchPreparationError::Child)?;
+        owner
+            .verify_loopback_scope(scope, network)
+            .map_err(LaunchPreparationError::Child)?;
+        view.recheck(scope, root)
+            .map_err(LaunchPreparationError::FrozenView)?;
+
+        Self::send_fixed_gate(&mut transport, TrustedProbeGate::RejectedStart)?;
+        transport
+            .close_input()
+            .map_err(LaunchPreparationError::Transport)?;
+        let drain_deadline = Instant::now() + Duration::from_secs(5);
+        let (mut stdout_eof, mut stderr_eof) = (false, false);
+        while !stdout_eof || !stderr_eof {
+            if Instant::now() >= drain_deadline {
+                return Err(LaunchPreparationError::Transport(
+                    TransportError::DeadlineExceeded,
+                ));
+            }
+            let batch = transport
+                .pump()
+                .map_err(LaunchPreparationError::Transport)?;
+            if !batch.frames.is_empty() {
+                return Err(LaunchPreparationError::UnexpectedLauncherOutput);
+            }
+            stdout_eof |= batch.stdout_eof;
+            stderr_eof |= batch.stderr_eof;
+        }
+        if !transport
+            .trusted_probe_stderr()
+            .windows(APP_SERVER_GATE_REJECTED_MARKER.len())
+            .any(|window| window == APP_SERVER_GATE_REJECTED_MARKER.as_bytes())
+        {
+            return Err(LaunchPreparationError::UnexpectedLauncherOutput);
+        }
+
+        let reap_deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            match owner
+                .poll_exit(MAX_POLL_WAIT)
+                .map_err(LaunchPreparationError::Child)?
+            {
+                DirectChildState::Reaped(DirectChildExit::Exited(code))
+                    if code == i32::from(APP_SERVER_REJECTED_GATE_EXIT) =>
+                {
+                    break;
+                }
+                DirectChildState::Reaped(exit) => {
+                    return Err(LaunchPreparationError::ChildExited(exit));
+                }
+                DirectChildState::OwnershipLost | DirectChildState::ReapDeadlineExceeded => {
+                    return Err(LaunchPreparationError::Child(ChildError::OwnershipLost));
+                }
+                DirectChildState::Running | DirectChildState::StopRequested => {
+                    if Instant::now() >= reap_deadline {
+                        return Err(LaunchPreparationError::Child(ChildError::NotRunning));
+                    }
+                }
+            }
+        }
+
+        view.recheck(scope, root)
+            .map_err(LaunchPreparationError::FrozenView)?;
+        network
+            .recheck(scope)
+            .map_err(|error| LaunchPreparationError::Child(ChildError::Loopback(error)))?;
+        verify_supervisor_inheritance(scope).map_err(LaunchPreparationError::Stdio)?;
+        eprintln!("PAP_TRUSTED_APP_SERVER_GATE_REJECT=PASS fixed_helper=true wrong_gate_rejected=true stdout_eof={stdout_eof} stderr_eof={stderr_eof} helper_wait_reaped=true codex_exec=false exit={}", APP_SERVER_REJECTED_GATE_EXIT);
+        Ok(())
+    }
+
+    /// Launch only from the reviewed, main-only Linux acceptance probe. The
+    /// feature-gated helper applies the existing synthetic child profile,
+    /// waits for parent profile/stdio verification, then execs this fixed
+    /// App Server. This is not a production spawn API or arbitrary command
+    /// surface.
+    #[cfg(feature = "trusted-app-server-probe")]
+    #[doc(hidden)]
+    pub fn launch_trusted_probe(
+        self,
+        baseline: NamespaceSnapshot,
+        outer: OuterRoot,
+        network: &LoopbackScope,
+        limits: TransportLimits,
+    ) -> Result<(OwnedDirectChild, StdioTransport), LaunchPreparationError> {
+        self.recheck()?;
+        let (scope, root, view) = (self.scope, self.root, self.view);
+        let rejection_probe = Self::prepare(scope, root, view)?;
+        rejection_probe.verify_rejected_start_gate(baseline, outer, network, limits)?;
+
+        let (mut owner, mut transport) =
+            self.spawn_trusted_helper(baseline, outer, limits, TrustedProbeHelperMode::AppServer)?;
+        Self::send_fixed_gate(&mut transport, TrustedProbeGate::AppServerStart)?;
         eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=GATE_PASS");
 
         let launch_deadline = Instant::now() + Duration::from_secs(10);
@@ -512,6 +667,28 @@ mod tests {
         vars.into_iter()
             .flat_map(|(k, v)| format!("{k}={v}\0").into_bytes())
             .collect()
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    #[test]
+    fn rejected_start_gate_is_a_fixed_equal_length_line() {
+        assert_ne!(APP_SERVER_WRONG_START_GATE, APP_SERVER_START_GATE);
+        assert_eq!(
+            APP_SERVER_WRONG_START_GATE.len(),
+            APP_SERVER_START_GATE.len()
+        );
+        assert_eq!(APP_SERVER_WRONG_START_GATE.last(), Some(&b'\n'));
+        assert!(
+            !APP_SERVER_WRONG_START_GATE[..APP_SERVER_WRONG_START_GATE.len() - 1].contains(&b'\n')
+        );
+        assert_eq!(
+            TrustedProbeHelperMode::RejectGate.argument(),
+            GATE_REJECTION_PROBE_CHILD_ARGUMENT
+        );
+        assert_ne!(
+            TrustedProbeHelperMode::RejectGate.argument(),
+            TrustedProbeHelperMode::AppServer.argument()
+        );
     }
 
     #[test]

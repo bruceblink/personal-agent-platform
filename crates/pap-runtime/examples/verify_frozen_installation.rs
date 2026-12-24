@@ -16,7 +16,9 @@ mod linux {
     use pap_runtime::harness::{
         app_server_launch::{
             APP_SERVER_ARGS, APP_SERVER_CODEX_HOME, APP_SERVER_CWD, APP_SERVER_ENV,
-            APP_SERVER_PATH, APP_SERVER_START_GATE,
+            APP_SERVER_GATE_REJECTED_MARKER, APP_SERVER_PATH, APP_SERVER_REJECTED_GATE_EXIT,
+            APP_SERVER_START_GATE, FIXED_APP_SERVER_CHILD_ARGUMENT,
+            GATE_REJECTION_PROBE_CHILD_ARGUMENT,
         },
         child_profile::{apply_fixed_app_server_probe_child_profile, SyntheticProfileError},
         loopback::LoopbackScope,
@@ -98,7 +100,10 @@ mod linux {
 
     #[cfg(feature = "trusted-app-server-probe")]
     fn fixed_app_server_child(args: &[std::ffi::OsString]) -> ExitCode {
-        if args.len() != 3 || args[0] != "--fixed-app-server-child" {
+        let reject_gate_probe = args
+            .first()
+            .is_some_and(|arg| arg == GATE_REJECTION_PROBE_CHILD_ARGUMENT);
+        if args.len() != 3 || (args[0] != FIXED_APP_SERVER_CHILD_ARGUMENT && !reject_gate_probe) {
             eprintln!("fixed App Server helper rejected its fixed entry arguments");
             return ExitCode::from(2);
         }
@@ -140,7 +145,15 @@ mod linux {
         }
         if gate != APP_SERVER_START_GATE {
             eprintln!("fixed App Server start gate mismatch");
-            return ExitCode::from(7);
+            if reject_gate_probe {
+                eprintln!("{APP_SERVER_GATE_REJECTED_MARKER}");
+            }
+            return ExitCode::from(APP_SERVER_REJECTED_GATE_EXIT);
+        }
+        if reject_gate_probe {
+            // The rejection-only mode never reaches CODEX_HOME creation or exec.
+            eprintln!("fixed App Server gate rejection probe received the valid gate");
+            return ExitCode::from(8);
         }
         if let Err(error) = std::fs::create_dir(APP_SERVER_CODEX_HOME) {
             eprintln!(
@@ -822,10 +835,9 @@ mod linux {
     pub fn main() -> ExitCode {
         let args: Vec<_> = std::env::args_os().skip(1).collect();
         #[cfg(feature = "trusted-app-server-probe")]
-        if args
-            .first()
-            .is_some_and(|arg| arg == "--fixed-app-server-child")
-        {
+        if args.first().is_some_and(|arg| {
+            arg == FIXED_APP_SERVER_CHILD_ARGUMENT || arg == GATE_REJECTION_PROBE_CHILD_ARGUMENT
+        }) {
             return fixed_app_server_child(&args);
         }
         if args.len() != 4 {
