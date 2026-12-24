@@ -9,10 +9,24 @@ use super::fd_boundary::{
 use super::namespace::SupervisorScope;
 use super::namespace::{current_procfs, proc_directory, NamespaceError};
 use super::root_scope::{FrozenExecutableView, MountAllowlistError, RootScope};
+#[cfg(feature = "trusted-app-server-probe")]
+use super::{
+    loopback::LoopbackScope,
+    namespace::NamespaceSnapshot,
+    owned_child::{ChildError, DirectChildState, OwnedDirectChild},
+    root_scope::OuterRoot,
+    transport::{StdioTransport, TransportError, TransportLimits},
+};
 use rustix::fs::{fstat, fstatfs, openat2, FileType, Mode, OFlags, ResolveFlags, PROC_SUPER_MAGIC};
 use rustix::io::Errno;
 use std::{ffi::OsStr, path::Path, process::Command};
 use std::{fs::File, io, io::Read, os::fd::OwnedFd};
+#[cfg(feature = "trusted-app-server-probe")]
+use std::{
+    process::Stdio,
+    thread,
+    time::{Duration, Instant},
+};
 
 pub const APP_SERVER_PATH: &str = "/opt/pap-exec/bin/codex";
 pub const APP_SERVER_CWD: &str = "/work";
@@ -27,6 +41,10 @@ pub const APP_SERVER_ENV: [(&str, &str); 5] = [
     ("TMPDIR", "/work"),
 ];
 const MAX_RECORD_BYTES: usize = 4096;
+#[cfg(feature = "trusted-app-server-probe")]
+const TRUSTED_LAUNCHER_PATH: &str = "/work/.pap-app-server-launcher";
+#[cfg(feature = "trusted-app-server-probe")]
+pub const APP_SERVER_START_GATE: &[u8] = b"{\"pap/launcherStart\":true}\n";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LaunchProfileError {
@@ -62,6 +80,14 @@ pub enum LaunchPreparationError {
     ArgumentsMismatch,
     EnvironmentMismatch,
     WorkingDirectoryMismatch,
+    #[cfg(feature = "trusted-app-server-probe")]
+    Spawn(io::ErrorKind),
+    #[cfg(feature = "trusted-app-server-probe")]
+    Child(ChildError),
+    #[cfg(feature = "trusted-app-server-probe")]
+    Transport(TransportError),
+    #[cfg(feature = "trusted-app-server-probe")]
+    UnexpectedLauncherOutput,
 }
 
 /// Opaque fixed App Server command and its prepared parent stdio half.
@@ -72,6 +98,8 @@ pub enum LaunchPreparationError {
 pub struct PreparedAppServerCommand<'scope, 'binding, 'mount, 'layout> {
     command: Command,
     parent: PreparedParentStdio,
+    #[cfg(feature = "trusted-app-server-probe")]
+    child_stdio: [Stdio; 3],
     scope: &'scope SupervisorScope,
     root: &'scope RootScope,
     view: &'scope FrozenExecutableView<'binding, 'mount, 'layout>,
@@ -131,14 +159,23 @@ impl<'scope, 'binding, 'mount, 'layout>
     ) -> Result<Self, LaunchPreparationError> {
         view.recheck(scope, root)
             .map_err(LaunchPreparationError::FrozenView)?;
-        let (parent, [input, output, errors]) = PreparedStdio::prepare(scope)
+        let (parent, child_stdio) = PreparedStdio::prepare(scope)
             .and_then(|prepared| prepared.into_handoff(scope))
             .map_err(LaunchPreparationError::Stdio)?;
-        let mut command = fixed_command();
-        command.stdin(input).stdout(output).stderr(errors);
+        #[cfg(feature = "trusted-app-server-probe")]
+        let (command, child_stdio) = (fixed_command(), child_stdio);
+        #[cfg(not(feature = "trusted-app-server-probe"))]
+        let command = {
+            let [input, output, errors] = child_stdio;
+            let mut command = fixed_command();
+            command.stdin(input).stdout(output).stderr(errors);
+            command
+        };
         let prepared = Self {
             command,
             parent,
+            #[cfg(feature = "trusted-app-server-probe")]
+            child_stdio,
             scope,
             root,
             view,
@@ -163,6 +200,141 @@ impl<'scope, 'binding, 'mount, 'layout>
         self.view
             .recheck(self.scope, self.root)
             .map_err(LaunchPreparationError::FrozenView)
+    }
+
+    /// Launch only from the reviewed, main-only Linux acceptance probe. The
+    /// feature-gated helper applies the existing synthetic child profile,
+    /// waits for parent profile/stdio verification, then execs this fixed
+    /// App Server. This is not a production spawn API or arbitrary command
+    /// surface.
+    #[cfg(feature = "trusted-app-server-probe")]
+    #[doc(hidden)]
+    pub fn launch_trusted_probe(
+        self,
+        baseline: NamespaceSnapshot,
+        outer: OuterRoot,
+        network: &LoopbackScope,
+        limits: TransportLimits,
+    ) -> Result<(OwnedDirectChild, StdioTransport), LaunchPreparationError> {
+        self.recheck()?;
+        let Self {
+            command: _command,
+            parent,
+            child_stdio,
+            scope,
+            root,
+            view,
+        } = self;
+        let namespace_record = baseline.to_handoff_record();
+        let outer_root_record = outer.to_handoff_record();
+        let [input, output, errors] = child_stdio;
+        let mut launcher = Command::new(TRUSTED_LAUNCHER_PATH);
+        launcher
+            .args([
+                "--fixed-app-server-child",
+                namespace_record.as_str(),
+                outer_root_record.as_str(),
+            ])
+            .env_clear()
+            .current_dir(APP_SERVER_CWD)
+            .stdin(input)
+            .stdout(output)
+            .stderr(errors);
+        let child = launcher
+            .spawn()
+            .map_err(|error| LaunchPreparationError::Spawn(error.kind()))?;
+        let mut owner = match OwnedDirectChild::adopt(child) {
+            Ok(owner) => owner,
+            Err(failure) => {
+                let reason = failure.reason;
+                let mut original_child = failure.child;
+                let already_exited = match original_child.try_wait() {
+                    Ok(Some(_)) => true,
+                    Ok(None) => false,
+                    Err(error) => {
+                        let _ = original_child.kill();
+                        let _ = original_child.wait();
+                        return Err(LaunchPreparationError::Spawn(error.kind()));
+                    }
+                };
+                if !already_exited {
+                    let _ = original_child.kill();
+                    if let Err(error) = original_child.wait() {
+                        return Err(LaunchPreparationError::Spawn(error.kind()));
+                    }
+                }
+                return Err(LaunchPreparationError::Child(reason));
+            }
+        };
+        std::fs::remove_file(TRUSTED_LAUNCHER_PATH)
+            .map_err(|error| LaunchPreparationError::Spawn(error.kind()))?;
+        verify_supervisor_inheritance(scope).map_err(LaunchPreparationError::Stdio)?;
+
+        // The helper pauses before exec so the parent can observe its fixed
+        // kernel profile and bind the exact three prepared pipe identities.
+        let profile_deadline = Instant::now() + Duration::from_secs(5);
+        let mut last_profile_error = ChildError::NotRunning;
+        loop {
+            if owner.state() != DirectChildState::Running {
+                return Err(LaunchPreparationError::Child(last_profile_error));
+            }
+            match owner.verify_fixed_profile(scope) {
+                Ok(()) => break,
+                Err(error) => {
+                    last_profile_error = error;
+                    if Instant::now() >= profile_deadline {
+                        return Err(LaunchPreparationError::Child(last_profile_error));
+                    }
+                    thread::sleep(Duration::from_millis(10));
+                }
+            }
+        }
+
+        let mut transport = owner
+            .take_prepared_transport(scope, parent, limits)
+            .map_err(LaunchPreparationError::Child)?;
+        owner
+            .verify_stdio_boundary(scope, &transport)
+            .map_err(LaunchPreparationError::Child)?;
+        transport
+            .enqueue(APP_SERVER_START_GATE.to_vec())
+            .map_err(LaunchPreparationError::Transport)?;
+        let gate_deadline = Instant::now() + Duration::from_secs(5);
+        while transport.pending_bytes() != 0 {
+            if Instant::now() >= gate_deadline {
+                return Err(LaunchPreparationError::Transport(
+                    TransportError::DeadlineExceeded,
+                ));
+            }
+            let batch = transport
+                .pump()
+                .map_err(LaunchPreparationError::Transport)?;
+            if batch.stdout_eof || batch.stderr_eof || !batch.frames.is_empty() {
+                return Err(LaunchPreparationError::UnexpectedLauncherOutput);
+            }
+        }
+
+        let launch_deadline = Instant::now() + Duration::from_secs(10);
+        let mut last_launch_error = ChildError::NotRunning;
+        loop {
+            if owner.state() != DirectChildState::Running {
+                return Err(LaunchPreparationError::Child(last_launch_error));
+            }
+            match owner.verify_fixed_app_server_launch(scope, root, network, view) {
+                Ok(()) => break,
+                Err(error) => {
+                    last_launch_error = error;
+                    if Instant::now() >= launch_deadline {
+                        return Err(LaunchPreparationError::Child(last_launch_error));
+                    }
+                    thread::sleep(Duration::from_millis(10));
+                }
+            }
+        }
+        owner
+            .verify_stdio_boundary(scope, &transport)
+            .map_err(LaunchPreparationError::Child)?;
+        Ok((owner, transport))
     }
 }
 

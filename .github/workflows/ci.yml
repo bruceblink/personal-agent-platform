@@ -171,10 +171,11 @@ jobs:
 
 
   # Reviewed main only; a separate disposable runner tests a private bounded
-  # tmpfs using the actual Rust staging and mount-view APIs. No package
-  # executable is launched. Keep the historical protocol job unchanged.
+  # tmpfs using the actual Rust staging and mount-view APIs, then starts one
+  # fixed no-account App Server for initialize/initialized and EOF acceptance.
+  # Keep the historical protocol job unchanged.
   pinned-package-mount:
-    name: Pinned package / read-only mount acceptance
+    name: Pinned package / trusted App Server launch acceptance
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -187,14 +188,27 @@ jobs:
         with:
           persist-credentials: false
       - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.100.1 --profile minimal
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup target add x86_64-unknown-linux-musl --toolchain 1.100.1
+          sudo apt-get update
+          sudo apt-get install --yes musl-tools
       - name: Build reviewed probe without privileges
         shell: bash
         run: |
           cargo fetch --locked
           cargo build -p pap-runtime --example verify_staged_mount --locked --offline
           cargo build -p pap-runtime --example verify_namespace_scope --locked --offline
-          cargo build -p pap-runtime --example verify_frozen_installation --locked --offline
+          cargo clippy -p pap-runtime --all-targets --features trusted-app-server-probe --locked --offline -- -D warnings
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc \
+            cargo build -p pap-runtime --example verify_frozen_installation \
+              --features trusted-app-server-probe --target x86_64-unknown-linux-musl --locked --offline
+          frozen_probe=target/x86_64-unknown-linux-musl/debug/examples/verify_frozen_installation
+          test -x "$frozen_probe"
+          if readelf -l "$frozen_probe" | grep -q INTERP; then
+            echo 'frozen App Server launcher probe is not static' >&2
+            exit 1
+          fi
           cargo build -p pap-runtime --example verify_loopback_topology --locked --offline
           cargo build -p pap-runtime --example verify_synthetic_entry --locked --offline
           bash scripts/build_synthetic_entry_fixture.sh "$RUNNER_TEMP/pap-synthetic-entry-fixture"
@@ -239,7 +253,7 @@ jobs:
             /bin/bash scripts/frozen_installation_probe.sh \
             "$RUNNER_TEMP/pap-package-mount/codex.tar.gz" \
             "$PWD/target/debug/examples/verify_namespace_scope" \
-            "$PWD/target/debug/examples/verify_frozen_installation"
+            "$PWD/target/x86_64-unknown-linux-musl/debug/examples/verify_frozen_installation"
       - name: Verify actual private loopback-only network topology
         shell: bash
         run: |

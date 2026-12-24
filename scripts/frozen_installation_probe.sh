@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Trusted reviewed-main disposable CI only. Never starts a package executable.
+# Trusted reviewed-main disposable CI only. Starts one fixed no-account App Server smoke probe.
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 077
@@ -37,6 +37,7 @@ timeout --signal=TERM --kill-after=5s 180s \
         chown 65534:65534 "$root/work"
         mount -t tmpfs -o mode=0700,size=768m,nr_inodes=128,nosuid,nodev,noexec tmpfs "$root/opt/codex-package"
         mount -t proc -o nosuid,nodev,noexec proc "$root/proc"
+        ip link set lo up
         exec "$binary" "$archive" "$root" "$baseline" "$outer"
     ' _ "$archive" "$binary" "$scope" "$state" "$baseline" "$outer"
 [[ -z $(ls -A -- "$state/root") ]]

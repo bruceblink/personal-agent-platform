@@ -276,6 +276,11 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 现有 `codex_protocol_isolated.sh` 使用独立 Python `Popen` 验证正式包、本地合成模型及 `initialize`/`initialized`，不使用账户或密钥；它不经过 Rust `PreparedAppServerCommand`、`OwnedDirectChild` 或冻结执行视图，不能代替下一切片的集成验收。
 
+下一 PAP 切片（代码前固定范围、验收和回滚）：
+- 范围：仅增加 feature-gated、main-only Linux acceptance launcher。它用本工程静态探针二进制作为固定一次性 helper；helper 在现有私有 namespace/冻结 root 中应用既有 UID/GID、能力、NoNewPrivs 和 per-process 限额后，等待父监督器完成实际 profile/stdio 核验，再通过固定参数和清洁五项环境 exec 只读执行视图中的 App Server。Rust 父端必须经 `PreparedAppServerCommand`、`OwnedDirectChild` 和 `StdioTransport` 启动，核验实际固定 inode、argv、environment、cwd、进程身份与三条匿名 stdio 管道；只做无账户 `initialize`/`initialized`，EOF 后要求双流排空且直接子进程自然退出 0。拒绝任意程序、路径、argv、环境、工具调用、模型请求和宿主凭据；原发行包继续 readonly/noexec。
+- 验收：Sprite stable 1.100.1 下 fmt、workspace check、严格 Clippy 与 feature-enabled Linux target Clippy 通过；main-only Linux privileged job 下载并校验现有 pinned release，在冻结安装探针中实际启动上述固定入口，确认 profile/身份/stdio、初始化、EOF、双流排空及直接 wait，并保留原有 mount、namespace、profile、FD 和 PAP_SYNTHETIC_REJECTION_REAP 标记。常规 Rust CI 全平台测试通过。实际启动结果仅证明本固定合成用例，不证明任意运行、真实账号/模型、持续隔离、完整后代树回收或 S4-B 关闭。
+- 回滚：移除此 feature、固定 helper/transport 启动入口、探针子模式、目标构建/CI 命令及本候选记录；保留既有固定准备合同与全部旧特权门禁。不得回滚已有接受的前置子切片。
+
 2026-12-15：PAP [PR #75](https://github.com/bruceblink/personal-agent-platform/pull/75) 已 Rebase 合并为 `8aae45945ce4972b804481fa58770393b9c43c1c`，受测树一致；[主线 Rust CI 49302251127](https://github.com/bruceblink/personal-agent-platform/actions/runs/49302251127) 五项通过，[真实特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49302251127/job/151697334619) 已实际出现 PAP_NATIVE_SYNTHETIC_EXEC_FD=PASS 及既有标记，关闭固定合成执行描述符子切片。Desktop CI 按既有 examples 路径规则未触发，不计为通过。Ramag PR #80 保持已验收基线；PR #81 的 macOS 作业已取消并单独重新执行，未关闭验收。
 
 本轮 PAP 候选：固定错误 inode 运行时拒绝后保持 stdin 打开，经原 OwnedDirectChild 的 pidfd 显式停止并实际消费信号退出，再有界排空；正例仍正常 EOF 退出。预检与正常结束失败保留原错误，清理未确认附加错误，不恢复授权。四个普通回归覆盖信号回收、原错误、正常退出仍失败和竞争等待者造成所有权丢失。私有 example 模块，不变更生产 API/依赖/CI。Sprite fmt、Workspace Check、严格 Clippy 与 diff 已复验；新 PAP_SYNTHETIC_REJECTION_REAP 实际标记待主线 CI。完整 S4-B、持续隔离和整树回收不关闭，详见[合成身份验收](PHASE-1-S4-B-SYNTHETIC-FROZEN-IDENTITY-ACCEPTANCE.md)。

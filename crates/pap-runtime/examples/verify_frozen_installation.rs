@@ -12,6 +12,17 @@ mod linux {
     use pap_runtime::harness::root_scope::{
         FrozenPackageMount, MountAllowlistError, OuterRoot, RootScope,
     };
+    #[cfg(feature = "trusted-app-server-probe")]
+    use pap_runtime::harness::{
+        app_server_launch::{
+            APP_SERVER_ARGS, APP_SERVER_CWD, APP_SERVER_ENV, APP_SERVER_PATH, APP_SERVER_START_GATE,
+        },
+        child_profile::apply_fixed_synthetic_child_profile,
+        loopback::LoopbackScope,
+        owned_child::{DirectChildExit, DirectChildState, OwnedDirectChild},
+        transport::{StdioTransport, TransportLimits},
+        CodexHandshake, HandshakeStage,
+    };
     use rustix::fs::{
         fstatfs, fstatvfs, open, openat, statx, AtFlags, Mode, OFlags, StatVfsMountFlags,
         StatxAttributes, StatxFlags,
@@ -24,6 +35,14 @@ mod linux {
         os::fd::OwnedFd,
         path::Path,
         process::ExitCode,
+    };
+    #[cfg(feature = "trusted-app-server-probe")]
+    use std::{
+        io::Read,
+        os::unix::fs::PermissionsExt,
+        os::unix::process::CommandExt,
+        process::Command,
+        time::{Duration, Instant},
     };
 
     fn directory(path: &Path) -> Result<OwnedFd, Errno> {
@@ -73,6 +92,146 @@ mod linux {
             run_mount(&["-o", "remount,bind,ro,nosuid,nodev,exec", &target])?;
         }
         Ok(())
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn install_static_launcher(target: &Path) -> Result<(), Box<dyn std::error::Error>> {
+        let launcher = target.join("work/.pap-app-server-launcher");
+        if launcher.exists() {
+            return Err("fixed App Server launcher destination already exists".into());
+        }
+        let copied = fs::copy(std::env::current_exe()?, &launcher)?;
+        if copied == 0 {
+            return Err("static App Server launcher copy is empty".into());
+        }
+        fs::set_permissions(&launcher, fs::Permissions::from_mode(0o555))?;
+        Ok(())
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn fixed_app_server_child(args: &[std::ffi::OsString]) -> ExitCode {
+        if args.len() != 3 || args[0] != "--fixed-app-server-child" {
+            eprintln!("fixed App Server helper rejected its fixed entry arguments");
+            return ExitCode::from(2);
+        }
+        let (Some(namespace), Some(outer_root)) = (args[1].to_str(), args[2].to_str()) else {
+            eprintln!("fixed App Server helper rejected its scope record");
+            return ExitCode::from(2);
+        };
+        let result = (|| -> Result<(), Box<dyn std::error::Error>> {
+            let baseline = NamespaceSnapshot::from_trusted_handoff(namespace)
+                .map_err(|error| format!("fixed App Server namespace: {error:?}"))?;
+            let outer = OuterRoot::from_trusted_handoff(outer_root)
+                .map_err(|error| format!("fixed App Server root: {error:?}"))?;
+            apply_fixed_synthetic_child_profile(baseline, outer)
+                .map_err(|error| format!("fixed App Server child profile: {error:?}"))?;
+            let mut gate = vec![0; APP_SERVER_START_GATE.len()];
+            std::io::stdin().read_exact(&mut gate)?;
+            if gate != APP_SERVER_START_GATE {
+                return Err("fixed App Server start gate mismatch".into());
+            }
+            let mut app_server = Command::new(APP_SERVER_PATH);
+            app_server
+                .args(APP_SERVER_ARGS)
+                .env_clear()
+                .envs(APP_SERVER_ENV)
+                .current_dir(APP_SERVER_CWD);
+            let error = app_server.exec();
+            Err(format!("fixed App Server exec failed: {:?}", error.kind()).into())
+        })();
+        match result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        }
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn initialize_app_server(
+        transport: &mut StdioTransport,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut handshake = CodexHandshake::new(1)
+            .map_err(|error| format!("App Server handshake limits: {error:?}"))?;
+        let initialize = handshake
+            .initialize()
+            .map_err(|error| format!("App Server initialize encode: {error:?}"))?;
+        transport
+            .enqueue(initialize)
+            .map_err(|error| format!("App Server initialize send: {error:?}"))?;
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            if Instant::now() >= deadline {
+                return Err("App Server initialize deadline exceeded".into());
+            }
+            let batch = transport
+                .pump()
+                .map_err(|error| format!("App Server initialize receive: {error:?}"))?;
+            if batch.stdout_eof || batch.stderr_eof {
+                return Err("App Server closed a stream during initialize".into());
+            }
+            for frame in batch.frames {
+                handshake
+                    .accept_reply(&frame)
+                    .map_err(|error| format!("App Server initialize reply: {error:?}"))?;
+            }
+            if handshake.stage() == HandshakeStage::SendInitialized {
+                let initialized = handshake
+                    .initialized()
+                    .map_err(|error| format!("App Server initialized encode: {error:?}"))?;
+                transport
+                    .enqueue(initialized)
+                    .map_err(|error| format!("App Server initialized send: {error:?}"))?;
+                break;
+            }
+        }
+        while transport.pending_bytes() != 0 {
+            if Instant::now() >= deadline {
+                return Err("App Server initialized write deadline exceeded".into());
+            }
+            let batch = transport
+                .pump()
+                .map_err(|error| format!("App Server initialized write: {error:?}"))?;
+            if batch.stdout_eof || batch.stderr_eof || !batch.frames.is_empty() {
+                return Err("unexpected App Server output during initialized".into());
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn finish_app_server(
+        owner: &mut OwnedDirectChild,
+        transport: &mut StdioTransport,
+    ) -> Result<DirectChildExit, Box<dyn std::error::Error>> {
+        transport
+            .close_input()
+            .map_err(|error| format!("App Server input EOF: {error:?}"))?;
+        let drain_deadline = Instant::now() + Duration::from_secs(15);
+        while !transport.is_drained() {
+            if Instant::now() >= drain_deadline {
+                return Err("App Server output drain deadline exceeded".into());
+            }
+            let batch = transport
+                .pump()
+                .map_err(|error| format!("App Server output drain: {error:?}"))?;
+            if !batch.frames.is_empty() {
+                return Err("unexpected App Server protocol output after EOF".into());
+            }
+        }
+        let wait_deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            match owner
+                .poll_exit(Duration::from_millis(50))
+                .map_err(|error| format!("App Server direct-child wait: {error:?}"))?
+            {
+                DirectChildState::Reaped(exit) => return Ok(exit),
+                DirectChildState::Running | DirectChildState::StopRequested
+                    if Instant::now() < wait_deadline => {}
+                other => return Err(format!("App Server exit was not confirmed: {other:?}").into()),
+            }
+        }
     }
 
     fn probe(
@@ -153,6 +312,8 @@ mod linux {
             return Err("unexpected prepared modes".into());
         }
         create_exec_view(&package_path)?;
+        #[cfg(feature = "trusted-app-server-probe")]
+        install_static_launcher(target)?;
 
         // No path to the old root is needed after this transition. The
         // package's typed retained fd remains attached to the same mount.
@@ -182,6 +343,9 @@ mod linux {
         exec_view
             .recheck(&scope, &root)
             .map_err(|e| format!("fixed execution view recheck: {e:?}"))?;
+        #[cfg(feature = "trusted-app-server-probe")]
+        let network = LoopbackScope::verify_current(&scope)
+            .map_err(|error| format!("loopback scope: {error:?}"))?;
         println!("PAP_FROZEN_EXEC_VIEW=PASS original_package_noexec=true alias_root_noexec=true fixed_files_exec=3 all_files_readonly=true");
         println!("PAP_FROZEN_EXECUTABLE_PROFILE=PASS entries=3 noexec=true");
         let package = directory(Path::new("/opt/codex-package"))?;
@@ -334,12 +498,56 @@ mod linux {
         verify_supervisor_inheritance(&scope)
             .map_err(|e| format!("supervisor FD recheck after command drop: {e:?}"))?;
         println!("PAP_FIXED_APP_SERVER_COMMAND=PASS fixed_path=true exact_argv=true explicit_env=true fixed_cwd=true prepared_stdio=true no_spawn=true");
+
+        #[cfg(feature = "trusted-app-server-probe")]
+        {
+            exec_view
+                .recheck(&scope, &root)
+                .map_err(|error| format!("App Server prelaunch view: {error:?}"))?;
+            let prepared = PreparedAppServerCommand::prepare(&scope, &root, &exec_view)
+                .map_err(|error| format!("App Server launch preparation: {error:?}"))?;
+            let limits = TransportLimits {
+                wall_time: Duration::from_secs(30),
+                stderr_bytes: 64 * 1024,
+                ..TransportLimits::default()
+            };
+            let (mut owner, mut transport) = prepared
+                .launch_trusted_probe(baseline, outer, &network, limits)
+                .map_err(|error| format!("fixed App Server launch: {error:?}"))?;
+            owner
+                .verify_fixed_app_server_launch(&scope, &root, &network, &exec_view)
+                .map_err(|error| format!("fixed App Server running image: {error:?}"))?;
+            owner
+                .verify_stdio_boundary(&scope, &transport)
+                .map_err(|error| format!("App Server startup stdio: {error:?}"))?;
+            initialize_app_server(&mut transport)?;
+            owner
+                .verify_fixed_app_server_launch(&scope, &root, &network, &exec_view)
+                .map_err(|error| format!("fixed App Server post-initialize image: {error:?}"))?;
+            let exit = finish_app_server(&mut owner, &mut transport)?;
+            if exit != DirectChildExit::Exited(0) {
+                return Err(format!("App Server did not exit successfully: {exit:?}").into());
+            }
+            exec_view
+                .recheck(&scope, &root)
+                .map_err(|error| format!("App Server final execution view: {error:?}"))?;
+            verify_supervisor_inheritance(&scope)
+                .map_err(|error| format!("App Server final supervisor FD boundary: {error:?}"))?;
+            println!("PAP_TRUSTED_APP_SERVER_START=PASS fixed_image=true exact_argv=true explicit_env=true fixed_cwd=true profile_verified=true stdio_verified=true initialize_initialized=true account_free=true model_request=false tools=false eof=true streams_drained=true direct_child_reaped=true exit=0");
+        }
         println!("PAP_FROZEN_PACKAGE_MOUNT=PASS entries=52 mounts=7 package_identity_bound=true original_noexec=true superblock_ro=true kernel_create_denied=EROFS replacement_rejected=true extra_root_entry_rejected=true root_budget_verified=true recovery_verified=true host_usr_absent=true");
         Ok(())
     }
 
     pub fn main() -> ExitCode {
         let args: Vec<_> = std::env::args_os().skip(1).collect();
+        #[cfg(feature = "trusted-app-server-probe")]
+        if args
+            .first()
+            .is_some_and(|arg| arg == "--fixed-app-server-child")
+        {
+            return fixed_app_server_child(&args);
+        }
         if args.len() != 4 {
             eprintln!("usage: verify_frozen_installation <trusted-archive> <private-root> <namespace-record> <outer-root-record>");
             return ExitCode::from(2);
