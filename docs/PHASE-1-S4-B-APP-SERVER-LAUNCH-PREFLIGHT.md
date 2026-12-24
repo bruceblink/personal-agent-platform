@@ -43,6 +43,17 @@ Sprite pap-phase0、Rust 1.100.1：`cargo fmt --all -- --check`、`cargo test --
 
 Sprite `pap-phase0`、Rust 1.100.1：fmt、workspace all-target check、默认 Clippy、feature Clippy、feature 库测试 192 项、例程测试 2 项及 `git diff --check` 全部通过。负向场景只验证固定 acceptance helper 的拒绝和回收；不增加生产 spawn API、不提供任意参数/路径/环境，不证明产品级 Launcher、持续隔离或任意进程树回收。完整 S4-B/J1-A 继续开放。
 
+## 后续生产 supervisor 的合同冻结门槛（开放）
+
+生产 Linux supervisor 的代码切片开始前，需先由所有者冻结以下可验收合同；现有 ADR 与固定 acceptance probe 尚未确定其全部数值和失败边界：
+
+1. **可信启动边界**：Worker/Launcher 安装身份、入口与版本来源；固定 UID/GID、私有 namespace、root/cwd 和完整 FD 清单的构造/复核顺序。
+2. **生命周期状态机**：protocol event、interrupt acknowledgement、turn terminal、直接 child exit、stdout/stderr EOF、deadline 与 cancellation/completion race 的状态转换；无法证明停止或回收时必须保留 `OutcomeUnknown`，不得报告 `Cancelled`。
+3. **预算与强制方式**：单调总 deadline、stdout/stderr 与单帧上限、aggregate CPU/memory/PID/FD 限额及实际 enforcing mechanism；不要把 per-process RLIMIT 或当前 probe 默认值当作 aggregate 合同。
+4. **完整回收证明**：唯一实际 reaper 的权限与所有权，受控后代的终止/wait 顺序，双流关闭、PID namespace census/空集检查，以及何时可发布成功/取消结果。Custodian/Guardian 角色失联时如何失败关闭也需明确。
+
+这些合同冻结后，才能把固定 helper smoke 拆成生产 supervisor 的最小受控启动切片；feature-only probe、PID namespace 时点 census 或单次直接 child wait 均不能替代完整后代回收证据。
+
 
 ## 2026-12-13：管道移交验收与固定命令准备候选
 
