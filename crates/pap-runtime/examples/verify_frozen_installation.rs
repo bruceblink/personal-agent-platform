@@ -103,34 +103,42 @@ mod linux {
             eprintln!("fixed App Server helper rejected its scope record");
             return ExitCode::from(2);
         };
-        let result = (|| -> Result<(), Box<dyn std::error::Error>> {
-            let baseline = NamespaceSnapshot::from_trusted_handoff(namespace)
-                .map_err(|error| format!("fixed App Server namespace: {error:?}"))?;
-            let outer = OuterRoot::from_trusted_handoff(outer_root)
-                .map_err(|error| format!("fixed App Server root: {error:?}"))?;
-            apply_fixed_synthetic_child_profile(baseline, outer)
-                .map_err(|error| format!("fixed App Server child profile: {error:?}"))?;
-            let mut gate = vec![0; APP_SERVER_START_GATE.len()];
-            std::io::stdin().read_exact(&mut gate)?;
-            if gate != APP_SERVER_START_GATE {
-                return Err("fixed App Server start gate mismatch".into());
-            }
-            let mut app_server = Command::new(APP_SERVER_PATH);
-            app_server
-                .args(APP_SERVER_ARGS)
-                .env_clear()
-                .envs(APP_SERVER_ENV)
-                .current_dir(APP_SERVER_CWD);
-            let error = app_server.exec();
-            Err(format!("fixed App Server exec failed: {:?}", error.kind()).into())
-        })();
-        match result {
-            Ok(()) => ExitCode::SUCCESS,
+        let baseline = match NamespaceSnapshot::from_trusted_handoff(namespace) {
+            Ok(baseline) => baseline,
             Err(error) => {
-                eprintln!("{error}");
-                ExitCode::FAILURE
+                eprintln!("fixed App Server namespace: {error:?}");
+                return ExitCode::from(3);
             }
+        };
+        let outer = match OuterRoot::from_trusted_handoff(outer_root) {
+            Ok(outer) => outer,
+            Err(error) => {
+                eprintln!("fixed App Server root: {error:?}");
+                return ExitCode::from(4);
+            }
+        };
+        if let Err(error) = apply_fixed_synthetic_child_profile(baseline, outer) {
+            eprintln!("fixed App Server child profile: {error:?}");
+            return ExitCode::from(5);
         }
+        let mut gate = vec![0; APP_SERVER_START_GATE.len()];
+        if let Err(error) = std::io::stdin().read_exact(&mut gate) {
+            eprintln!("fixed App Server start gate read: {:?}", error.kind());
+            return ExitCode::from(6);
+        }
+        if gate != APP_SERVER_START_GATE {
+            eprintln!("fixed App Server start gate mismatch");
+            return ExitCode::from(7);
+        }
+        let mut app_server = Command::new(APP_SERVER_PATH);
+        app_server
+            .args(APP_SERVER_ARGS)
+            .env_clear()
+            .envs(APP_SERVER_ENV)
+            .current_dir(APP_SERVER_CWD);
+        let error = app_server.exec();
+        eprintln!("fixed App Server exec failed: {:?}", error.kind());
+        ExitCode::from(8)
     }
 
     #[cfg(feature = "trusted-app-server-probe")]

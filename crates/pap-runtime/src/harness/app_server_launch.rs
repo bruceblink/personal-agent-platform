@@ -13,7 +13,7 @@ use super::root_scope::{FrozenExecutableView, MountAllowlistError, RootScope};
 use super::{
     loopback::LoopbackScope,
     namespace::NamespaceSnapshot,
-    owned_child::{ChildError, DirectChildState, OwnedDirectChild},
+    owned_child::{ChildError, DirectChildExit, DirectChildState, OwnedDirectChild},
     root_scope::OuterRoot,
     transport::{StdioTransport, TransportError, TransportLimits},
 };
@@ -84,6 +84,8 @@ pub enum LaunchPreparationError {
     Spawn(io::ErrorKind),
     #[cfg(feature = "trusted-app-server-probe")]
     Child(ChildError),
+    #[cfg(feature = "trusted-app-server-probe")]
+    ChildExited(DirectChildExit),
     #[cfg(feature = "trusted-app-server-probe")]
     Transport(TransportError),
     #[cfg(feature = "trusted-app-server-probe")]
@@ -273,8 +275,12 @@ impl<'scope, 'binding, 'mount, 'layout>
         let profile_deadline = Instant::now() + Duration::from_secs(5);
         let mut last_profile_error = ChildError::NotRunning;
         loop {
-            if owner.state() != DirectChildState::Running {
-                return Err(LaunchPreparationError::Child(last_profile_error));
+            let state = owner.state();
+            if state != DirectChildState::Running {
+                return Err(match state {
+                    DirectChildState::Reaped(exit) => LaunchPreparationError::ChildExited(exit),
+                    _ => LaunchPreparationError::Child(last_profile_error),
+                });
             }
             match owner.verify_fixed_profile(scope) {
                 Ok(()) => break,
@@ -315,8 +321,12 @@ impl<'scope, 'binding, 'mount, 'layout>
         let launch_deadline = Instant::now() + Duration::from_secs(10);
         let mut last_launch_error = ChildError::NotRunning;
         loop {
-            if owner.state() != DirectChildState::Running {
-                return Err(LaunchPreparationError::Child(last_launch_error));
+            let state = owner.state();
+            if state != DirectChildState::Running {
+                return Err(match state {
+                    DirectChildState::Reaped(exit) => LaunchPreparationError::ChildExited(exit),
+                    _ => LaunchPreparationError::Child(last_launch_error),
+                });
             }
             match owner.verify_fixed_app_server_launch(scope, root, network, view) {
                 Ok(()) => break,
