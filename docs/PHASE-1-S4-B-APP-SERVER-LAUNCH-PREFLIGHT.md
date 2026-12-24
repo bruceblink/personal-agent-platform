@@ -51,6 +51,8 @@ feature-only 固定启动 smoke 在 EOF、双流排空、直接 App Server child
 
 2026-12-24 10:39 UTC 更新：首次 Rust/macOS job [159365474665](https://github.com/bruceblink/personal-agent-platform/actions/runs/51563868012/job/159365474665) 最终取消。通过 GitHub Actions 仅重跑该 job 后，新 attempt job [159374208967](https://github.com/bruceblink/personal-agent-platform/actions/runs/51563868012/job/159374208967) 仍 queued；其余四个 Rust CI jobs、特权 census marker 和 Desktop CI #84 两平台保持成功。等待该重跑实际结束后再更新全平台验收状态。
 
+2026-12-24 10:51 UTC 更新：job [159374208967](https://github.com/bruceblink/personal-agent-platform/actions/runs/51563868012/job/159374208967) 后续被取消；GitHub 返回空 steps 且无 job log，说明它未开始执行。只重跑该 macOS job 后，新 job [159383123691](https://github.com/bruceblink/personal-agent-platform/actions/runs/51563868012/job/159383123691) 仍 queued。将其视为 hosted runner 未启动，不视为代码失败或通过；等实际开始后再更新验收状态。
+
 ## 后续生产 supervisor 的合同冻结门槛（开放）
 
 生产 Linux supervisor 的代码切片开始前，需先由所有者冻结以下可验收合同；现有 ADR 与固定 acceptance probe 尚未确定其全部数值和失败边界：
