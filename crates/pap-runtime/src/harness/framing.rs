@@ -7,8 +7,9 @@ use std::fmt;
 use super::ProtocolError;
 
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
-pub const MAX_STREAM_BYTES: usize = 4 * 1024 * 1024;
+pub const MAX_STREAM_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_STREAM_FRAMES: usize = 4096;
+const DEFAULT_STREAM_BYTES: usize = 4 * 1024 * 1024;
 const MAX_IDENTIFIER_BYTES: usize = 128;
 #[cfg(feature = "trusted-app-server-probe")]
 const TRUSTED_PROBE_INVALID_FRAME_PREVIEW_BYTES: usize = 512;
@@ -261,7 +262,7 @@ impl Default for DecodeLimits {
     fn default() -> Self {
         Self {
             frame_bytes: MAX_FRAME_BYTES,
-            stream_bytes: MAX_STREAM_BYTES,
+            stream_bytes: DEFAULT_STREAM_BYTES,
             frames: MAX_STREAM_FRAMES,
         }
     }

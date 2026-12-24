@@ -211,6 +211,7 @@ mod linux {
                         pending_bytes: 128,
                         pending_frames: 1,
                         total_input_bytes: 128,
+                        stdout_bytes: 128,
                         stderr_bytes: 128,
                         wall_time: Duration::from_secs(8),
                     },

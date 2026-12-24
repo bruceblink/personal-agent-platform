@@ -32,6 +32,8 @@ pub const APP_SERVER_PATH: &str = "/opt/pap-exec/bin/codex";
 pub const APP_SERVER_CWD: &str = "/work";
 pub const APP_SERVER_CODEX_HOME: &str = "/work/.codex";
 pub const APP_SERVER_ARGS: [&str; 3] = ["app-server", "--listen", "stdio://"];
+#[cfg(feature = "trusted-app-server-probe")]
+pub const MAX_TRUSTED_APP_SERVER_STARTUP_BUDGET: Duration = Duration::from_secs(30);
 // A fresh disposable work directory only; never copy the host environment,
 // home, credentials, proxy settings or model-provider configuration.
 pub const APP_SERVER_ENV: [(&str, &str); 5] = [
@@ -374,11 +376,11 @@ impl<'scope, 'binding, 'mount, 'layout>
     fn send_fixed_gate(
         transport: &mut StdioTransport,
         gate: TrustedProbeGate,
+        deadline: Instant,
     ) -> Result<(), LaunchPreparationError> {
         transport
             .enqueue(gate.bytes().to_vec())
             .map_err(LaunchPreparationError::Transport)?;
-        let deadline = Instant::now() + Duration::from_secs(5);
         while transport.pending_bytes() != 0 {
             if Instant::now() >= deadline {
                 return Err(LaunchPreparationError::Transport(
@@ -417,7 +419,12 @@ impl<'scope, 'binding, 'mount, 'layout>
         view.recheck(scope, root)
             .map_err(LaunchPreparationError::FrozenView)?;
 
-        Self::send_fixed_gate(&mut transport, TrustedProbeGate::RejectedStart)?;
+        let gate_deadline = Instant::now() + Duration::from_secs(5);
+        Self::send_fixed_gate(
+            &mut transport,
+            TrustedProbeGate::RejectedStart,
+            gate_deadline,
+        )?;
         transport
             .close_input()
             .map_err(LaunchPreparationError::Transport)?;
@@ -485,7 +492,9 @@ impl<'scope, 'binding, 'mount, 'layout>
     /// feature-gated helper applies the existing synthetic child profile,
     /// waits for parent profile/stdio verification, then execs this fixed
     /// App Server. This is not a production spawn API or arbitrary command
-    /// surface.
+    /// surface. After the independent gate-rejection probe, the bounded
+    /// startup budget begins before spawning the fixed helper and its returned
+    /// absolute deadline also covers the start gate and initialize/initialized.
     #[cfg(feature = "trusted-app-server-probe")]
     #[doc(hidden)]
     pub fn launch_trusted_probe(
@@ -494,20 +503,40 @@ impl<'scope, 'binding, 'mount, 'layout>
         outer: OuterRoot,
         network: &LoopbackScope,
         limits: TransportLimits,
-    ) -> Result<(OwnedDirectChild, StdioTransport), LaunchPreparationError> {
+        startup_budget: Duration,
+    ) -> Result<(OwnedDirectChild, StdioTransport, Instant), LaunchPreparationError> {
+        if startup_budget.is_zero() || startup_budget > MAX_TRUSTED_APP_SERVER_STARTUP_BUDGET {
+            return Err(LaunchPreparationError::Transport(
+                TransportError::InvalidLimits,
+            ));
+        }
         self.recheck()?;
         let (scope, root, view) = (self.scope, self.root, self.view);
         let rejection_probe = Self::prepare(scope, root, view)?;
         rejection_probe.verify_rejected_start_gate(baseline, outer, network, limits)?;
 
+        let startup_deadline =
+            Instant::now()
+                .checked_add(startup_budget)
+                .ok_or(LaunchPreparationError::Transport(
+                    TransportError::InvalidLimits,
+                ))?;
         let (mut owner, mut transport) =
             self.spawn_trusted_helper(baseline, outer, limits, TrustedProbeHelperMode::AppServer)?;
-        Self::send_fixed_gate(&mut transport, TrustedProbeGate::AppServerStart)?;
+        Self::send_fixed_gate(
+            &mut transport,
+            TrustedProbeGate::AppServerStart,
+            startup_deadline,
+        )?;
         eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=GATE_PASS");
 
-        let launch_deadline = Instant::now() + Duration::from_secs(10);
         let mut last_launch_error = ChildError::NotRunning;
         loop {
+            if Instant::now() >= startup_deadline {
+                return Err(LaunchPreparationError::Transport(
+                    TransportError::DeadlineExceeded,
+                ));
+            }
             let state = owner.state();
             if state != DirectChildState::Running {
                 report_trusted_probe_child_exit(&mut transport, "LAUNCH_CHILD_STATE");
@@ -518,7 +547,12 @@ impl<'scope, 'binding, 'mount, 'layout>
                 });
             }
             match owner.verify_fixed_app_server_launch(scope, root, network, view) {
-                Ok(()) => break,
+                Ok(()) if Instant::now() < startup_deadline => break,
+                Ok(()) => {
+                    return Err(LaunchPreparationError::Transport(
+                        TransportError::DeadlineExceeded,
+                    ));
+                }
                 Err(error) => {
                     last_launch_error = error;
                     let state = owner.state();
@@ -532,7 +566,7 @@ impl<'scope, 'binding, 'mount, 'layout>
                             _ => LaunchPreparationError::Child(last_launch_error),
                         });
                     }
-                    if Instant::now() >= launch_deadline {
+                    if Instant::now() >= startup_deadline {
                         eprintln!(
                             "PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_TIMEOUT state={:?} last={last_launch_error:?}",
                             owner.state()
@@ -547,7 +581,7 @@ impl<'scope, 'binding, 'mount, 'layout>
         owner
             .verify_bound_stdio_pipes(scope, &transport)
             .map_err(LaunchPreparationError::Child)?;
-        Ok((owner, transport))
+        Ok((owner, transport, startup_deadline))
     }
 }
 
