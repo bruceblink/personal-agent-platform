@@ -39,7 +39,6 @@ mod linux {
     #[cfg(feature = "trusted-app-server-probe")]
     use std::{
         io::Read,
-        os::unix::fs::PermissionsExt,
         os::unix::process::CommandExt,
         process::Command,
         time::{Duration, Instant},
@@ -91,20 +90,6 @@ mod linux {
             run_mount(&["--bind", &source, &target])?;
             run_mount(&["-o", "remount,bind,ro,nosuid,nodev,exec", &target])?;
         }
-        Ok(())
-    }
-
-    #[cfg(feature = "trusted-app-server-probe")]
-    fn install_static_launcher(target: &Path) -> Result<(), Box<dyn std::error::Error>> {
-        let launcher = target.join("work/.pap-app-server-launcher");
-        if launcher.exists() {
-            return Err("fixed App Server launcher destination already exists".into());
-        }
-        let copied = fs::copy(std::env::current_exe()?, &launcher)?;
-        if copied == 0 {
-            return Err("static App Server launcher copy is empty".into());
-        }
-        fs::set_permissions(&launcher, fs::Permissions::from_mode(0o555))?;
         Ok(())
     }
 
@@ -312,8 +297,6 @@ mod linux {
             return Err("unexpected prepared modes".into());
         }
         create_exec_view(&package_path)?;
-        #[cfg(feature = "trusted-app-server-probe")]
-        install_static_launcher(target)?;
 
         // No path to the old root is needed after this transition. The
         // package's typed retained fd remains attached to the same mount.

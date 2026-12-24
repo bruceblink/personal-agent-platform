@@ -42,7 +42,7 @@ pub const APP_SERVER_ENV: [(&str, &str); 5] = [
 ];
 const MAX_RECORD_BYTES: usize = 4096;
 #[cfg(feature = "trusted-app-server-probe")]
-const TRUSTED_LAUNCHER_PATH: &str = "/work/.pap-app-server-launcher";
+const TRUSTED_HELPER_PATH: &str = "/proc/self/exe";
 #[cfg(feature = "trusted-app-server-probe")]
 pub const APP_SERVER_START_GATE: &[u8] = b"{\"pap/launcherStart\":true}\n";
 
@@ -228,7 +228,7 @@ impl<'scope, 'binding, 'mount, 'layout>
         let namespace_record = baseline.to_handoff_record();
         let outer_root_record = outer.to_handoff_record();
         let [input, output, errors] = child_stdio;
-        let mut launcher = Command::new(TRUSTED_LAUNCHER_PATH);
+        let mut launcher = Command::new(TRUSTED_HELPER_PATH);
         launcher
             .args([
                 "--fixed-app-server-child",
@@ -266,8 +266,6 @@ impl<'scope, 'binding, 'mount, 'layout>
                 return Err(LaunchPreparationError::Child(reason));
             }
         };
-        std::fs::remove_file(TRUSTED_LAUNCHER_PATH)
-            .map_err(|error| LaunchPreparationError::Spawn(error.kind()))?;
         verify_supervisor_inheritance(scope).map_err(LaunchPreparationError::Stdio)?;
 
         // The helper pauses before exec so the parent can observe its fixed
