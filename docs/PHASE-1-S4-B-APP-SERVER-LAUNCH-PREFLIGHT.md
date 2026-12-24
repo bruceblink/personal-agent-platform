@@ -37,6 +37,12 @@ Sprite pap-phase0、Rust 1.100.1：`cargo fmt --all -- --check`、`cargo test --
 
 新增检查只在 App Server EOF、双流排空且直接子进程自然退出后，基于原 LoopbackScope/namespace 证据复核一次网络拓扑。它是退出后的时点观察，不证明存活期间持续隔离、任意后代进程行为或完整进程树回收；完整 S4-B 仍开放。
 
+## 2026-12-24：固定 helper 错误 gate 拒绝与回收
+
+主线提交 `22688f2baa76d8a75c70f4604d3277d5e683e972` 在仅编译于 `trusted-app-server-probe` feature 的 acceptance 路径增加等长错误 gate 负向场景。父进程先核验 helper 固定 profile 和 stdio，再送入固定错误 gate；helper 在创建 Codex 工作目录或 exec Codex 前以 exit 7 拒绝。Rust CI #160 的 Linux/Windows/macOS 与协议 job 均成功，特权 job [159339771474](https://github.com/bruceblink/personal-agent-platform/actions/runs/51556154188/job/159339771474) 实际记录 gate 拒绝、stdout/stderr EOF、helper wait/reap、`codex_exec=false`，随后正确 gate 的无账户启动与网络时点复核也全部 PASS。该 job 最后因外层 360 秒总预算耗尽而 exit 124；main `6c6caf24dedd6b198c59d160b938da3fa27d573f` 将 shell 总预算有界调整为 420 秒（App Server 自身 TransportLimits 未变）。后续 [Rust CI #161](https://github.com/bruceblink/personal-agent-platform/actions/runs/51558039974) 五作业全部成功，特权 job [159346043484](https://github.com/bruceblink/personal-agent-platform/actions/runs/51558039974/job/159346043484) 实际记录 `PAP_TRUSTED_APP_SERVER_GATE_REJECT=PASS fixed_helper=true wrong_gate_rejected=true stdout_eof=true stderr_eof=true helper_wait_reaped=true codex_exec=false exit=7`，并保留正常 Codex v0.167.0 无账户启动 marker。Desktop CI [#51556154463](https://github.com/bruceblink/personal-agent-platform/actions/runs/51556154463) Linux/macOS 两项成功。
+
+Sprite `pap-phase0`、Rust 1.100.1：fmt、workspace all-target check、默认 Clippy、feature Clippy、feature 库测试 192 项、例程测试 2 项及 `git diff --check` 全部通过。负向场景只验证固定 acceptance helper 的拒绝和回收；不增加生产 spawn API、不提供任意参数/路径/环境，不证明产品级 Launcher、持续隔离或任意进程树回收。完整 S4-B/J1-A 继续开放。
+
 
 ## 2026-12-13：管道移交验收与固定命令准备候选
 
