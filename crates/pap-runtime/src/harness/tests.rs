@@ -214,6 +214,32 @@ fn malformed_or_ambiguous_envelopes_reject() {
     ));
 }
 
+#[test]
+fn server_notifications_accept_only_optional_emitted_time_metadata() {
+    let warning = frame(
+        r#"{"method":"configWarning","params":{"summary":"sandbox warning","details":null},"emittedAtMs":1798097131761}"#,
+    );
+    assert_eq!(warning.kind(), FrameKind::Notification);
+    assert_eq!(warning.method(), Some("configWarning"));
+    assert_eq!(
+        warning.notification_params().unwrap()["summary"],
+        "sandbox warning"
+    );
+
+    for line in [
+        r#"{"method":"configWarning","params":{"summary":"warning"},"emittedAtMs":-1}"#,
+        r#"{"method":"configWarning","params":{"summary":"warning"},"emittedAtMs":"now"}"#,
+        r#"{"id":1,"method":"request","params":{},"emittedAtMs":1}"#,
+        r#"{"id":1,"result":{},"emittedAtMs":1}"#,
+    ] {
+        let mut decoder = JsonlDecoder::new(DecodeLimits::default()).unwrap();
+        assert!(matches!(
+            decoder.feed(format!("{line}\n").as_bytes()),
+            Err(ProtocolError::InvalidEnvelope)
+        ));
+    }
+}
+
 #[cfg(feature = "trusted-app-server-probe")]
 #[test]
 fn trusted_probe_invalid_frame_preview_is_bounded_and_preserved() {

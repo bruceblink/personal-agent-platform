@@ -22,7 +22,7 @@ mod linux {
         loopback::LoopbackScope,
         owned_child::{DirectChildExit, DirectChildState, OwnedDirectChild},
         transport::{StdioTransport, TransportLimits},
-        CodexHandshake, HandshakeStage,
+        CodexHandshake, FrameKind, HandshakeStage, IncomingFrame,
     };
     use rustix::fs::{
         fstatfs, fstatvfs, open, openat, statx, AtFlags, Mode, OFlags, StatVfsMountFlags,
@@ -164,6 +164,7 @@ mod linux {
     ) -> Result<(), Box<dyn std::error::Error>> {
         let mut handshake = CodexHandshake::new(1)
             .map_err(|error| format!("App Server handshake limits: {error:?}"))?;
+        let mut startup_notice_count = 0;
         let initialize = handshake
             .initialize()
             .map_err(|error| format!("App Server initialize encode: {error:?}"))?;
@@ -186,6 +187,9 @@ mod linux {
                 return Err("App Server closed a stream during initialize".into());
             }
             for frame in batch.frames {
+                if accept_startup_config_warning(&frame, &mut startup_notice_count)? {
+                    continue;
+                }
                 handshake
                     .accept_reply(&frame)
                     .map_err(|error| format!("App Server initialize reply: {error:?}"))?;
@@ -211,11 +215,91 @@ mod linux {
                     return Err(format!("App Server initialized write: {error:?}").into());
                 }
             };
-            if batch.stdout_eof || batch.stderr_eof || !batch.frames.is_empty() {
-                return Err("unexpected App Server output during initialized".into());
+            if batch.stdout_eof || batch.stderr_eof {
+                return Err("App Server closed a stream during initialized".into());
+            }
+            for frame in batch.frames {
+                if !accept_startup_config_warning(&frame, &mut startup_notice_count)? {
+                    return Err("unexpected App Server output during initialized".into());
+                }
             }
         }
+        if startup_notice_count > 0 {
+            eprintln!(
+                "PAP_TRUSTED_APP_SERVER_STARTUP_NOTICE=PASS config_warning_count={startup_notice_count}"
+            );
+        }
         Ok(())
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn accept_startup_config_warning(
+        frame: &IncomingFrame,
+        accepted: &mut usize,
+    ) -> Result<bool, Box<dyn std::error::Error>> {
+        if frame.kind() != FrameKind::Notification {
+            return Ok(false);
+        }
+        if frame.method() != Some("configWarning") || !valid_config_warning(frame) {
+            return Err("unexpected or invalid App Server startup notification".into());
+        }
+        *accepted += 1;
+        if *accepted > 4 {
+            return Err("App Server startup notification budget exceeded".into());
+        }
+        Ok(true)
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn valid_config_warning(frame: &IncomingFrame) -> bool {
+        let Some(params) = frame
+            .notification_params()
+            .and_then(|value| value.as_object())
+        else {
+            return false;
+        };
+        if !params
+            .keys()
+            .all(|key| matches!(key.as_str(), "summary" | "details" | "path" | "range"))
+            || !params
+                .get("summary")
+                .and_then(|value| value.as_str())
+                .is_some_and(|summary| !summary.trim().is_empty() && summary.len() <= 4096)
+        {
+            return false;
+        }
+        for key in ["details", "path"] {
+            if params.get(key).is_some_and(|value| {
+                !value.is_null() && value.as_str().is_none_or(|text| text.len() > 4096)
+            }) {
+                return false;
+            }
+        }
+        params.get("range").is_none_or(|range| {
+            range.is_null()
+                || range.as_object().is_some_and(|range| {
+                    range.len() == 2
+                        && valid_text_position(range.get("start"))
+                        && valid_text_position(range.get("end"))
+                })
+        })
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    fn valid_text_position(value: Option<&serde_json::Value>) -> bool {
+        value
+            .and_then(serde_json::Value::as_object)
+            .is_some_and(|position| {
+                position.len() == 2
+                    && position
+                        .get("line")
+                        .and_then(serde_json::Value::as_u64)
+                        .is_some()
+                    && position
+                        .get("column")
+                        .and_then(serde_json::Value::as_u64)
+                        .is_some()
+            })
     }
 
     #[cfg(feature = "trusted-app-server-probe")]

@@ -172,6 +172,13 @@ impl IncomingFrame {
             }
         }
     }
+
+    pub fn notification_params(&self) -> Option<&Value> {
+        match &self.0 {
+            Envelope::Notification { params, .. } => Some(params),
+            _ => None,
+        }
+    }
 }
 
 pub(super) fn parse_unique_json(bytes: &[u8]) -> Result<Value, ProtocolError> {
@@ -190,9 +197,20 @@ fn parse_line(line: &[u8]) -> Result<IncomingFrame, ProtocolError> {
     let params = object.remove("params");
     let result = object.remove("result");
     let error = object.remove("error");
+    let emitted_at_ms = object.remove("emittedAtMs");
     if !object.is_empty() {
         // The pinned App Server protocol has no jsonrpc field.
         return Err(ProtocolError::InvalidEnvelope);
+    }
+    if let Some(timestamp) = emitted_at_ms {
+        // Codex v0.167.0 wraps server notifications with optional emission
+        // time metadata. This field is not part of replies or server requests.
+        if id.is_some() || method.is_none() {
+            return Err(ProtocolError::InvalidEnvelope);
+        }
+        if !timestamp.is_null() && timestamp.as_i64().is_none_or(|value| value < 0) {
+            return Err(ProtocolError::InvalidEnvelope);
+        }
     }
     let envelope = match (id, method, params, result, error) {
         (id, Some(method), params, None, None) => {

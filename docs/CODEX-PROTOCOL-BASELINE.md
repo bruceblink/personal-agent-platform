@@ -17,7 +17,9 @@
 
 ## 适配契约
 
-App Server stdio 使用 JSONL：每行一个 JSON 对象；报文不包含 jsonrpc 字段。先发送 initialize 请求并收到响应，再发送 initialized 通知，之后才能使用业务请求。客户端要区分请求响应、通知和服务端发起的审批请求，按关联 ID 处理，而不是把每一行当作上一个请求的返回值。
+App Server stdio 使用 JSONL：每行一个 JSON 对象；报文不包含 jsonrpc 字段。v0.167.0 的服务端通知允许带可选 `emittedAtMs`（非负 Unix 毫秒）信封元数据；它只适用于通知，不接受为其他类型消息添加未知字段。先发送 initialize 请求并收到响应，再发送 initialized 通知，之后才能使用业务请求。客户端要区分请求响应、通知和服务端发起的审批请求，按关联 ID 处理，而不是把每一行当作上一个请求的返回值。
+
+固定源码的 [`ServerNotificationEnvelope`](https://github.com/openai/codex/blob/086ccc833bc9cf01024ad2dd6af7dbd421b6bf9a/codex-rs/app-server-protocol/src/protocol/common.rs) 对该字段定义为可选时间戳。受限 Linux 启动 smoke 另会校验并忽略符合固定 schema 的 `configWarning` 通知；未知通知、额外字段和服务端请求仍拒绝。该启动提示不表示模型或账户已连接，也不提供策略/隔离证据。
 
 PAP 拟将 threadId 关联到 Harness Session、turnId 关联到 Run，将工具 item 关联到 Action。长期 Agent 身份独立于线程和进程。文本 item 不能自动变成已核验业务结果。
 
