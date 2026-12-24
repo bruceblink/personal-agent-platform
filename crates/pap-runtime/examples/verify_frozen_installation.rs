@@ -17,7 +17,7 @@ mod linux {
         app_server_launch::{
             APP_SERVER_ARGS, APP_SERVER_CWD, APP_SERVER_ENV, APP_SERVER_PATH, APP_SERVER_START_GATE,
         },
-        child_profile::apply_fixed_synthetic_child_profile,
+        child_profile::apply_fixed_app_server_probe_child_profile,
         loopback::LoopbackScope,
         owned_child::{DirectChildExit, DirectChildState, OwnedDirectChild},
         transport::{StdioTransport, TransportLimits},
@@ -117,7 +117,7 @@ mod linux {
                 return ExitCode::from(4);
             }
         };
-        if let Err(error) = apply_fixed_synthetic_child_profile(baseline, outer) {
+        if let Err(error) = apply_fixed_app_server_probe_child_profile(baseline, outer) {
             eprintln!("fixed App Server child profile: {error:?}");
             return ExitCode::from(5);
         }

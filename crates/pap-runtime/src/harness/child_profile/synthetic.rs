@@ -9,6 +9,8 @@ use crate::harness::{
     namespace::{current_procfs, proc_directory, verify_synthetic_child_scope, NamespaceSnapshot},
     root_scope::{verify_synthetic_child_root, OuterRoot, RootScopeError},
 };
+#[cfg(feature = "trusted-app-server-probe")]
+use crate::harness::root_scope::verify_app_server_probe_child_root;
 use rustix::{
     fs::Dir,
     io::Errno,
@@ -84,8 +86,23 @@ fn check_context(
     baseline: NamespaceSnapshot,
     outer: OuterRoot,
 ) -> Result<(), SyntheticProfileError> {
+    check_context_root_mode(baseline, outer, true)
+}
+
+fn check_context_root_mode(
+    baseline: NamespaceSnapshot,
+    outer: OuterRoot,
+    readonly_root: bool,
+) -> Result<(), SyntheticProfileError> {
     verify_synthetic_child_scope(baseline)?;
-    verify_synthetic_child_root(outer).map_err(SyntheticProfileError::Root)?;
+    if readonly_root {
+        verify_synthetic_child_root(outer).map_err(SyntheticProfileError::Root)?;
+    } else {
+        #[cfg(feature = "trusted-app-server-probe")]
+        verify_app_server_probe_child_root(outer).map_err(SyntheticProfileError::Root)?;
+        #[cfg(not(feature = "trusted-app-server-probe"))]
+        return Err(SyntheticProfileError::Root(RootScopeError::InvalidRootMount));
+    }
     require_single_thread()?;
     verify_current_inheritable_fds().map_err(SyntheticProfileError::Fd)?;
     if getuid() != Uid::ROOT
@@ -109,7 +126,27 @@ pub fn apply_fixed_synthetic_child_profile(
     baseline: NamespaceSnapshot,
     outer: OuterRoot,
 ) -> Result<(), SyntheticProfileError> {
-    check_context(baseline, outer)?;
+    apply_fixed_child_profile(baseline, outer, true)
+}
+
+#[cfg(feature = "trusted-app-server-probe")]
+pub fn apply_fixed_app_server_probe_child_profile(
+    baseline: NamespaceSnapshot,
+    outer: OuterRoot,
+) -> Result<(), SyntheticProfileError> {
+    apply_fixed_child_profile(baseline, outer, false)
+}
+
+fn apply_fixed_child_profile(
+    baseline: NamespaceSnapshot,
+    outer: OuterRoot,
+    readonly_root: bool,
+) -> Result<(), SyntheticProfileError> {
+    if readonly_root {
+        check_context(baseline, outer)?;
+    } else {
+        check_context_root_mode(baseline, outer, false)?;
+    }
     // Never increase either an inherited soft limit or hard limit.
     for (resource, value) in KERNEL_LIMITS {
         let current = getrlimit(resource);

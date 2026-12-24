@@ -290,9 +290,25 @@ impl RootScope {
 // Synthetic child only: the parent has already validated the full mount
 // allowlist. Check the same private readonly root and cwd before mutation.
 pub(super) fn verify_synthetic_child_root(outer: OuterRoot) -> Result<(), RootScopeError> {
+    verify_synthetic_child_root_mode(outer, true)
+}
+
+// The App Server smoke probe uses the same bounded private tmpfs root but
+// keeps /work writable for its empty, no-account CODEX_HOME directory.
+#[cfg(feature = "trusted-app-server-probe")]
+pub(super) fn verify_app_server_probe_child_root(
+    outer: OuterRoot,
+) -> Result<(), RootScopeError> {
+    verify_synthetic_child_root_mode(outer, false)
+}
+
+fn verify_synthetic_child_root_mode(
+    outer: OuterRoot,
+    readonly: bool,
+) -> Result<(), RootScopeError> {
     let root = current_root()?;
     let root_id = root_identity(&root, outer)?;
-    if !fstatvfs(&root)?.f_flag.contains(StatVfsMountFlags::RDONLY) {
+    if fstatvfs(&root)?.f_flag.contains(StatVfsMountFlags::RDONLY) != readonly {
         return Err(RootScopeError::InvalidRootMount);
     }
     let work = work_directory(&root)?;
