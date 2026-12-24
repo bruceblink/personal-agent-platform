@@ -813,6 +813,10 @@ mod linux {
             network
                 .recheck(&scope)
                 .map_err(|error| format!("App Server post-exit loopback topology: {error:?}"))?;
+            scope
+                .trusted_probe_census_only_pid1()
+                .map_err(|error| format!("App Server post-exit PID census: {error:?}"))?;
+            println!("PAP_TRUSTED_APP_SERVER_POST_EXIT_PID_CENSUS=PASS only_pid1=true census_at_exit=true");
             if startup_notice_counts.total > 0 {
                 eprintln!(
                     "PAP_TRUSTED_APP_SERVER_STARTUP_NOTICE=PASS config_warning_count={} remote_control_disabled_count={} total={}",

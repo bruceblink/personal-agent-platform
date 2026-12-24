@@ -7,6 +7,8 @@
 //! child from changing its scope. Observations are point-in-time, not a
 //! continuous isolation monitor. A baseline record from a model, arbitrary
 //! caller, or untrusted file is not valid launch authority.
+#[cfg(feature = "trusted-app-server-probe")]
+use rustix::fs::Dir;
 use rustix::fs::{
     fstat, fstatfs, open, openat, openat2, readlinkat_raw, FileType, Mode, OFlags, ResolveFlags,
     PROC_SUPER_MAGIC,
@@ -33,6 +35,10 @@ pub enum NamespaceError {
     ScopeChanged,
     ChildScopeMismatch,
     ChildNotRunning,
+    #[cfg(feature = "trusted-app-server-probe")]
+    OtherProcessPresent,
+    #[cfg(feature = "trusted-app-server-probe")]
+    SupervisorPid1Missing,
     Io(io::ErrorKind),
 }
 
@@ -244,6 +250,23 @@ impl SupervisorScope {
         current.require_distinct(self.baseline)
     }
 
+    /// Require a point-in-time PID namespace listing to contain only this
+    /// PID-1 supervisor. This feature-only acceptance observation does not
+    /// terminate or reap descendants and is not continuous monitoring or
+    /// `ResourcesReclaimed` evidence.
+    #[cfg(feature = "trusted-app-server-probe")]
+    pub fn trusted_probe_census_only_pid1(&self) -> Result<(), NamespaceError> {
+        self.recheck()?;
+        let proc = current_procfs()?;
+        let entries = Dir::read_from(&proc)?.map(|entry| {
+            entry
+                .map_err(NamespaceError::from)
+                .map(|entry| entry.file_name().to_bytes().to_vec())
+        });
+        require_only_pid1(entries)?;
+        self.recheck()
+    }
+
     // Only OwnedDirectChild's exclusive, retained-pidfd path can call this.
     // The numeric pid is internal, never a public lookup/signal interface.
     pub(super) fn observe_owned_pid(&self, pid: u32) -> Result<(), NamespaceError> {
@@ -254,6 +277,44 @@ impl SupervisorScope {
         }
         self.recheck()
     }
+}
+
+#[cfg(feature = "trusted-app-server-probe")]
+fn require_only_pid1(
+    entries: impl IntoIterator<Item = Result<Vec<u8>, NamespaceError>>,
+) -> Result<(), NamespaceError> {
+    let mut saw_pid1 = false;
+    for entry in entries {
+        let name = entry?;
+        let Some(pid) = parse_proc_pid_entry(&name)? else {
+            continue;
+        };
+        match pid {
+            1 if !saw_pid1 => saw_pid1 = true,
+            1 => return Err(NamespaceError::InvalidProcfs),
+            _ => return Err(NamespaceError::OtherProcessPresent),
+        }
+    }
+    if saw_pid1 {
+        Ok(())
+    } else {
+        Err(NamespaceError::SupervisorPid1Missing)
+    }
+}
+
+#[cfg(feature = "trusted-app-server-probe")]
+fn parse_proc_pid_entry(name: &[u8]) -> Result<Option<u32>, NamespaceError> {
+    if name.is_empty() || !name.iter().all(u8::is_ascii_digit) {
+        return Ok(None);
+    }
+    let text = std::str::from_utf8(name).map_err(|_| NamespaceError::InvalidProcfs)?;
+    let pid = text
+        .parse::<u32>()
+        .map_err(|_| NamespaceError::InvalidProcfs)?;
+    if pid == 0 || pid.to_string().as_bytes() != name {
+        return Err(NamespaceError::InvalidProcfs);
+    }
+    Ok(Some(pid))
 }
 
 // Only the fixed synthetic child profile uses this observation. A trusted

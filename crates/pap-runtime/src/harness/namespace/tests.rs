@@ -128,3 +128,61 @@ fn owned_child_membership_failure_preserves_direct_child_owner() {
         Err(ChildError::Namespace(NamespaceError::ChildNotRunning))
     );
 }
+
+#[cfg(feature = "trusted-app-server-probe")]
+#[test]
+fn trusted_probe_pid_census_accepts_only_pid1() {
+    assert_eq!(
+        require_only_pid1([
+            Ok(b".".to_vec()),
+            Ok(b"..".to_vec()),
+            Ok(b"self".to_vec()),
+            Ok(b"thread-self".to_vec()),
+            Ok(b"1".to_vec()),
+        ]),
+        Ok(())
+    );
+}
+
+#[cfg(feature = "trusted-app-server-probe")]
+#[test]
+fn trusted_probe_pid_census_rejects_non_pid1_and_missing_pid1() {
+    assert_eq!(
+        require_only_pid1([Ok(b"1".to_vec()), Ok(b"2".to_vec())]),
+        Err(NamespaceError::OtherProcessPresent)
+    );
+    assert_eq!(
+        require_only_pid1([Ok(b"self".to_vec()), Ok(b"thread-self".to_vec())]),
+        Err(NamespaceError::SupervisorPid1Missing)
+    );
+}
+
+#[cfg(feature = "trusted-app-server-probe")]
+#[test]
+fn trusted_probe_pid_census_rejects_invalid_pid_entries_and_reads() {
+    for malformed in [b"0".as_slice(), b"01", b"4294967296"] {
+        assert_eq!(
+            require_only_pid1([Ok(b"1".to_vec()), Ok(malformed.to_vec())]),
+            Err(NamespaceError::InvalidProcfs),
+            "{malformed:?}"
+        );
+    }
+    assert_eq!(
+        require_only_pid1([Err(NamespaceError::Io(std::io::ErrorKind::Other))]),
+        Err(NamespaceError::Io(std::io::ErrorKind::Other))
+    );
+}
+
+#[cfg(feature = "trusted-app-server-probe")]
+#[test]
+fn trusted_probe_pid_census_rechecks_pid1_scope_before_reading_procfs() {
+    let current = NamespaceSnapshot::capture_current().unwrap();
+    let scope = SupervisorScope {
+        baseline: current,
+        current,
+    };
+    assert_eq!(
+        scope.trusted_probe_census_only_pid1(),
+        Err(NamespaceError::NotSupervisorPid1)
+    );
+}

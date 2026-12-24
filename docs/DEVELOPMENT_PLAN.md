@@ -359,3 +359,5 @@ Ubuntu-24.04 WSL2 使用 stable 1.100.1、`x86_64-unknown-linux-gnu` 和内核 6
 - [Issue #1](https://github.com/bruceblink/personal-agent-platform/issues/1)：长期交接入口，保留历史评论；以现行计划与实际 main 为准，交接不代表 dot 已接收。
 
 关闭切片时同步本文件的状态和下一指针、相关合同、ADR、AGENTS 及验收记录。保持 PAP 独立和 GPL-3.0-only。仓库实际可见性为 Public（2026-12-13 核对）；本次不改变所有者的仓库设置或可见性。不授权真实账户、办公系统、生产部署或其他项目操作。
+
+2026-12-24 PAP feature-only S4-B 切片：固定 App Server smoke 在 direct child wait/reap、EOF 双流 drain 和退出后网络复核之后，使用原 `SupervisorScope`/`/proc` identity 做一次 PID namespace census，仅观察 PID 1 才继续；额外 PID、缺少 PID 1、读取/解析错误均 fail-closed。Sprite pap-phase0 / Rust 1.100.1 的 feature library tests 196 项、冻结安装 example tests 2 项、fmt、workspace check、默认与 feature Clippy、Linux musl 静态 build、无 `INTERP` 与 `git diff --check` 均通过。推送后主线特权 job 必须在成功完成的 job log 中实际出现精确 marker `PAP_TRUSTED_APP_SERVER_POST_EXIT_PID_CENSUS=PASS only_pid1=true census_at_exit=true`，并保留既有 gate-rejection 与正常 `PAP_TRUSTED_APP_SERVER_START=PASS ... direct_child_reaped=true network_topology_after_exit=true exit=0` marker；缺失/拒绝该 marker 不验收。它只是退出时点的 procfs 列表观察，不终止或回收后代，不证明持续隔离或 `ResourcesReclaimed`；feature 默认关闭，不启用生产 Launcher，不扩大执行权限、白名单或 CI 配置。

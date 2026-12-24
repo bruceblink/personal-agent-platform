@@ -43,6 +43,12 @@ Sprite pap-phase0、Rust 1.100.1：`cargo fmt --all -- --check`、`cargo test --
 
 Sprite `pap-phase0`、Rust 1.100.1：fmt、workspace all-target check、默认 Clippy、feature Clippy、feature 库测试 192 项、例程测试 2 项及 `git diff --check` 全部通过。负向场景只验证固定 acceptance helper 的拒绝和回收；不增加生产 spawn API、不提供任意参数/路径/环境，不证明产品级 Launcher、持续隔离或任意进程树回收。完整 S4-B/J1-A 继续开放。
 
+## 2026-12-24：App Server 退出后的 PID namespace census（候选）
+
+feature-only 固定启动 smoke 在 EOF、双流排空、直接 App Server child wait/reap 和原 LoopbackScope 退出后复核完成后，基于同一个 `SupervisorScope` 与经 `/proc/self` 校验的当前 procfs 做一次只读 PID namespace census。只有观察到 `PID 1` 时打印 `PAP_TRUSTED_APP_SERVER_POST_EXIT_PID_CENSUS=PASS only_pid1=true census_at_exit=true`；额外数字 PID、缺少 PID 1、重复/非规范/溢出 PID 名、procfs 读取错误或 census 前后作用域复核失败都必须 fail-closed。错误日志不输出其他 PID 值。
+
+该 marker 描述直接 App Server 退出后某一次 procfs 列表观测；它不终止或 wait/reap 任意后代，不证明过去或后续没有后代，不代表持续网络/FD 隔离，也不是 `ResourcesReclaimed`。新增 helper 仅受 `trusted-app-server-probe` feature 控制，默认构建不包含；不增加生产 spawn/Launcher API、任意程序/参数、外部网络或账号权限。Sprite `pap-phase0` / Rust 1.100.1 已通过 feature library tests 196 项、冻结安装 example tests 2 项、fmt、workspace check、默认/feature 严格 Clippy、Linux musl 静态 build（`readelf -l` 无 `INTERP`）及 `git diff --check`。主线特权 job 只有在成功 job log 实际出现精确的 `PAP_TRUSTED_APP_SERVER_POST_EXIT_PID_CENSUS=PASS only_pid1=true census_at_exit=true` 且既有 gate-rejection 与正常 startup marker 继续通过时才验收；缺失 marker、census 拒绝或 job 失败都不计通过。
+
 ## 后续生产 supervisor 的合同冻结门槛（开放）
 
 生产 Linux supervisor 的代码切片开始前，需先由所有者冻结以下可验收合同；现有 ADR 与固定 acceptance probe 尚未确定其全部数值和失败边界：
