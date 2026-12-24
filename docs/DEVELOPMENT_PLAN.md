@@ -284,6 +284,8 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 2026-12-24 PAP main `9c5022a62a4aace54211e79a36dd1be3b60b6e61` 的 [Rust CI #51540469170](https://github.com/bruceblink/personal-agent-platform/actions/runs/51540469170) 常规 Linux/macOS/Windows 与固定协议作业全部成功；真实特权 job [159287892756](https://github.com/bruceblink/personal-agent-platform/actions/runs/51540469170/job/159287892756) 通过原挂载、namespace 与冻结 root 门禁并到达 `LAUNCH_PASS`，随后在握手阶段拒绝一条受限启动告警。日志没有暴露载荷或 method，故原因尚未确定。下一候选为启动通知拒绝增加只记录 kind、截断 method、静态拒绝原因与最多八个字段名的诊断，并按固定 schema 允许空字符串 summary（仍有长度上限）；未知 method、未知字段、其他类型及不合 schema 的值继续 fail-closed。Sprite 全工作区与 191 项特性测试、fmt、workspace check、严格/特性 Clippy 和 Linux musl 静态构建通过，新主线特权 CI 待跑；不关闭启动切片、J1-A 或 S4-B。
 
+2026-12-24 PAP #157 的特权 job [159292348356](https://github.com/bruceblink/personal-agent-platform/actions/runs/51541819212/job/159292348356) 已记录安全的 method/字段诊断：Codex v0.167.0 在初始化阶段发送 `remoteControl/status/changed`，schema 为 `environmentId`、`installationId`、`serverName`、`status`。固定版本 schema 将状态限制为 disabled/connecting/connected/errored；上游无 enrollment 测试明确确认 disabled 且 `environmentId=null`。本地候选仅在四键闭集、两个身份字段为有界字符串、状态恰为 disabled 且环境 ID 明确为 null 时接受该通知；其余状态、环境 ID、字段和 method 仍拒绝，通知与 `configWarning` 共享最多四条预算，不记录身份值。Sprite Rust 1.100.1 的全 workspace 测试、191 项 probe 库测试、新增例程 2 项正反向测试、fmt、workspace check、严格 workspace/feature Clippy 和 Linux musl 静态构建均通过；此候选的 main Rust/特权 CI 仍待执行，启动 smoke、S4-B、J1-A 均未关闭。
+
 现有 `codex_protocol_isolated.sh` 使用独立 Python `Popen` 验证正式包、本地合成模型及 `initialize`/`initialized`，不使用账户或密钥；它不经过 Rust `PreparedAppServerCommand`、`OwnedDirectChild` 或冻结执行视图，不能代替下一切片的集成验收。
 
 下一 PAP 切片（代码前固定范围、验收和回滚）：

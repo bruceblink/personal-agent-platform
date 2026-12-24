@@ -24,6 +24,8 @@ mod linux {
         transport::{StdioTransport, TransportLimits},
         CodexHandshake, FrameKind, HandshakeStage, IncomingFrame,
     };
+    #[cfg(all(test, feature = "trusted-app-server-probe"))]
+    use pap_runtime::harness::{DecodeLimits, JsonlDecoder};
     use rustix::fs::{
         fstatfs, fstatvfs, open, openat, statx, AtFlags, Mode, OFlags, StatVfsMountFlags,
         StatxAttributes, StatxFlags,
@@ -159,9 +161,17 @@ mod linux {
     }
 
     #[cfg(feature = "trusted-app-server-probe")]
+    #[derive(Default)]
+    struct StartupNoticeCounts {
+        total: usize,
+        config_warning: usize,
+        remote_control_disabled: usize,
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
     fn initialize_app_server(
         transport: &mut StdioTransport,
-        startup_notice_count: &mut usize,
+        startup_notice_counts: &mut StartupNoticeCounts,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let mut handshake = CodexHandshake::new(1)
             .map_err(|error| format!("App Server handshake limits: {error:?}"))?;
@@ -187,7 +197,7 @@ mod linux {
                 return Err("App Server closed a stream during initialize".into());
             }
             for frame in batch.frames {
-                if accept_startup_config_warning(&frame, startup_notice_count)? {
+                if accept_startup_notice(&frame, startup_notice_counts)? {
                     continue;
                 }
                 handshake
@@ -219,7 +229,7 @@ mod linux {
                 return Err("App Server closed a stream during initialized".into());
             }
             for frame in batch.frames {
-                if !accept_startup_config_warning(&frame, startup_notice_count)? {
+                if !accept_startup_notice(&frame, startup_notice_counts)? {
                     return Err("unexpected App Server output during initialized".into());
                 }
             }
@@ -228,24 +238,41 @@ mod linux {
     }
 
     #[cfg(feature = "trusted-app-server-probe")]
-    fn accept_startup_config_warning(
+    fn accept_startup_notice(
         frame: &IncomingFrame,
-        accepted: &mut usize,
+        counts: &mut StartupNoticeCounts,
     ) -> Result<bool, Box<dyn std::error::Error>> {
         if frame.kind() != FrameKind::Notification {
             return Ok(false);
         }
-        if frame.method() != Some("configWarning") {
-            report_unexpected_app_server_startup_frame(frame, "method");
-            return Err("unexpected or invalid App Server startup notification".into());
-        }
-        if !valid_config_warning(frame) {
-            report_unexpected_app_server_startup_frame(frame, "schema");
-            return Err("unexpected or invalid App Server startup notification".into());
-        }
-        *accepted += 1;
-        if *accepted > 4 {
+        let config_warning = match frame.method() {
+            Some("configWarning") => {
+                if !valid_config_warning(frame) {
+                    report_unexpected_app_server_startup_frame(frame, "schema");
+                    return Err("unexpected or invalid App Server startup notification".into());
+                }
+                true
+            }
+            Some("remoteControl/status/changed") => {
+                if !valid_disabled_remote_control_status(frame) {
+                    report_unexpected_app_server_startup_frame(frame, "remote_control_state");
+                    return Err("unexpected or invalid App Server startup notification".into());
+                }
+                false
+            }
+            _ => {
+                report_unexpected_app_server_startup_frame(frame, "method");
+                return Err("unexpected or invalid App Server startup notification".into());
+            }
+        };
+        if counts.total >= 4 {
             return Err("App Server startup notification budget exceeded".into());
+        }
+        counts.total += 1;
+        if config_warning {
+            counts.config_warning += 1;
+        } else {
+            counts.remote_control_disabled += 1;
         }
         Ok(true)
     }
@@ -307,6 +334,35 @@ mod linux {
     }
 
     #[cfg(feature = "trusted-app-server-probe")]
+    fn valid_disabled_remote_control_status(frame: &IncomingFrame) -> bool {
+        let Some(params) = frame
+            .notification_params()
+            .and_then(|value| value.as_object())
+        else {
+            return false;
+        };
+        params.len() == 4
+            && params.keys().all(|key| {
+                matches!(
+                    key.as_str(),
+                    "environmentId" | "installationId" | "serverName" | "status"
+                )
+            })
+            && params
+                .get("environmentId")
+                .is_some_and(serde_json::Value::is_null)
+            && params
+                .get("installationId")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|value| value.len() <= 4096)
+            && params
+                .get("serverName")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|value| value.len() <= 4096)
+            && params.get("status").and_then(serde_json::Value::as_str) == Some("disabled")
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
     fn valid_text_position(value: Option<&serde_json::Value>) -> bool {
         value
             .and_then(serde_json::Value::as_object)
@@ -339,7 +395,7 @@ mod linux {
     fn finish_app_server(
         owner: &mut OwnedDirectChild,
         transport: &mut StdioTransport,
-        startup_notice_count: &mut usize,
+        startup_notice_counts: &mut StartupNoticeCounts,
     ) -> Result<DirectChildExit, Box<dyn std::error::Error>> {
         transport
             .close_input()
@@ -353,7 +409,7 @@ mod linux {
                 .pump()
                 .map_err(|error| format!("App Server output drain: {error:?}"))?;
             for frame in batch.frames {
-                match accept_startup_config_warning(&frame, startup_notice_count) {
+                match accept_startup_notice(&frame, startup_notice_counts) {
                     Ok(true) => {}
                     Ok(false) => {
                         report_unexpected_app_server_drain_frame(&frame);
@@ -389,6 +445,55 @@ mod linux {
             "PAP_TRUSTED_APP_SERVER_DRAIN_FRAME=REJECT kind={:?} method={method:?}",
             frame.kind()
         );
+    }
+
+    #[cfg(all(test, feature = "trusted-app-server-probe"))]
+    mod startup_notice_tests {
+        use super::*;
+
+        fn frame(line: &str) -> IncomingFrame {
+            let mut decoder = JsonlDecoder::new(DecodeLimits::default()).unwrap();
+            let frames = decoder.feed(format!("{line}\n").as_bytes()).unwrap();
+            decoder.finish().unwrap();
+            assert_eq!(frames.len(), 1);
+            frames.into_iter().next().unwrap()
+        }
+
+        #[test]
+        fn accepts_only_disabled_remote_control_without_environment() {
+            let accepted = frame(
+                r#"{"method":"remoteControl/status/changed","params":{"environmentId":null,"installationId":"private-id","serverName":"local","status":"disabled"}}"#,
+            );
+            let mut counts = StartupNoticeCounts::default();
+            assert!(accept_startup_notice(&accepted, &mut counts).unwrap());
+            assert_eq!(counts.total, 1);
+            assert_eq!(counts.remote_control_disabled, 1);
+
+            for params in [
+                r#"{"environmentId":null,"installationId":"id","serverName":"local","status":"connecting"}"#,
+                r#"{"environmentId":"environment","installationId":"id","serverName":"local","status":"disabled"}"#,
+                r#"{"installationId":"id","serverName":"local","status":"disabled"}"#,
+                r#"{"environmentId":null,"installationId":"id","serverName":"local","status":"disabled","extra":true}"#,
+            ] {
+                let rejected = frame(&format!(
+                    r#"{{"method":"remoteControl/status/changed","params":{params}}}"#
+                ));
+                assert!(accept_startup_notice(&rejected, &mut counts).is_err());
+            }
+            assert_eq!(counts.total, 1);
+        }
+
+        #[test]
+        fn keeps_one_shared_budget_for_startup_notices() {
+            let warning = frame(r#"{"method":"configWarning","params":{"summary":"notice"}}"#);
+            let mut counts = StartupNoticeCounts::default();
+            for _ in 0..4 {
+                assert!(accept_startup_notice(&warning, &mut counts).unwrap());
+            }
+            assert_eq!(counts.config_warning, 4);
+            assert!(accept_startup_notice(&warning, &mut counts).is_err());
+            assert_eq!(counts.total, 4);
+        }
     }
 
     fn probe(
@@ -677,21 +782,24 @@ mod linux {
             owner
                 .verify_bound_stdio_pipes(&scope, &transport)
                 .map_err(|error| format!("App Server startup stdio: {error:?}"))?;
-            let mut startup_notice_count = 0;
-            initialize_app_server(&mut transport, &mut startup_notice_count)?;
+            let mut startup_notice_counts = StartupNoticeCounts::default();
+            initialize_app_server(&mut transport, &mut startup_notice_counts)?;
             owner
                 .verify_fixed_app_server_launch(&scope, &root, &network, &exec_view)
                 .map_err(|error| format!("fixed App Server post-initialize image: {error:?}"))?;
             owner
                 .verify_bound_stdio_pipes(&scope, &transport)
                 .map_err(|error| format!("App Server post-initialize stdio: {error:?}"))?;
-            let exit = finish_app_server(&mut owner, &mut transport, &mut startup_notice_count)?;
+            let exit = finish_app_server(&mut owner, &mut transport, &mut startup_notice_counts)?;
             if exit != DirectChildExit::Exited(0) {
                 return Err(format!("App Server did not exit successfully: {exit:?}").into());
             }
-            if startup_notice_count > 0 {
+            if startup_notice_counts.total > 0 {
                 eprintln!(
-                    "PAP_TRUSTED_APP_SERVER_STARTUP_NOTICE=PASS config_warning_count={startup_notice_count}"
+                    "PAP_TRUSTED_APP_SERVER_STARTUP_NOTICE=PASS config_warning_count={} remote_control_disabled_count={} total={}",
+                    startup_notice_counts.config_warning,
+                    startup_notice_counts.remote_control_disabled,
+                    startup_notice_counts.total
                 );
             }
             exec_view
