@@ -367,3 +367,5 @@ Ubuntu-24.04 WSL2 使用 stable 1.100.1、`x86_64-unknown-linux-gnu` 和内核 6
 2026-12-24 10:39 UTC PAP Rust macOS 重跑状态：首次 job `159365474665` 后续以 `cancelled` 结束；只重跑该 macOS job 后，新 job `159374208967` 仍为 `queued`。其他 Rust CI job 及特权 marker、Desktop CI #84 Linux/macOS 均保持成功；在 macOS job 实际完成前，不记 Rust CI 全绿。
 
 2026-12-24 10:51 UTC 更新：job `159374208967` 后续也以 `cancelled` 结束，GitHub 返回的 job steps 为空且无 job log，未开始执行。再次只重跑 macOS 后，新 job `159383123691` 仍排队；该情况按 runner 未启动记录，不记作代码测试失败或通过。Rust 其余 jobs、特权 marker 与 Desktop CI #84 两平台仍成功。
+
+2026-12-24 11:11 UTC 更新：仅重跑的 macOS job [159383123691](https://github.com/bruceblink/personal-agent-platform/actions/runs/51563868012/job/159383123691) 已成功；Rust CI #162 五个 jobs 全部 success。该 macOS job 的 Clippy 与 Test steps 均成功，之前的 cancelled/queued attempts 均未执行步骤。Desktop CI #84 Linux/macOS 与特权 census marker 保持成功。Rust CI #162 现可记为全绿。
