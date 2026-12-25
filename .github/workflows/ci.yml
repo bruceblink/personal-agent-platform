@@ -200,8 +200,10 @@ jobs:
           cargo build -p pap-runtime --example verify_staged_mount --locked --offline
           cargo build -p pap-runtime --example verify_namespace_scope --locked --offline
           cargo clippy -p pap-runtime --all-targets --features trusted-app-server-probe --locked --offline -- -D warnings
+          # Optimize only the SHA-256 dependency for the timed acceptance probe.
+          # The probe retains its dev profile, all identity checks and startup budget.
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc \
-            cargo build -p pap-runtime --example verify_frozen_installation \
+            cargo --config 'profile.dev.package.sha2.opt-level=3' build -p pap-runtime --example verify_frozen_installation \
               --features trusted-app-server-probe --target x86_64-unknown-linux-musl --locked --offline
           frozen_probe=target/x86_64-unknown-linux-musl/debug/examples/verify_frozen_installation
           test -x "$frozen_probe"
