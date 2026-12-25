@@ -1,0 +1,80 @@
+name: Rune DU0
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/rune-du0/**'
+      - 'apps/desktop/src/client.rs'
+      - 'apps/desktop/src/client/**'
+      - 'apps/desktop/src/navigation.rs'
+      - 'crates/pap-domain/**'
+      - '.github/workflows/rune-du0.yml'
+      - '!apps/desktop/rune-du0/**/README.md'
+      - '!apps/desktop/rune-du0/**/AGENTS.md'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/desktop/rune-du0/**'
+      - 'apps/desktop/src/client.rs'
+      - 'apps/desktop/src/client/**'
+      - 'apps/desktop/src/navigation.rs'
+      - 'crates/pap-domain/**'
+      - '.github/workflows/rune-du0.yml'
+      - '!apps/desktop/rune-du0/**/README.md'
+      - '!apps/desktop/rune-du0/**/AGENTS.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  headless:
+    name: Rune DU0 synthetic headless (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/desktop/rune-du0
+    env:
+      CARGO_BUILD_JOBS: 4
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
+      - name: Record locked dependency graph and environment
+        run: |
+          mkdir -p evidence
+          git rev-parse HEAD | tee evidence/head.txt
+          rustc -vV | tee evidence/toolchain.txt
+          cargo -V | tee -a evidence/toolchain.txt
+          cargo metadata --locked --format-version 1 > evidence/metadata.json
+          cargo tree --locked -e normal | tee evidence/tree.txt
+          if grep -E '(^|[[:space:]])(gpui-kit|pap-runtime|pap-storage) v' evidence/tree.txt; then
+            echo 'DU0 dependency boundary violated'
+            exit 1
+          fi
+      - name: Format, check, test, lint and build
+        run: |
+          cargo fmt --all -- --check
+          cargo check --locked --all-targets
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo build --locked
+      - name: Verify synthetic six-page navigation headlessly
+        run: python3 scripts/verify.py
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rune-du0-${{ matrix.os }}
+          path: apps/desktop/rune-du0/evidence/
+          if-no-files-found: error

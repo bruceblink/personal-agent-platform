@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "pap-rune-du0"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+pap-domain = { path = "../../../crates/pap-domain" }
+rune = { git = "https://github.com/anomalyco/rune.git", rev = "080b6271e3f0d3e15b2d7c0a718265217a6a8084", default-features = false, features = ["accessibility", "cpu-boot", "embedded-fonts", "metal-backend", "png", "test-hooks", "tooling"] }
+rune-components = { git = "https://github.com/bruceblink/rune-components.git", rev = "76f03286c2d715700f2954274367765aee7808b2", version = "=0.1.0" }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "deny"
+
+[profile.dev]
+debug = 0
