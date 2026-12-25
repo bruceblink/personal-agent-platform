@@ -2,7 +2,7 @@
 
 ## 项目目标
 
-Personal Agent Platform 是独立的个人智能代理平台，不是通用桌面工具集合。主要语言为 Rust，桌面客户端优先 GPUI Kit。实现前阅读 [产品与系统架构设计](docs/DESIGN.md) 和 [主线开发计划](docs/DEVELOPMENT_PLAN.md)。按开发计划 v0.6 两条有序轨道实施，每轨只处理最早满足依赖且获准的切片。dot 是唯一长期功能研发责任主体；所有者明确授权的当前会话可实施指定切片，需先核查在途工作。周期核查不启动并行写入者。
+Personal Agent Platform 是独立的个人智能代理平台，不是通用桌面工具集合。主要语言为 Rust，桌面客户端采用 Rune 重写方向；现有 GPUI Kit 客户端在 DU0–DU3 等价验收及独立切换前保留。见 [ADR 0010](docs/adr/0010-rune-desktop-rewrite.md)。实现前阅读 [产品与系统架构设计](docs/DESIGN.md) 和 [主线开发计划](docs/DEVELOPMENT_PLAN.md)。按开发计划 v0.6 两条有序轨道实施，每轨只处理最早满足依赖且获准的切片。dot 是唯一长期功能研发责任主体；所有者明确授权的当前会话可实施指定切片，需先核查在途工作。周期核查不启动并行写入者。
 
 ## 工程约束
 
