@@ -299,7 +299,7 @@ impl<'scope, 'binding, 'mount, 'layout>
             .spawn()
             .map_err(|error| LaunchPreparationError::Spawn(error.kind()))?;
         eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=SPAWNED pid={}", child.id());
-        let mut owner = match OwnedDirectChild::adopt(child) {
+        let mut owner = match OwnedDirectChild::adopt_app_server_trial(child) {
             Ok(owner) => owner,
             Err(failure) => {
                 let reason = failure.reason;

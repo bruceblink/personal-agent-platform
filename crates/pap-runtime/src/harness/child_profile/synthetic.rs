@@ -1,8 +1,8 @@
 //! Child-side kernel profile application for the reviewed synthetic probe.
 //! No command, spawn, arbitrary PID, or production launch authority.
 use super::{
-    read_record, verify_limits, verify_status, ProfileError, ADDRESS_BYTES, CPU_SECONDS,
-    FILE_BYTES, FIXED_GID, FIXED_UID, OPEN_FILES,
+    read_record, verify_limits, verify_status, FixedProfile, ProfileError, ADDRESS_BYTES,
+    CPU_SECONDS, FILE_BYTES, FIXED_GID, FIXED_UID,
 };
 #[cfg(feature = "trusted-app-server-probe")]
 use crate::harness::root_scope::verify_app_server_probe_child_root;
@@ -50,13 +50,15 @@ impl From<Errno> for SyntheticProfileError {
     }
 }
 
-const KERNEL_LIMITS: [(Resource, u64); 5] = [
-    (Resource::Cpu, CPU_SECONDS),
-    (Resource::Fsize, FILE_BYTES),
-    (Resource::Core, 0),
-    (Resource::Nofile, OPEN_FILES),
-    (Resource::As, ADDRESS_BYTES),
-];
+fn kernel_limits(profile: FixedProfile) -> [(Resource, u64); 5] {
+    [
+        (Resource::Cpu, CPU_SECONDS),
+        (Resource::Fsize, FILE_BYTES),
+        (Resource::Core, 0),
+        (Resource::Nofile, profile.open_files()),
+        (Resource::As, ADDRESS_BYTES),
+    ]
+}
 
 fn require_single_thread() -> Result<(), SyntheticProfileError> {
     let pid = getpid();
@@ -128,7 +130,7 @@ pub fn apply_fixed_synthetic_child_profile(
     baseline: NamespaceSnapshot,
     outer: OuterRoot,
 ) -> Result<(), SyntheticProfileError> {
-    apply_fixed_child_profile(baseline, outer, true)
+    apply_fixed_child_profile(baseline, outer, FixedProfile::Synthetic)
 }
 
 #[cfg(feature = "trusted-app-server-probe")]
@@ -136,28 +138,29 @@ pub fn apply_fixed_app_server_probe_child_profile(
     baseline: NamespaceSnapshot,
     outer: OuterRoot,
 ) -> Result<(), SyntheticProfileError> {
-    apply_fixed_child_profile(baseline, outer, false)
+    apply_fixed_child_profile(baseline, outer, FixedProfile::AppServerTrial)
 }
 
 fn apply_fixed_child_profile(
     baseline: NamespaceSnapshot,
     outer: OuterRoot,
-    readonly_root: bool,
+    profile: FixedProfile,
 ) -> Result<(), SyntheticProfileError> {
-    if readonly_root {
-        check_context(baseline, outer)?;
-    } else {
-        check_context_root_mode(baseline, outer, false)?;
+    match profile {
+        FixedProfile::Synthetic => check_context(baseline, outer)?,
+        #[cfg(any(test, feature = "trusted-app-server-probe"))]
+        FixedProfile::AppServerTrial => check_context_root_mode(baseline, outer, false)?,
     }
     // Never increase either an inherited soft limit or hard limit.
-    for (resource, value) in KERNEL_LIMITS {
+    let limits = kernel_limits(profile);
+    for (resource, value) in limits {
         let current = getrlimit(resource);
         if current.current.is_some_and(|n| n < value) || current.maximum.is_some_and(|n| n < value)
         {
             return Err(SyntheticProfileError::LimitWouldIncrease);
         }
     }
-    for (resource, value) in KERNEL_LIMITS {
+    for (resource, value) in limits {
         setrlimit(
             resource,
             Rlimit {
@@ -198,7 +201,7 @@ fn apply_fixed_child_profile(
     let proc = current_procfs()?;
     let process = proc_directory(&proc, &getpid().as_raw_pid().to_string())?;
     verify_status(&read_record(&process, "status")?)?;
-    verify_limits(&read_record(&process, "limits")?)?;
+    verify_limits(&read_record(&process, "limits")?, profile)?;
     verify_status(&read_record(&process, "status")?)?;
     Ok(())
 }

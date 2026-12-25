@@ -831,6 +831,9 @@ mod linux {
             owner
                 .verify_bound_stdio_pipes(&scope, &transport)
                 .map_err(|error| format!("App Server post-initialize stdio: {error:?}"))?;
+            // Both the helper's pre-exec profile and the live App Server
+            // after initialize were observed with the same closed trial profile.
+            println!("PAP_TRUSTED_APP_SERVER_TRIAL_NOFILE=PASS soft=128 hard=128 pre_exec_observed=true post_init_observed=true");
             let exit = finish_app_server(&mut owner, &mut transport, &mut startup_notice_counts)?;
             if exit != DirectChildExit::Exited(0) {
                 return Err(format!("App Server did not exit successfully: {exit:?}").into());

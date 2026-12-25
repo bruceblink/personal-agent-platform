@@ -6,7 +6,7 @@
 //! complete namespace/tree reclamation remain separate required proofs.
 //! A direct-child exit is NOT a ResourcesReclaimed or task-result token.
 use super::app_server_launch::{self, LaunchProfileError};
-use super::child_profile::{self, ProfileError};
+use super::child_profile::{self, FixedProfile, ProfileError};
 use super::fd_boundary::{self, FdBoundaryError, PipeContract, PreparedParentStdio};
 use super::loopback::{LoopbackError, LoopbackScope};
 use super::namespace::{NamespaceError, SupervisorScope};
@@ -136,6 +136,7 @@ fn pidfd_for(child: &Child) -> Result<OwnedFd, ChildError> {
 #[must_use = "explicitly stop/reap the direct child and separately reclaim the namespace"]
 pub struct OwnedDirectChild {
     child: Child,
+    profile: FixedProfile,
     pidfd: Option<OwnedFd>,
     state: DirectChildState,
     stop_deadline: Option<Instant>,
@@ -148,7 +149,19 @@ impl OwnedDirectChild {
     /// Consume only a freshly spawned Child from the trusted host. A cached
     /// or already observed exit is accepted as direct-child evidence without
     /// reopening a numeric PID. No spawn/command interface is supplied.
-    pub fn adopt(mut child: Child) -> Result<Self, AdoptionFailure> {
+    pub fn adopt(child: Child) -> Result<Self, AdoptionFailure> {
+        Self::adopt_with_profile(child, FixedProfile::Synthetic)
+    }
+
+    #[cfg(feature = "trusted-app-server-probe")]
+    pub(super) fn adopt_app_server_trial(child: Child) -> Result<Self, AdoptionFailure> {
+        Self::adopt_with_profile(child, FixedProfile::AppServerTrial)
+    }
+
+    fn adopt_with_profile(
+        mut child: Child,
+        profile: FixedProfile,
+    ) -> Result<Self, AdoptionFailure> {
         let (pidfd, state) = match child.try_wait() {
             Ok(Some(status)) => {
                 let exit = if let Some(code) = status.code() {
@@ -176,6 +189,7 @@ impl OwnedDirectChild {
         };
         Ok(Self {
             child,
+            profile,
             pidfd,
             state,
             stop_deadline: None,
@@ -216,7 +230,7 @@ impl OwnedDirectChild {
     /// Does not authorize execution or certify later resource consumption.
     pub fn verify_fixed_profile(&mut self, scope: &SupervisorScope) -> Result<(), ChildError> {
         self.verify_namespace_membership(scope)?;
-        let result = child_profile::observe_owned_pid(self.child.id());
+        let result = child_profile::observe_owned_pid(self.child.id(), self.profile);
         self.verify_namespace_membership(scope)?;
         result.map_err(ChildError::Profile)
     }
@@ -328,6 +342,10 @@ impl OwnedDirectChild {
         network: &LoopbackScope,
         view: &FrozenExecutableView<'_, '_, '_>,
     ) -> Result<(), ChildError> {
+        #[cfg(feature = "trusted-app-server-probe")]
+        if self.profile != FixedProfile::AppServerTrial {
+            return Err(ChildError::Profile(ProfileError::FixedProfileMismatch));
+        }
         self.verify_filesystem_scope(scope, root)?;
         self.verify_loopback_scope(scope, network)?;
         view.recheck(scope, root)

@@ -378,3 +378,8 @@ Ubuntu-24.04 WSL2 使用 stable 1.100.1、`x86_64-unknown-linux-gnu` 和内核 6
 
 
 2026-12-25 Option A 传输增量候选：固定 feature-only App Server probe 显式采用既有 1 MiB stderr 累计上限；不改变默认 transport 上限、启动/会话 deadline、4 KiB 诊断前缀或许可范围。新增实际 Linux 非阻塞管道回归，精确 1 MiB 与 EOF 成功、超出 1 字节时拒绝并抑制同批 stdout 帧，诊断前缀保持有界。Dot Linux / Rust 1.100.1：feature library 200/200、传输专项 17/17、feature all-targets 严格 Clippy、格式和 diff 检查通过。尚未运行托管原生/特权 probe，不关闭 S4-B；取消宽限、整树回收和 aggregate 强制预算仍待实现。
+
+
+2026-12-25 Option A 前一传输候选验收：main `669683b0bf2fb62d346121c6a60f4df4142f0517` 的 [Rust CI 51787586684](https://github.com/bruceblink/personal-agent-platform/actions/runs/51787586684) 五项和 [Desktop CI 51787586604](https://github.com/bruceblink/personal-agent-platform/actions/runs/51787586604) 两项均通过。特权 job [160101210665](https://github.com/bruceblink/personal-agent-platform/actions/runs/51787586684/job/160101210665) 实际记录错误启动门控拒绝、无账户 App Server 初始化/退出与直接 child 回收、退出后 PID census。该证据仍不证明 aggregate 限额或整树回收。
+
+本轮 Option A 候选：只将固定 feature-only App Server helper（包括错误 gate）的 `RLIMIT_NOFILE` 软、硬上限明确设为已批准试验值 128。封闭的内部 profile 在可信 helper 自身应用和实际 direct child owner 上绑定，不接受用户可选限额；不允许提高继承软/硬上限，保留普通合成 profile 256、其它四项 per-process 限额、原隔离/身份/stdio/挂载及协议门禁。新增精确 128/256 profile 交叉拒绝和独立 Linux `prlimit` 真实进程回读；main-only 特权候选增加 pre-exec 与 post-initialize exact profile 证据 marker。Dot Linux / Rust 1.100.1 本地 feature library 202/202（profile 专项 9/9，含独立真实 128/256 内核观察）、默认 runtime 196/196、默认与 feature all-targets 严格 Clippy 通过；Mac ARM64 workspace 146/146（含 doc tests）、严格 Clippy、fmt 与 diff check 通过。未获得该候选的 Linux CI 和主线特权证据前不得记为验收通过。本轮不改变 `request_stop`、2 秒取消宽限/回收上限、cgroup aggregate、生产 Launcher 或 Worker 信任合同；S4-B/J1-A 保持开放。Ramag 源码、发布身份/凭据及执行协议不变。
