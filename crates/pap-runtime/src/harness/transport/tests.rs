@@ -207,6 +207,53 @@ fn stderr_overflow_suppresses_other_frames_from_same_batch() {
     assert!(matches!(pump.pump(), Err(TransportError::Closed)));
 }
 
+// Use bounded pipe writes and explicit pump progress instead of a producer
+// thread: every chunk must be accounted for before the next is submitted.
+fn fill_stderr_budget(pump: &mut StdioTransport, peer: &mut Peer) {
+    const CHUNK_BYTES: usize = 1024;
+    let mut expected = 0;
+    while expected < MAX_STDERR_BYTES {
+        let byte = if expected < 4096 { b'a' } else { b'b' };
+        peer.errors.write_all(&[byte; CHUNK_BYTES]).unwrap();
+        expected += CHUNK_BYTES;
+        while pump.stderr_bytes() < expected {
+            assert!(pump.pump().unwrap().frames.is_empty());
+        }
+        assert_eq!(pump.stderr_bytes(), expected);
+    }
+}
+
+#[test]
+fn accepts_exact_one_mib_cumulative_stderr_budget_and_eof() {
+    let (mut pump, mut peer) = fixture(TransportLimits {
+        stderr_bytes: MAX_STDERR_BYTES,
+        ..TransportLimits::default()
+    });
+    fill_stderr_budget(&mut pump, &mut peer);
+    #[cfg(feature = "trusted-app-server-probe")]
+    assert_eq!(
+        pump.trusted_probe_stderr(),
+        &[b'a'; TRUSTED_PROBE_STDERR_CAPTURE_BYTES]
+    );
+    drop(peer.errors);
+    assert!(pump.pump().unwrap().stderr_eof);
+    assert_eq!(pump.stderr_bytes(), MAX_STDERR_BYTES);
+}
+
+#[test]
+fn rejects_one_mib_plus_one_stderr_and_suppresses_same_batch_stdout() {
+    let (mut pump, mut peer) = fixture(TransportLimits {
+        stderr_bytes: MAX_STDERR_BYTES,
+        ..TransportLimits::default()
+    });
+    fill_stderr_budget(&mut pump, &mut peer);
+    peer.output.write_all(REPLY).unwrap();
+    peer.errors.write_all(b"x").unwrap();
+    assert!(matches!(pump.pump(), Err(TransportError::StderrLimit)));
+    assert_eq!(pump.stderr_bytes(), MAX_STDERR_BYTES);
+    assert!(matches!(pump.pump(), Err(TransportError::Closed)));
+}
+
 #[test]
 fn cumulative_stdout_limit_poisoned_across_polls() {
     let (mut pump, mut peer) = fixture(TransportLimits {
