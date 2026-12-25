@@ -515,12 +515,10 @@ impl<'scope, 'binding, 'mount, 'layout>
         let rejection_probe = Self::prepare(scope, root, view)?;
         rejection_probe.verify_rejected_start_gate(baseline, outer, network, limits)?;
 
-        let startup_deadline =
-            Instant::now()
-                .checked_add(startup_budget)
-                .ok_or(LaunchPreparationError::Transport(
-                    TransportError::InvalidLimits,
-                ))?;
+        let startup_started = Instant::now();
+        let startup_deadline = startup_started.checked_add(startup_budget).ok_or(
+            LaunchPreparationError::Transport(TransportError::InvalidLimits),
+        )?;
         let (mut owner, mut transport) =
             self.spawn_trusted_helper(baseline, outer, limits, TrustedProbeHelperMode::AppServer)?;
         Self::send_fixed_gate(
@@ -529,6 +527,11 @@ impl<'scope, 'binding, 'mount, 'layout>
             startup_deadline,
         )?;
         eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=GATE_PASS");
+        let gate_passed = Instant::now();
+        eprintln!(
+            "PAP_TRUSTED_APP_SERVER_TIMING phase=gate elapsed_ms={}",
+            startup_started.elapsed().as_millis()
+        );
 
         let mut last_launch_error = ChildError::NotRunning;
         loop {
@@ -549,6 +552,11 @@ impl<'scope, 'binding, 'mount, 'layout>
             match owner.verify_fixed_app_server_launch(scope, root, network, view) {
                 Ok(()) if Instant::now() < startup_deadline => break,
                 Ok(()) => {
+                    eprintln!(
+                        "PAP_TRUSTED_APP_SERVER_TIMING phase=identity_deadline elapsed_ms={} after_gate_ms={}",
+                        startup_started.elapsed().as_millis(),
+                        gate_passed.elapsed().as_millis()
+                    );
                     return Err(LaunchPreparationError::Transport(
                         TransportError::DeadlineExceeded,
                     ));
@@ -578,6 +586,11 @@ impl<'scope, 'binding, 'mount, 'layout>
             }
         }
         eprintln!("PAP_TRUSTED_APP_SERVER_HELPER=LAUNCH_PASS");
+        eprintln!(
+            "PAP_TRUSTED_APP_SERVER_TIMING phase=identity elapsed_ms={} after_gate_ms={}",
+            startup_started.elapsed().as_millis(),
+            gate_passed.elapsed().as_millis()
+        );
         owner
             .verify_bound_stdio_pipes(scope, &transport)
             .map_err(LaunchPreparationError::Child)?;
