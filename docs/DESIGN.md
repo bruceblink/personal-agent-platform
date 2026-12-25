@@ -406,7 +406,7 @@ Personal、Development、Office、Sandbox 独立约束身份、数据、文件�
 | 组件 | 候选选型 |
 | --- | --- |
 | 核心语言 | Rust |
-| 桌面 GUI | GPUI Kit |
+| 桌面 GUI | Rune（迁移方向，旧 GPUI Kit 客户端暂时保留，见 ADR 0010） |
 | Manager | Axum、Tokio |
 | Worker RPC | Tonic/gRPC、rustls、mTLS |
 | 对外 API | REST、SSE，断线后快照或游标恢复 |
@@ -458,7 +458,7 @@ personal-agent-platform/
 
 ## 12. 客户端与产品交付
 
-GPUI Kit 原生客户端是 Agent 工作台，不限定灵动岛。页面候选：总览、Agent、任务、Routine、Worker、审批、能力与授权、记忆、产物、审计、Computer Use 观察和人工接管。通过稳定 API 连接 Manager；重启后读取权威状态，不自行推断成功。2026-12-09 采用桌面优先双轨开发：Phase 1-D1–D4 提前交付可运行窗口、合成交互、受限只读快照及已验收 Manager 联调。桌面组件依赖客户端接口及共享领域合同，不复制 Runtime；数据源明确区分 Mock、历史快照与真实服务，不冒充实时数据，不绕过权限或直接写权威库。Phase 6 保留完整桌面产品能力与验收。详见 [ADR 0007](adr/0007-desktop-first-dual-track.md) 和 [开发计划](DEVELOPMENT_PLAN.md)。Web、移动端、菜单栏与轻量悬浮窗口按需求扩展。
+Rune 原生客户端是 Agent 工作台（现有 GPUI Kit 客户端在等价迁移验收前保留），不限定灵动岛。页面候选：总览、Agent、任务、Routine、Worker、审批、能力与授权、记忆、产物、审计、Computer Use 观察和人工接管。通过稳定 API 连接 Manager；重启后读取权威状态，不自行推断成功。2026-12-09 采用桌面优先双轨开发：Phase 1-D1–D4 提前交付可运行窗口、合成交互、受限只读快照及已验收 Manager 联调。桌面组件依赖客户端接口及共享领域合同，不复制 Runtime；数据源明确区分 Mock、历史快照与真实服务，不冒充实时数据，不绕过权限或直接写权威库。Phase 6 保留完整桌面产品能力与验收。详见 [ADR 0007](adr/0007-desktop-first-dual-track.md) 和 [开发计划](DEVELOPMENT_PLAN.md)。Web、移动端、菜单栏与轻量悬浮窗口按需求扩展。
 
 商业化候选：GPLv3 自托管 Manager、基础 Worker 与能力；可选付费分发、托管服务、支持服务或高级工作流。先验证可靠性、用户信任、节省时间、人工介入率与运行成本，再确定收费模式。GPLv3 允许收费分发，但分发受 GPL 约束的组合软件时须遵守对应源码、许可等义务；专有模块、双许可及商店分发的兼容性需单独审查，不默认授权。
 

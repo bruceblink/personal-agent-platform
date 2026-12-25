@@ -135,6 +135,17 @@ Ramag J1 实现仍依赖其 0.11.0 发布及在途维护收口；PAP Phase 1 保
 
 目标：在服务端完整 MVP 之前交付可见、可操作、可演示的原生桌面工作台。该轨提前实施 Phase 6 中可解耦的展示与交互子集，不提前关闭 Phase 6，不改变服务端安全门禁。架构决策见 [ADR 0007](adr/0007-desktop-first-dual-track.md)。
 
+**2026-12-25 所有者决策：Rune 原生界面重写。** [ADR 0010](adr/0010-rune-desktop-rewrite.md) 替代原 GPUI Kit 优先选型，不改变 D1–D3 历史验收、服务端 S3–S7、安全门禁或 D4 必须等待 S5 的顺序。现有 GPUI 客户端保持暂时可用，不开第二长期 UI 开发路线。PAP 不依赖 Ramag 或 ramag-template 的界面。
+
+当前唯一新增桌面实施队列：
+
+- [ ] DU0：独立 Rune Workspace、共同依赖兼容候选、固定版本及六页合成 D1/D2 合同行为验证。仅合成输入，不接入 Manager 或历史数据库。此为下一切片。
+- [ ] DU1：D2 列表、筛选、状态、刷新、错误及后台任务生命周期等价。
+- [ ] DU2：D3 稳定独立快照有界只读等价、拒绝 WAL/sidecar、真实三平台窗口、无障碍、性能对照和回收。
+- [ ] DU3：D1–D3 Rune 等价及回滚验收后，独立评审默认入口切换、CI 覆盖迁移与旧 GPUI 依赖退役；不改变业务数据。
+
+D4 在 S5 验收后依既定顺序接入 Manager；不重复原有功能验收或提前宣告 Phase 6 完成。详见 ADR 0010 的具体行为合同和证据标准。
+
 #### Phase 1-D1 — 最小原生桌面工作台（第一可见交付）
 
 状态：已完成并关闭。[PR #22](https://github.com/bruceblink/personal-agent-platform/pull/22) 最终候选 `ecc7918b30aae20c26b67ec76adfe240c4f23cd1` 普通审查与适用 CI 通过，合并为 `054fca73b36aa295ea0c28d6365c8cf0cc231809`。D1 与 S4-A 已在 main `054fca73b36aa295ea0c28d6365c8cf0cc231809` 完成组合验收：[主线 Rust CI 48465473317](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473317) 三平台各 137 项（含 S3 15 项、S4-A 17 项）和 Linux 隔离协议 10 项，[主线 Desktop CI 48465473324](https://github.com/bruceblink/personal-agent-platform/actions/runs/48465473324) Linux/macOS 各 3 项及 Linux 原生导航通过。 实际 Linux 原生窗口、截图、交互与工程检查通过；macOS/Windows 原生窗口未实测，完整分发许可审计待产品化。见 [D1 验收记录](PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。
@@ -212,9 +223,9 @@ Ramag J1 实现仍依赖其 0.11.0 发布及在途维护收口；PAP Phase 1 保
 
 验收：流程有可验证产物；人工接管后无新 Agent 输入；未授权应用、锁屏和撤销均被拒绝；中断后不盲目重放提交操作；屏幕与产物不越过安全域。
 
-## 8. Phase 6 — GPUI Desktop
+## 8. Phase 6 — Rune Desktop
 
-- [ ] 在已验收 D1–D4 的基础上扩展完整 GPUI Kit 客户端、Agent/Task/Routine/Worker/审批与能力管理；不重复提前交付的窗口、客户端合同或已完成联调。
+- [ ] 在已验收 D1–D4 的基础上扩展完成 DU0–DU3 等价验收后的 Rune 客户端、Agent/Task/Routine/Worker/审批与能力管理；不重复提前交付的窗口、客户端合同或已完成联调。
 - [ ] SSE 事件、连接恢复和权威状态快照。
 - [ ] J6：PAP Desktop 管理全局 Agent/Task/Worker/Routine/审批；Ramag Desktop 管理专业工具、设备本地授权、执行监督及接管。保持权威状态来源，不复制 Runtime 或共享活动数据库。
 - [ ] 任务结果、产物、审计与人工接管界面。
