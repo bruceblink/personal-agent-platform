@@ -62,6 +62,10 @@ fn view(state: &State, _: &mut Cx<State>) -> El {
 
     let mut content = col()
         .key(page_key(page))
+        // A route is a single live page, not an animated stack of stale data.
+        // Keep normal in-page and navigation-button motion; switch only the page root whole.
+        .transition(rune::Transition::none())
+        .mount_whole()
         .grow(1.0)
         .gap(12.0)
         .padding(18.0)
