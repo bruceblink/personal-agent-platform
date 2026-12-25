@@ -374,4 +374,7 @@ Ubuntu-24.04 WSL2 使用 stable 1.100.1、`x86_64-unknown-linux-gnu` 和内核 6
 
 代码候选现已实现 feature-only 传输部分：主线无账户 App Server probe 显式选择累计 stdout/decoder stream 上限 8 MiB、每帧 1 MiB 和最多 8 个待发帧；传输在进入 decoder 前核对累计 stdout，超限即 fail closed。启动 gate 后到 launch identity checks 及 `initialize/initialized` 共用 30 秒绝对 deadline；120 秒 session 上限没有扩大。新增精确 8 MiB 接受与 8 MiB+1 拒绝回归，但未在本地运行测试，CI 验收待执行；Rust 1.100.1 的 fmt、workspace check、默认和 feature Clippy 已通过，这些不计为测试通过。
 
-其他 Option A 目标尚未实现：当前 transport/decoder 默认仍为 4 MiB stdout/stream，decoder 可配置 ceiling 为 8 MiB；App Server probe 的 stderr 配置为 64 KiB（目标最高1 MiB），默认请求队列64帧（probe显式8帧）。`request_stop` 当前立即发送 SIGKILL，无2秒 graceful-cancel 阶段；直接子进程 reap budget 仍为5秒。合成 profile 的 per-process `RLIMIT_NOFILE` 仍为256；cgroup v2 `cpu.max=200000 100000`、`memory.max=1 GiB`、`pids.max=32` 尚未强制。生产安装身份、生命周期状态机、aggregate 资源执行方式、完整后代树回收和 observer/reaper 合同仍未冻结；不得以本地 Clippy 或本试验选择关闭 S4-B。
+其他 Option A 目标尚未实现：当前 transport/decoder 默认仍为 4 MiB stdout/stream，decoder 可配置 ceiling 为 8 MiB；App Server probe 的 stderr 先前配置为 64 KiB（本轮候选显式对齐 1 MiB），默认请求队列64帧（probe显式8帧）。`request_stop` 当前立即发送 SIGKILL，无2秒 graceful-cancel 阶段；直接子进程 reap budget 仍为5秒。合成 profile 的 per-process `RLIMIT_NOFILE` 仍为256；cgroup v2 `cpu.max=200000 100000`、`memory.max=1 GiB`、`pids.max=32` 尚未强制。生产安装身份、生命周期状态机、aggregate 资源执行方式、完整后代树回收和 observer/reaper 合同仍未冻结；不得以本地 Clippy 或本试验选择关闭 S4-B。
+
+
+2026-12-25 Option A 传输增量候选：固定 feature-only App Server probe 显式采用既有 1 MiB stderr 累计上限；不改变默认 transport 上限、启动/会话 deadline、4 KiB 诊断前缀或许可范围。新增实际 Linux 非阻塞管道回归，精确 1 MiB 与 EOF 成功、超出 1 字节时拒绝并抑制同批 stdout 帧，诊断前缀保持有界。Dot Linux / Rust 1.100.1：feature library 200/200、传输专项 17/17、feature all-targets 严格 Clippy、格式和 diff 检查通过。尚未运行托管原生/特权 probe，不关闭 S4-B；取消宽限、整树回收和 aggregate 强制预算仍待实现。

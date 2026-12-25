@@ -23,7 +23,7 @@ mod linux {
         child_profile::{apply_fixed_app_server_probe_child_profile, SyntheticProfileError},
         loopback::LoopbackScope,
         owned_child::{DirectChildExit, DirectChildState, OwnedDirectChild},
-        transport::{StdioTransport, TransportLimits, MAX_STDOUT_BYTES},
+        transport::{StdioTransport, TransportLimits, MAX_STDERR_BYTES, MAX_STDOUT_BYTES},
         CodexHandshake, FrameKind, HandshakeStage, IncomingFrame,
     };
     #[cfg(all(test, feature = "trusted-app-server-probe"))]
@@ -800,7 +800,7 @@ mod linux {
                 wall_time: Duration::from_secs(120),
                 pending_frames: 8,
                 stdout_bytes: MAX_STDOUT_BYTES,
-                stderr_bytes: 64 * 1024,
+                stderr_bytes: MAX_STDERR_BYTES,
                 ..TransportLimits::default()
             };
             // Keep all other transports at their existing 4 MiB decoder
