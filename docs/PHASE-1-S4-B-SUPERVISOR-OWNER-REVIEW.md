@@ -178,3 +178,19 @@ The accepted Linux fixed-probe marker
 `only_pid1=true census_at_exit=true` is a single procfs census at one point in
 time after the direct child exits. It is useful bounded evidence, but does not
 prove sustained isolation or `ResourcesReclaimed`.
+
+
+### 2026-12-25 trial-only nofile candidate
+
+The preceding fixed probe with the explicit 1 MiB stderr limit was accepted
+on main `669683b0bf2fb62d346121c6a60f4df4142f0517`; [Rust CI 51787586684](https://github.com/bruceblink/personal-agent-platform/actions/runs/51787586684)
+has five successful jobs including the actual main-only no-account probe.
+The new candidate binds the selected 128 soft/hard `RLIMIT_NOFILE` profile to
+the trusted fixed App Server helper and to its retained direct-child owner.
+The existing default synthetic child profile stays at 256. Both trial
+application and subsequent observations require exact values and preserve
+all other resource and credential checks. This is a per-process ceiling,
+not aggregate FD accounting. Linux regression and privileged main probe
+evidence for this new candidate remain pending; no production freeze or
+J1-A/S4-B closure follows. The new marker, if actually emitted, is limited
+to pre-exec and post-initialize profile observations.

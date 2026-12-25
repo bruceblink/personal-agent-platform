@@ -4,7 +4,7 @@ const BOUNDS:&str="Limit Soft Limit Hard Limit Units\nMax cpu time 120 120 secon
 #[test]
 fn exact_profile_matches() {
     assert_eq!(verify_status(STATUS), Ok(()));
-    assert_eq!(verify_limits(BOUNDS), Ok(()));
+    assert_eq!(verify_limits(BOUNDS, FixedProfile::Synthetic), Ok(()));
 }
 #[test]
 fn all_four_uid_and_gid_fields_are_required() {
@@ -62,7 +62,7 @@ fn missing_duplicate_and_malformed_status_are_rejected() {
 }
 #[test]
 fn every_soft_and_hard_limit_is_checked() {
-    for (name, value) in LIMITS {
+    for (name, value) in expected_limits(FixedProfile::Synthetic) {
         let pair = format!("{name} {value} {value}");
         for wrong in [
             format!("{name} unlimited {value}"),
@@ -70,7 +70,7 @@ fn every_soft_and_hard_limit_is_checked() {
             format!("{name} {value} {}", value + 1),
         ] {
             assert_eq!(
-                verify_limits(&BOUNDS.replace(&pair, &wrong)),
+                verify_limits(&BOUNDS.replace(&pair, &wrong), FixedProfile::Synthetic),
                 Err(ProfileError::ResourceLimitMismatch(name))
             );
         }
@@ -79,24 +79,93 @@ fn every_soft_and_hard_limit_is_checked() {
 #[test]
 fn malformed_missing_duplicate_limit_records_are_rejected() {
     assert_eq!(
-        verify_limits(&BOUNDS.replace("Max open files 256 256 files\n", "")),
+        verify_limits(
+            &BOUNDS.replace("Max open files 256 256 files\n", ""),
+            FixedProfile::Synthetic
+        ),
         Err(ProfileError::InvalidProcRecord)
     );
     assert_eq!(
-        verify_limits(&format!("{BOUNDS}Max open files 256 256 files\n")),
+        verify_limits(
+            &format!("{BOUNDS}Max open files 256 256 files\n"),
+            FixedProfile::Synthetic
+        ),
         Err(ProfileError::InvalidProcRecord)
     );
     assert_eq!(
-        verify_limits(&BOUNDS.replace("256 256 files", "256 256 bytes")),
+        verify_limits(
+            &BOUNDS.replace("256 256 files", "256 256 bytes"),
+            FixedProfile::Synthetic
+        ),
         Err(ProfileError::InvalidProcRecord)
     );
     assert_eq!(
-        verify_limits(&BOUNDS.replace("256 256 files", "256 +256 files")),
+        verify_limits(
+            &BOUNDS.replace("256 256 files", "256 +256 files"),
+            FixedProfile::Synthetic
+        ),
         Err(ProfileError::InvalidProcRecord)
     );
 }
 #[test]
+fn app_server_trial_requires_exact_128_soft_and_hard_nofile() {
+    let trial = BOUNDS.replace("256 256 files", "128 128 files");
+    assert_eq!(verify_limits(&trial, FixedProfile::AppServerTrial), Ok(()));
+    let mismatch = Err(ProfileError::ResourceLimitMismatch("Max open files"));
+    assert_eq!(
+        verify_limits(BOUNDS, FixedProfile::AppServerTrial),
+        mismatch
+    );
+    assert_eq!(verify_limits(&trial, FixedProfile::Synthetic), mismatch);
+    for wrong in [
+        "127 128",
+        "128 127",
+        "128 129",
+        "129 128",
+        "unlimited 128",
+        "128 unlimited",
+    ] {
+        assert_eq!(
+            verify_limits(
+                &trial.replace("128 128 files", &format!("{wrong} files")),
+                FixedProfile::AppServerTrial
+            ),
+            mismatch
+        );
+    }
+    // The trial does not relax any other resource limit.
+    for (name, value) in expected_limits(FixedProfile::AppServerTrial) {
+        let original = format!("{name} {value} {value}");
+        let wrong = format!("{name} {value} {}", value + 1);
+        assert_eq!(
+            verify_limits(
+                &trial.replace(&original, &wrong),
+                FixedProfile::AppServerTrial
+            ),
+            Err(ProfileError::ResourceLimitMismatch(name))
+        );
+    }
+}
+
+#[test]
 fn observes_actual_kernel_limits_on_fixed_synthetic_process() {
+    observe_actual_kernel_limits(
+        FixedProfile::Synthetic,
+        FixedProfile::AppServerTrial,
+        "--nofile=256:256",
+    );
+}
+
+#[test]
+fn observes_actual_kernel_nofile_limits_on_fixed_app_server_trial_process() {
+    observe_actual_kernel_limits(
+        FixedProfile::AppServerTrial,
+        FixedProfile::Synthetic,
+        "--nofile=128:128",
+    );
+}
+
+fn observe_actual_kernel_limits(profile: FixedProfile, other_profile: FixedProfile, nofile: &str) {
     use crate::harness::owned_child::{DirectChildExit, DirectChildState, OwnedDirectChild};
     use crate::harness::transport::TransportLimits;
     use std::process::{Command, Stdio};
@@ -106,7 +175,7 @@ fn observes_actual_kernel_limits_on_fixed_synthetic_process() {
             "--cpu=120:120",
             "--fsize=67108864:67108864",
             "--core=0:0",
-            "--nofile=256:256",
+            nofile,
             "--as=2147483648:2147483648",
             "--",
             "/bin/cat",
@@ -133,9 +202,11 @@ fn observes_actual_kernel_limits_on_fixed_synthetic_process() {
     assert_eq!(frames, 1);
     let proc = current_procfs().unwrap();
     let process = proc_directory(&proc, &pid.to_string()).unwrap();
+    let limits = read_record(&process, "limits").unwrap();
+    assert_eq!(verify_limits(&limits, profile), Ok(()));
     assert_eq!(
-        verify_limits(&read_record(&process, "limits").unwrap()),
-        Ok(())
+        verify_limits(&limits, other_profile),
+        Err(ProfileError::ResourceLimitMismatch("Max open files"))
     );
     transport.close_input().unwrap();
     loop {

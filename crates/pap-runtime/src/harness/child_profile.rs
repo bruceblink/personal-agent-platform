@@ -17,7 +17,29 @@ pub const FIXED_GID: u32 = 65534;
 const MAX_PROC_BYTES: u64 = 64 * 1024;
 const CPU_SECONDS: u64 = 120;
 const FILE_BYTES: u64 = 64 * 1024 * 1024;
-const OPEN_FILES: u64 = 256;
+const SYNTHETIC_OPEN_FILES: u64 = 256;
+#[cfg(any(test, feature = "trusted-app-server-probe"))]
+const TRIAL_APP_SERVER_OPEN_FILES: u64 = 128;
+
+/// Closed, trusted-host-selected profile. The trial ceiling belongs only
+/// to the fixed no-account App Server acceptance path.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum FixedProfile {
+    Synthetic,
+    #[cfg(any(test, feature = "trusted-app-server-probe"))]
+    AppServerTrial,
+}
+
+impl FixedProfile {
+    const fn open_files(self) -> u64 {
+        match self {
+            Self::Synthetic => SYNTHETIC_OPEN_FILES,
+            #[cfg(any(test, feature = "trusted-app-server-probe"))]
+            Self::AppServerTrial => TRIAL_APP_SERVER_OPEN_FILES,
+        }
+    }
+}
+
 const ADDRESS_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const STATUS_KEYS: [&str; 9] = [
     "Uid",
@@ -30,13 +52,15 @@ const STATUS_KEYS: [&str; 9] = [
     "CapAmb",
     "NoNewPrivs",
 ];
-const LIMITS: [(&str, u64); 5] = [
-    ("Max cpu time", CPU_SECONDS),
-    ("Max file size", FILE_BYTES),
-    ("Max core file size", 0),
-    ("Max open files", OPEN_FILES),
-    ("Max address space", ADDRESS_BYTES),
-];
+fn expected_limits(profile: FixedProfile) -> [(&'static str, u64); 5] {
+    [
+        ("Max cpu time", CPU_SECONDS),
+        ("Max file size", FILE_BYTES),
+        ("Max core file size", 0),
+        ("Max open files", profile.open_files()),
+        ("Max address space", ADDRESS_BYTES),
+    ]
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProfileError {
@@ -48,6 +72,7 @@ pub enum ProfileError {
     CapabilitiesPresent,
     NoNewPrivilegesRequired,
     ResourceLimitMismatch(&'static str),
+    FixedProfileMismatch,
     ChildNotRunning,
     Io(io::ErrorKind),
 }
@@ -150,10 +175,11 @@ fn verify_status(status: &str) -> Result<(), ProfileError> {
     Ok(())
 }
 
-fn verify_limits(record: &str) -> Result<(), ProfileError> {
-    let mut seen = [false; LIMITS.len()];
+fn verify_limits(record: &str, profile: FixedProfile) -> Result<(), ProfileError> {
+    let limits = expected_limits(profile);
+    let mut seen = [false; 5];
     for line in record.lines() {
-        for (index, (name, expected)) in LIMITS.iter().enumerate() {
+        for (index, (name, expected)) in limits.iter().enumerate() {
             let Some(rest) = line.strip_prefix(name) else {
                 continue;
             };
@@ -188,13 +214,13 @@ fn verify_limits(record: &str) -> Result<(), ProfileError> {
     Ok(())
 }
 
-pub(super) fn observe_owned_pid(pid: u32) -> Result<(), ProfileError> {
+pub(super) fn observe_owned_pid(pid: u32, profile: FixedProfile) -> Result<(), ProfileError> {
     let proc = current_procfs()?;
     let process = proc_directory(&proc, &pid.to_string())?;
     let status = read_record(&process, "status")?;
     verify_status(&status)?;
     let limits = read_record(&process, "limits")?;
-    verify_limits(&limits)?;
+    verify_limits(&limits, profile)?;
     // Recheck credential fields after the limit read. A trusted launcher
     // must still prevent subsequent changes and unauthorized worker threads.
     verify_status(&read_record(&process, "status")?)
