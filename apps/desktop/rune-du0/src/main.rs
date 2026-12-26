@@ -1,8 +1,10 @@
 #![forbid(unsafe_code)]
 //! DU0 synthetic-only native workbench. No real account, database, network or Manager.
+mod selection;
+
 use pap_domain::TaskState;
 use pap_rune_du0::{
-    client::{ClientState, LoadState, local_load_time, state_label},
+    client::{ClientState, LoadState, local_load_time},
     navigation::{CONNECTION, DATA_SOURCE, Page, REAL_OPERATIONS, Workbench},
 };
 use rune::{App, AppSpec, Cx, El, col, row, text};
@@ -28,17 +30,21 @@ fn page_key(page: Page) -> String {
     format!("page-{}", page.key())
 }
 
-fn view(state: &State, _: &mut Cx<State>) -> El {
-    let theme = rune::tok::theme(true);
-    // Product-owned canvas and accent from the existing GPUI desktop; this is
-    // a contract probe, not a new approved visual baseline.
-    let kit = rune_components::kit(ThemeSpec {
+// Product-owned canvas and accent from the existing GPUI desktop; this is
+// a contract probe, not a new approved visual baseline.
+fn theme_spec() -> ThemeSpec {
+    ThemeSpec {
         dark: true,
         canvas: [16, 20, 29],
         accent: [145, 181, 255],
         button_height: 44.0,
         control_radius: 8.0,
-    });
+    }
+}
+
+fn view(state: &State, _: &mut Cx<State>) -> El {
+    let theme = rune::tok::theme(true);
+    let kit = rune_components::kit(theme_spec());
     let page = state.workbench.page();
     let mut nav = col().key("navigation").w(190.0).gap(8.0).padding(12.0);
     for candidate in Page::ALL {
@@ -138,27 +144,8 @@ fn view(state: &State, _: &mut Cx<State>) -> El {
                         .color(theme.text),
                     );
             }
-            Page::Agents => {
-                for agent in &snapshot.agents {
-                    content = content.child(
-                        text(format!(
-                            "{} | {} | {}",
-                            agent.name, agent.role, agent.availability,
-                        ))
-                        .key(format!("agent-{}", agent.id.as_str()))
-                        .color(theme.text),
-                    );
-                }
-            }
-            Page::Tasks => {
-                for task in state.client.visible_tasks() {
-                    content = content.child(
-                        text(format!("{} | {}", task.title, state_label(task.state),))
-                            .key(format!("task-{}", task.id.as_str()))
-                            .color(theme.text),
-                    );
-                }
-            }
+            Page::Agents => content = content.child(selection::agents(state, snapshot)),
+            Page::Tasks => content = content.child(selection::tasks(state, snapshot)),
             Page::System => {
                 for metric in &snapshot.metrics {
                     content = content.child(

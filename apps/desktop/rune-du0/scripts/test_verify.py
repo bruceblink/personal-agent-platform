@@ -63,5 +63,34 @@ class ProjectionEvidenceTests(unittest.TestCase):
             verify_tree("stale-unkeyed-label", "settings", data)
 
 
+    def test_selected_filter_wrong_toggle(self):
+        data = load("select-2-filter-succeeded")
+        def change(node):
+            if node.get("key") == "filter-succeeded":
+                node["states"] = ["unchecked"]
+            for child in node.get("children", []):
+                change(child)
+        change(data["accessibility"])
+        with self.assertRaisesRegex(AssertionError, "toggle"):
+            verify_tree("wrong-toggle", "tasks", data, "filter-succeeded",
+                        "task-demo-report", "filter-succeeded")
+
+    def test_filtered_row_injected(self):
+        data = load("select-3-filter-running")
+        row = next(node for node in load("tasks")["elements"]
+                   if node.get("key") == "task-demo-report")
+        data["elements"].append(copy.deepcopy(row))
+        with self.assertRaisesRegex(AssertionError, "render projection"):
+            verify_tree("stale-result", "tasks", data, "filter-running", None, "filter-running")
+
+    def test_wrong_selected_detail(self):
+        data = load("select-1-agent-demo-system")
+        node = next(node for node in data["elements"] if node.get("key") == "detail-id")
+        node["text"] = "Agent ID: demo-brief"
+        with self.assertRaisesRegex(AssertionError, "detail projection"):
+            verify_tree("wrong-agent", "agents", data, selected="agent-demo-system",
+                        focus="agent-demo-system")
+
+
 if __name__ == "__main__":
     unittest.main()

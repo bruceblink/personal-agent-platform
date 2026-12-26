@@ -41,6 +41,37 @@ ROWS = {
 PAGES = tuple(ROWS)
 ROW_PREFIXES = ("fixture-time", "overview-", "agent-", "task-", "metric-", "event-", "settings-")
 COMMON = {"source-notice", "connection-disconnected", "real-operations-disabled", "navigation"}
+FILTERS = (
+    ("filter-all", "All"), ("filter-queued", "Queued"),
+    ("filter-running", "Running"), ("filter-succeeded", "Succeeded"),
+    ("filter-outcome-unknown", "Outcome unknown"),
+)
+AGENT_DETAILS = {
+    "agent-demo-system": (
+        ("detail-name", "System Observer"), ("detail-id", "Agent ID: demo-system"),
+        ("detail-role", "System overview"), ("detail-availability", "Example availability: Idle"),
+        ("detail-count", "Example tasks: 1"),
+    ),
+    "agent-demo-brief": (
+        ("detail-name", "Daily Brief"), ("detail-id", "Agent ID: demo-brief"),
+        ("detail-role", "Work preparation"), ("detail-availability", "Example availability: Ready"),
+        ("detail-count", "Example tasks: 2"),
+    ),
+}
+TASK_DETAILS = {
+    "task-demo-report": (
+        ("detail-name", "Morning preparation report"), ("detail-id", "Task ID: demo-report"),
+        ("detail-agent", "Agent ID: demo-brief"), ("detail-state", "Succeeded"),
+        ("detail-summary", "Illustrative summary; no report was generated."),
+        ("detail-source", "Synthetic fixture only; no task was executed."),
+    ),
+    "task-demo-backlog": (
+        ("detail-name", "Summarize the task backlog"), ("detail-id", "Task ID: demo-backlog"),
+        ("detail-agent", "Agent ID: demo-assistant"), ("detail-state", "Running"),
+        ("detail-summary", "Synthetic running state; no executor is running."),
+        ("detail-source", "Synthetic fixture only; no task was executed."),
+    ),
+}
 
 
 def ax_nodes(node):
@@ -54,24 +85,82 @@ def require(condition, detail):
         raise AssertionError(detail)
 
 
-def verify_projection(name, page, elements, labels):
-    """Check the entire fixed fixture in both trees, not only a representative row."""
+def expected_rows(page, selected_filter):
+    if page != "tasks" or selected_filter == "filter-all":
+        return ROWS[page]
+    state = dict(FILTERS)[selected_filter]
+    return tuple(row for row in ROWS[page] if row[1].endswith(" | " + state))
+
+
+def verify_projection(name, page, elements, ax, expected):
+    """Check every fixed fixture row, now a labeled button on the interactive pages."""
+    interactive = page in {"agents", "tasks"}
     actual = tuple(
-        (node["key"], node.get("text"))
+        (node["key"], node.get("label" if interactive else "text"))
         for node in elements
         if isinstance(node.get("key"), str) and node["key"].startswith(ROW_PREFIXES)
     )
-    expected = ROWS[page]
     require(actual == expected, (name, "render projection", expected, actual))
+    for key, label in expected:
+        node = next(node for node in elements if node.get("key") == key)
+        require(node.get("role") == ("button" if interactive else "text"), (name, key, node))
+        if interactive:
+            rendered = [child.get("text") for child in elements
+                        if child["path"].startswith(node["path"] + "/") and child.get("text")]
+            require(rendered == [label] and node["focusable"], (name, key, rendered))
     all_row_labels = {label for rows in ROWS.values() for _, label in rows}
     expected_labels = tuple(label for _, label in expected)
     rendered_labels = tuple(node.get("text") for node in elements if node.get("text") in all_row_labels)
     require(rendered_labels == expected_labels, (name, "render labels", rendered_labels))
-    projected_labels = tuple(label for label in labels if label in all_row_labels)
+    projected_labels = tuple(node.get("name") for node in ax if node.get("name") in all_row_labels)
     require(projected_labels == expected_labels, (name, "accessible projection", projected_labels))
+    for key, label in expected:
+        nodes = [node for node in ax if node.get("key") == key]
+        require(len(nodes) == 1 and nodes[0].get("name") == label
+                and nodes[0].get("role") == ("button" if interactive else "label"),
+                (name, key, "accessible row identity", nodes))
 
 
-def verify_tree(name, page, data):
+def verify_selection(name, page, elements, ax, expected, selected_filter, selected):
+    """Verify exact detail, filter, toggle and count projection; reject stale rows/details."""
+    buttons = tuple((f"nav-{p}", p.capitalize()) for p in PAGES)
+    details = ()
+    if page in {"agents", "tasks"}:
+        buttons += expected
+        noun = "agent" if page == "agents" else "task"
+        details = (("detail-heading", noun.capitalize() + " details"),)
+        if selected:
+            expected_details = AGENT_DETAILS if page == "agents" else TASK_DETAILS
+            details += expected_details[selected]
+        else:
+            details += (("detail-placeholder", f"Select an example {noun} to inspect its details."),)
+    if page == "tasks":
+        buttons += FILTERS
+        details += (("results-count", f"{len(expected)} shown / 5 total"),)
+        if not expected:
+            details += (("results-empty", "No example tasks match this filter."),)
+    actual_buttons = [(node.get("key"), node.get("name")) for node in ax
+                      if node.get("role") == "button"]
+    require(sorted(actual_buttons) == sorted(buttons), (name, "accessible buttons", actual_buttons))
+    toggles = {key for key, _ in expected} if page in {"agents", "tasks"} else set()
+    if page == "tasks":
+        toggles.update(key for key, _ in FILTERS)
+    active = {selected, selected_filter if page == "tasks" else None}
+    for key, _ in buttons:
+        if key in toggles:
+            node = next(node for node in ax if node.get("key") == key)
+            states = set(node.get("states", []))
+            require(states & {"checked", "unchecked"} == ({"checked"} if key in active else {"unchecked"}),
+                    (name, key, "toggle", states))
+    detail_prefixes = ("detail-", "results-count", "results-empty")
+    actual = [(node["key"], node.get("text")) for node in elements
+              if isinstance(node.get("key"), str) and node["key"].startswith(detail_prefixes)]
+    require(sorted(actual) == sorted(details), (name, "detail projection", actual, details))
+    accessible = [(node["key"], node.get("name")) for node in ax
+                  if isinstance(node.get("key"), str) and node["key"].startswith(detail_prefixes)]
+    require(sorted(accessible) == sorted(details), (name, "accessible detail", accessible, details))
+
+def verify_tree(name, page, data, selected_filter="filter-all", selected=None, focus=None):
     elements = data["elements"]
     keys = {node["key"] for node in elements if isinstance(node.get("key"), str)}
     require(COMMON | {f"nav-{p}" for p in PAGES} | {f"page-{page}"} <= keys, (name, keys))
@@ -88,18 +177,18 @@ def verify_tree(name, page, data):
                node["path"].startswith(root["path"] + "/")]
     require(content and all(not node["inert"] and not node.get("exiting", False)
                             and node["opacity"] == 1.0 for node in content), (name, content))
-    require([node.get("key") for node in elements if node["focused"]] == [f"nav-{page}"], name)
+    require([node.get("key") for node in elements if node["focused"]] == [focus or f"nav-{page}"], name)
     ax = list(ax_nodes(data["accessibility"]))
     labels = [node.get("name") for node in ax if node.get("role") == "label"]
-    verify_projection(name, page, elements, labels)
+    expected = expected_rows(page, selected_filter)
+    verify_projection(name, page, elements, ax, expected)
+    verify_selection(name, page, elements, ax, expected, selected_filter, selected)
     require(all(node in content for node in elements
                 if isinstance(node.get("key"), str) and node["key"].startswith(ROW_PREFIXES)),
             (name, "row outside active page"))
     require({"Manager not connected", "Real operations unavailable"} <= set(labels), (name, labels))
     require(any(node.get("role") == "status" and node.get("name") == "SYNTHETIC DEMO"
                 for node in ax), name)
-    require(sorted(node.get("name") for node in ax if node.get("role") == "button") ==
-            sorted(p.capitalize() for p in PAGES), name)
 
     local_load = [node.get("text") for node in elements if node.get("key") == "local-load-time"]
     if page == "overview":
@@ -110,7 +199,7 @@ def verify_tree(name, page, data):
         require(not local_load, name)
 
 
-def verify_case(name, page, actions, capture_at):
+def verify_case(name, page, actions, capture_at, selected_filter="filter-all", selected=None, focus=None):
     binary = ROOT / "target" / "debug" / "pap-rune-du0"
     script = OUT / f"{name}-script.json"
     tree = OUT / f"{name}.json"
@@ -127,7 +216,7 @@ def verify_case(name, page, actions, capture_at):
     (OUT / f"{name}.log").write_text(run.stdout + run.stderr)
     require(run.returncode == 0, (name, run.returncode))
     data = json.loads(tree.read_text())
-    verify_tree(name, page, data)
+    verify_tree(name, page, data, selected_filter, selected, focus)
     require(png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), (name, "PNG signature"))
     return {
         "status": "PASS",
@@ -139,6 +228,7 @@ def verify_case(name, page, actions, capture_at):
 def main():
     OUT.mkdir(exist_ok=True)
     (OUT / "navigation-result.json").unlink(missing_ok=True)
+    (OUT / "selection-result.json").unlink(missing_ok=True)
     results = {}
     # Preserve the original six snapshots at the exact original capture time.
     for page in PAGES:
@@ -158,6 +248,34 @@ def main():
     (OUT / "navigation-result.json").write_text(json.dumps(results, indent=2) + "\n")
     print("DU0_SYNTHETIC_SIX_PAGE_HEADLESS=PASS")
     print("DU0_RAPID_NAVIGATION_AX_FOCUS=PASS")
+
+    selections = {}
+    scenarios = (
+        ("agents", (
+            ("agent-demo-system", "filter-all", "agent-demo-system"),
+            ("agent-demo-brief", "filter-all", "agent-demo-brief"),
+        )),
+        ("tasks", (
+            ("task-demo-report", "filter-all", "task-demo-report"),
+            ("filter-succeeded", "filter-succeeded", "task-demo-report"),
+            ("filter-running", "filter-running", None),
+            ("task-demo-backlog", "filter-running", "task-demo-backlog"),
+            ("filter-outcome-unknown", "filter-outcome-unknown", None),
+            ("filter-queued", "filter-queued", None),
+            ("filter-all", "filter-all", None),
+        )),
+    )
+    for page, sequence in scenarios:
+        actions = [{"t": 0.1, "type": "tap", "key": f"nav-{page}", "hold": 0.03}]
+        for index, (key, selected_filter, selected) in enumerate(sequence, start=1):
+            tap_at = round(0.1 + index * 0.3, 2)
+            actions.append({"t": tap_at, "type": "tap", "key": key, "hold": 0.03})
+            name = f"select-{index}-{key}"
+            selections[name] = verify_case(
+                name, page, actions, round(tap_at + 0.25, 2), selected_filter, selected, key
+            )
+    (OUT / "selection-result.json").write_text(json.dumps(selections, indent=2) + "\n")
+    print("DU1_SELECTION_FILTER_HEADLESS=PASS")
 
 
 if __name__ == "__main__":
