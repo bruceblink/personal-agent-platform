@@ -4,6 +4,7 @@
 pub mod client;
 #[path = "../../src/navigation.rs"]
 pub mod navigation;
+pub mod refresh;
 
 #[cfg(test)]
 mod candidate_tests {

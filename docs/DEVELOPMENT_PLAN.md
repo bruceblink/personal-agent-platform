@@ -142,8 +142,9 @@ Ramag J1 实现仍依赖其 0.11.0 发布及在途维护收口；PAP Phase 1 保
 - [x] DU0：独立 Rune Workspace、固定研究兼容候选、六页合成 D1/D2 默认行为验证。仅合成输入，不接入 Manager 或历史数据库；不冻结三产品共同生产版本。
   - 2026-12-26：[PR #82](https://github.com/bruceblink/personal-agent-platform/pull/82) 合并后确切主线 `4808af66ba0225041a1329fe85ff165cbae80737`。独立核验 [Rune DU0 51923978728](https://github.com/bruceblink/personal-agent-platform/actions/runs/51923978728) 的 Linux/macOS 两份产物，记录的 checkout 均为该提交，合计 24 次 headless capture 的 JSON 与 PNG SHA-256 全部匹配；[Desktop 51923978719](https://github.com/bruceblink/personal-agent-platform/actions/runs/51923978719) 两作业通过，[Rust 51923978678](https://github.com/bruceblink/personal-agent-platform/actions/runs/51923978678) 三平台及原隔离探针通过（macOS 初次零步骤取消，attempt 2 实际 Clippy 与 test 通过），[Release preflight 51923978673](https://github.com/bruceblink/personal-agent-platform/actions/runs/51923978673) 一项合成检查通过、正式确切主线发布检查按触发条件跳过。只关闭 DU0 合成/离屏范围，不代表真实窗口、用户输入、三平台原生验收、正式发布或 S4-B 完成。
 - [ ] DU1：D2 列表、筛选、状态、刷新、错误及后台任务生命周期等价。
-  - DU1-A（当前切片）：复用现有 `ClientState` 的五种筛选和 Agent/Task 详情选择，核对可见身份与顺序、筛选计数、匹配为空、隐藏后清除详情、返回全部不恢复旧选择、按键语义与焦点。保留 DU0 默认导航及投影回归，实际验收由 Linux/macOS Rune CI 执行。未通过确切提交 CI 前不关闭 DU1-A。
-  - DU1-A 验收后继续 DU1 刷新代次、加载/错误与后台任务生命周期，仍不接入 Manager 或历史数据。
+  - DU1-A（已验收）：复用现有 `ClientState` 的五种筛选和 Agent/Task 详情选择，核对可见身份与顺序、筛选计数、匹配为空、隐藏后清除详情、返回全部不恢复旧选择、按键语义与焦点。保留 DU0 默认导航及投影回归，实际验收由 Linux/macOS Rune CI 执行。2026-12-26：PR #83 合并至 `c8311ba8387a813af5d20ea5a20713ad8b462a88`，[Rune 51956733523](https://github.com/bruceblink/personal-agent-platform/actions/runs/51956733523) 与 [Desktop 51956733316](https://github.com/bruceblink/personal-agent-platform/actions/runs/51956733316) 两平台均实际成功；仅关闭 DU1-A 合成/离屏范围。
+  - DU1-B（当前切片）：独立合成 refresh worker 所有权、最多一个运行线程及一个最新等待代次；回收后才释放 slot，拒绝过期结果，关闭后停止准入与结果发布。线程仅执行现有纯合成 MockBackend。候选由确切提交适用 CI 验收；不宣称已有窗口绑定。
+  - DU1-B 验收后接入 Rune host 的刷新、Loading/Error 页面交互、非阻塞调度和窗口关闭/回收，仍不接入 Manager 或历史数据。
 - [ ] DU2：D3 稳定独立快照有界只读等价、拒绝 WAL/sidecar、真实三平台窗口、无障碍、性能对照和回收。
 - [ ] DU3：D1–D3 Rune 等价及回滚验收后，独立评审默认入口切换、CI 覆盖迁移与旧 GPUI 依赖退役；不改变业务数据。
 
