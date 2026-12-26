@@ -70,7 +70,9 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo build --locked
       - name: Verify synthetic six-page navigation headlessly
-        run: python3 scripts/verify.py
+        run: |
+          python3 scripts/verify.py
+          python3 -O scripts/test_verify.py
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
