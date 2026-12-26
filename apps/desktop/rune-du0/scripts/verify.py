@@ -2,27 +2,44 @@
 """Synthetic, headless-only DU0 navigation evidence."""
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "evidence"
-PAGES = {
-    "overview": ("overview-counts", "overview-states"),
-    "agents": ("agent-",),
-    "tasks": ("task-",),
-    "system": ("metric-",),
-    "events": ("event-",),
-    "settings": ("settings-unavailable",),
+ROWS = {
+    "overview": (
+        ("fixture-time", "Fixture timestamp: 2026-12-09 08:00 UTC (fixture)"),
+        ("overview-counts", "Agents: 3 | Tasks: 5 | Events: 3"),
+        ("overview-states", "Queued: 2 | Running: 1 | Succeeded: 2"),
+    ),
+    "agents": (
+        ("agent-demo-brief", "Daily Brief | Work preparation | Ready"),
+        ("agent-demo-assistant", "Task Assistant | Task summary | Ready"),
+        ("agent-demo-system", "System Observer | System overview | Idle"),
+    ),
+    "tasks": (
+        ("task-demo-report", "Morning preparation report | Succeeded"),
+        ("task-demo-backlog", "Summarize the task backlog | Running"),
+        ("task-demo-system-overview", "Check system overview | Queued"),
+        ("task-demo-priorities", "Review today's priorities | Queued"),
+        ("task-demo-notes", "Collect example notes | Succeeded"),
+    ),
+    "system": (
+        ("metric-CPU", "CPU: 24% (synthetic)"),
+        ("metric-Memory", "Memory: 58% (synthetic)"),
+        ("metric-Disk", "Disk: 37% (synthetic)"),
+    ),
+    "events": (
+        ("event-1", "1 | demo-system-overview | Example task queued"),
+        ("event-2", "2 | demo-backlog | Example task running"),
+        ("event-3", "3 | demo-report | Example task succeeded"),
+    ),
+    "settings": (("settings-unavailable", "No real connection or execution controls in DU0"),),
 }
-TEXT = {
-    "overview": ("Agents: 3 | Tasks: 5 | Events: 3", "Queued: 2 | Running: 1 | Succeeded: 2"),
-    "agents": ("Daily Brief | Work preparation | Ready",),
-    "tasks": ("Morning preparation report | Succeeded",),
-    "system": ("CPU: 24% (synthetic)",),
-    "events": ("1 | demo-system-overview | Example task queued",),
-    "settings": ("No real connection or execution controls in DU0",),
-}
+PAGES = tuple(ROWS)
+ROW_PREFIXES = ("fixture-time", "overview-", "agent-", "task-", "metric-", "event-", "settings-")
 COMMON = {"source-notice", "connection-disconnected", "real-operations-disabled", "navigation"}
 
 
@@ -30,6 +47,67 @@ def ax_nodes(node):
     yield node
     for child in node.get("children", []):
         yield from ax_nodes(child)
+
+
+def require(condition, detail):
+    if not condition:
+        raise AssertionError(detail)
+
+
+def verify_projection(name, page, elements, labels):
+    """Check the entire fixed fixture in both trees, not only a representative row."""
+    actual = tuple(
+        (node["key"], node.get("text"))
+        for node in elements
+        if isinstance(node.get("key"), str) and node["key"].startswith(ROW_PREFIXES)
+    )
+    expected = ROWS[page]
+    require(actual == expected, (name, "render projection", expected, actual))
+    all_row_labels = {label for rows in ROWS.values() for _, label in rows}
+    expected_labels = tuple(label for _, label in expected)
+    rendered_labels = tuple(node.get("text") for node in elements if node.get("text") in all_row_labels)
+    require(rendered_labels == expected_labels, (name, "render labels", rendered_labels))
+    projected_labels = tuple(label for label in labels if label in all_row_labels)
+    require(projected_labels == expected_labels, (name, "accessible projection", projected_labels))
+
+
+def verify_tree(name, page, data):
+    elements = data["elements"]
+    keys = {node["key"] for node in elements if isinstance(node.get("key"), str)}
+    require(COMMON | {f"nav-{p}" for p in PAGES} | {f"page-{page}"} <= keys, (name, keys))
+    require(not ({f"page-{p}" for p in PAGES if p != page} & keys), (name, keys))
+    texts = {node.get("text") for node in elements if isinstance(node.get("text"), str)}
+    require({"Manager not connected", "Real operations unavailable"} <= texts, (name, texts))
+    notice = next(node for node in elements if node.get("key") == "source-notice")
+    require(notice.get("label") == "SYNTHETIC DEMO" and notice.get("role") == "status", name)
+
+    roots = [node for node in elements if node.get("key") in {f"page-{p}" for p in PAGES}]
+    require(len(roots) == 1 and roots[0]["key"] == f"page-{page}", (name, roots))
+    root = roots[0]
+    content = [node for node in elements if node["path"] == root["path"] or
+               node["path"].startswith(root["path"] + "/")]
+    require(content and all(not node["inert"] and not node.get("exiting", False)
+                            and node["opacity"] == 1.0 for node in content), (name, content))
+    require([node.get("key") for node in elements if node["focused"]] == [f"nav-{page}"], name)
+    ax = list(ax_nodes(data["accessibility"]))
+    labels = [node.get("name") for node in ax if node.get("role") == "label"]
+    verify_projection(name, page, elements, labels)
+    require(all(node in content for node in elements
+                if isinstance(node.get("key"), str) and node["key"].startswith(ROW_PREFIXES)),
+            (name, "row outside active page"))
+    require({"Manager not connected", "Real operations unavailable"} <= set(labels), (name, labels))
+    require(any(node.get("role") == "status" and node.get("name") == "SYNTHETIC DEMO"
+                for node in ax), name)
+    require(sorted(node.get("name") for node in ax if node.get("role") == "button") ==
+            sorted(p.capitalize() for p in PAGES), name)
+
+    local_load = [node.get("text") for node in elements if node.get("key") == "local-load-time"]
+    if page == "overview":
+        require(len(local_load) == 1 and isinstance(local_load[0], str)
+                and re.fullmatch(r"Local load: (?:unavailable|[0-9]+ UTC epoch seconds)", local_load[0])
+                and local_load[0] in labels, name)
+    else:
+        require(not local_load, name)
 
 
 def verify_case(name, page, actions, capture_at):
@@ -47,41 +125,10 @@ def verify_case(name, page, actions, capture_at):
         cwd=ROOT, capture_output=True, text=True, timeout=60, check=False,
     )
     (OUT / f"{name}.log").write_text(run.stdout + run.stderr)
-    assert run.returncode == 0, (name, run.returncode)
+    require(run.returncode == 0, (name, run.returncode))
     data = json.loads(tree.read_text())
-    elements = data["elements"]
-    keys = {node["key"] for node in elements if isinstance(node.get("key"), str)}
-    assert COMMON | {f"nav-{p}" for p in PAGES} | {f"page-{page}"} <= keys, (name, keys)
-    assert not ({f"page-{p}" for p in PAGES if p != page} & keys), (name, keys)
-    assert all(any(k.startswith(prefix) for k in keys) for prefix in PAGES[page]), (name, keys)
-    texts = {node.get("text") for node in elements if isinstance(node.get("text"), str)}
-    assert set(TEXT[page]) <= texts, (name, texts)
-    assert {"Manager not connected", "Real operations unavailable"} <= texts
-    notice = next(node for node in elements if node.get("key") == "source-notice")
-    assert notice.get("label") == "SYNTHETIC DEMO" and notice.get("role") == "status"
-    assert png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
-
-    # Require exactly one whole, interactive page, no exiting content and focus on
-    # the navigation control that performed the switch. Check actual AX semantics too.
-    roots = [node for node in elements if node.get("key") in {f"page-{p}" for p in PAGES}]
-    assert len(roots) == 1 and roots[0]["key"] == f"page-{page}", (name, roots)
-    root = roots[0]
-    content = [node for node in elements if node["path"] == root["path"] or
-               node["path"].startswith(root["path"] + "/")]
-    assert content and all(not node["inert"] and not node.get("exiting", False)
-                           and node["opacity"] == 1.0 for node in content), (name, content)
-    assert [node.get("key") for node in elements if node["focused"]] == [f"nav-{page}"], name
-    ax = list(ax_nodes(data["accessibility"]))
-    labels = {node.get("name") for node in ax if node.get("role") == "label"}
-    old_text = {text for other in PAGES if other != page for text in TEXT[other]}
-    assert set(TEXT[page]) <= labels, (name, labels)
-    assert not (old_text & (labels | texts)), (name, labels, texts)
-    assert {"Manager not connected", "Real operations unavailable"} <= labels, (name, labels)
-    assert any(node.get("role") == "status" and node.get("name") == "SYNTHETIC DEMO"
-               for node in ax), name
-    assert {node.get("name") for node in ax if node.get("role") == "button"} == {
-        p.capitalize() for p in PAGES
-    }, name
+    verify_tree(name, page, data)
+    require(png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), (name, "PNG signature"))
     return {
         "status": "PASS",
         "tree_sha256": hashlib.sha256(tree.read_bytes()).hexdigest(),
