@@ -49,6 +49,7 @@ pub enum Connection {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ClientError {
     DemoUnavailable,
+    DemoWorkerFailed,
     InvalidSnapshot,
     GenerationExhausted,
 }
@@ -57,6 +58,7 @@ impl ClientError {
     pub const fn label(self) -> &'static str {
         match self {
             Self::DemoUnavailable => "Synthetic backend is unavailable.",
+            Self::DemoWorkerFailed => "Synthetic refresh worker failed.",
             Self::InvalidSnapshot => "Snapshot rejected by the client contract.",
             Self::GenerationExhausted => "Refresh generation exhausted; restart the demo.",
         }
