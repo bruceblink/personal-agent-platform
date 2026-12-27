@@ -1,7 +1,7 @@
 //! Actual Rune headless runtime integration, not native platform evidence.
 use super::*;
 use pap_rune_du0::client::ClientError;
-use rune::{Env, QuitReason, Runtime};
+use rune::{Env, QuitReason, Runtime, Shell};
 use std::{thread, time::Instant};
 
 fn runtime() -> Runtime<State> {
@@ -69,12 +69,23 @@ fn close_and_quit_reap_before_completing_headless_lifecycle() {
             assert_eq!(rt.request_close(), CloseResponse::Defer);
         }
         assert!(!rt.window_closed());
+        assert!(rt.take_shell_request().is_none());
         settle(&mut rt);
         assert!(rt.state.refresh.is_closed());
+        assert!(matches!(rt.state.client.state(), LoadState::Loading(_)));
+        // A bare headless Runtime latches shell commands; the native host consumes them.
+        // Check the exact deferred command before explicitly driving headless acceptance.
+        let expected = if quit { Shell::Quit } else { Shell::Close };
+        assert_eq!(rt.take_shell_request(), Some(expected));
+        assert!(rt.take_shell_request().is_none());
+        assert!(!rt.window_closed());
+        if quit {
+            assert_eq!(rt.request_quit(QuitReason::User), QuitResponse::Quit);
+            assert!(rt.quitted());
+        } else {
+            assert_eq!(rt.request_close(), CloseResponse::Close);
+        }
         assert!(rt.window_closed());
         assert!(matches!(rt.state.client.state(), LoadState::Loading(_)));
-        if quit {
-            assert!(rt.quitted());
-        }
     }
 }
