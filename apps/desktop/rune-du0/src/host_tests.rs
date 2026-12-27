@@ -21,16 +21,24 @@ fn settle(rt: &mut Runtime<State>) {
 }
 
 fn click(rt: &mut Runtime<State>, scenario: DemoScenario) {
-    let (x, y) = rt.find(scenario.key()).expect("visible refresh control");
-    rt.pointer_down(x, y);
-    rt.pointer_up(x, y);
-    rt.frame(0.016);
+    // Rune's real headless pointer route settles previous view geometry first.
+    rt.click(scenario.key());
+}
+
+fn assert_loading(rt: &Runtime<State>) {
+    assert!(matches!(rt.state.client.state(), LoadState::Loading(_)));
+    assert!(rt.state.client.snapshot().is_none());
+    assert!(rt.state.client.loaded_at().is_none());
+    assert!(rt.find("refresh-loading").is_some());
+    assert!(rt.find("refresh-error").is_none());
 }
 
 #[test]
 fn visible_refresh_routes_error_empty_and_recovery() {
     let mut rt = runtime();
     click(&mut rt, DemoScenario::Unavailable);
+    assert_loading(&rt);
+    assert!(rt.find("overview-counts").is_none());
     settle(&mut rt);
     assert_eq!(
         rt.state.client.state(),
@@ -40,29 +48,104 @@ fn visible_refresh_routes_error_empty_and_recovery() {
     assert!(rt.find("overview-counts").is_none());
 
     click(&mut rt, DemoScenario::Empty);
+    assert_loading(&rt);
     settle(&mut rt);
     assert!(rt.state.client.snapshot().unwrap().tasks.is_empty());
     assert!(rt.find("refresh-error").is_none());
     assert!(rt.find("overview-counts").is_some());
 
     click(&mut rt, DemoScenario::Normal);
+    assert_loading(&rt);
     settle(&mut rt);
     assert_eq!(rt.state.client.snapshot().unwrap().tasks.len(), 5);
     assert_eq!(rt.state.client.generation(), 3);
+    assert!(rt.find("refresh-loading").is_none());
+}
+
+#[test]
+fn loading_removes_selected_task_and_never_restores_it_after_recovery() {
+    let mut rt = runtime();
+    rt.click("nav-tasks");
+    rt.click("task-demo-report");
+    assert!(rt.state.client.task_detail().is_some());
+    assert!(rt.find("detail-id").is_some());
+
+    click(&mut rt, DemoScenario::Unavailable);
+    assert_loading(&rt);
+    assert!(rt.state.client.task_detail().is_none());
+    assert!(rt.find("task-demo-report").is_none());
+    assert!(rt.find("detail-id").is_none());
+    settle(&mut rt);
+    assert!(rt.find("refresh-error").is_some());
+
+    click(&mut rt, DemoScenario::Normal);
+    assert_loading(&rt);
+    settle(&mut rt);
+    assert!(rt.state.client.task_detail().is_none());
+    assert!(rt.find("task-demo-report").is_some());
+    assert!(rt.find("detail-placeholder").is_some());
+    assert!(rt.find("detail-id").is_none());
+}
+
+fn direct_poll(state: &mut State, now: f64) -> (bool, Tx) {
+    let mut tx = Tx {
+        clock: now,
+        ..Tx::default()
+    };
+    (poll(state, now, &mut tx), tx)
+}
+
+#[test]
+fn superseding_refresh_rearms_deadline_and_idle_poll_does_not_wake() {
+    let mut state = State::default();
+    let (published, tx) = direct_poll(&mut state, 1.0);
+    assert!(!published);
+    assert!(tx.wakes.is_empty());
+
+    assert!(state.request_refresh(DemoScenario::Normal));
+    let (published, tx) = direct_poll(&mut state, 1.0);
+    assert!(!published);
+    assert_eq!(tx.wakes.len(), 1);
+    let first = state.loading_visible_after.unwrap();
+
+    assert!(state.request_refresh(DemoScenario::Empty));
+    let (published, tx) = direct_poll(&mut state, 1.008);
+    assert!(!published);
+    assert_eq!(tx.wakes.len(), 1);
+    let latest = state.loading_visible_after.unwrap();
+    assert!(latest > first);
+    assert_eq!(state.client.generation(), 2);
+
+    let (published, tx) = direct_poll(&mut state, first);
+    assert!(!published);
+    assert_eq!(tx.wakes.len(), 1);
+    assert!(matches!(state.client.state(), LoadState::Loading(_)));
+    assert!(state.client.snapshot().is_none());
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !state.refresh.is_idle() {
+        assert!(Instant::now() < deadline, "worker did not settle");
+        direct_poll(&mut state, latest);
+        thread::yield_now();
+    }
+    assert!(state.client.snapshot().unwrap().tasks.is_empty());
+    assert_eq!(state.client.generation(), 2);
+    assert!(state.loading_visible_after.is_none());
+    let (published, tx) = direct_poll(&mut state, latest + 1.0);
+    assert!(!published);
+    assert!(tx.wakes.is_empty());
 }
 
 #[test]
 fn close_and_quit_reap_before_completing_headless_lifecycle() {
     for quit in [false, true] {
         let mut rt = runtime();
-        let state = &mut rt.state;
-        assert!(
-            state
-                .refresh
-                .request(&mut state.client, DemoScenario::Normal)
-        );
-        assert!(matches!(state.client.state(), LoadState::Loading(_)));
-        // No poll has reaped the ticket yet, even if the finite worker has finished.
+        click(&mut rt, DemoScenario::Normal);
+        assert_loading(&rt);
+        assert!(rt.state.loading_visible_after.is_some());
+        // The selected presentation deadline has not allowed the host to reap
+        // the ticket yet, even if the finite worker has finished.
+        assert!(!rt.state.refresh.is_idle());
         if quit {
             assert_eq!(rt.request_quit(QuitReason::User), QuitResponse::Defer);
         } else {
@@ -72,6 +155,7 @@ fn close_and_quit_reap_before_completing_headless_lifecycle() {
         assert!(rt.take_shell_request().is_none());
         settle(&mut rt);
         assert!(rt.state.refresh.is_closed());
+        assert!(rt.state.loading_visible_after.is_none());
         assert!(matches!(rt.state.client.state(), LoadState::Loading(_)));
         // A bare headless Runtime latches shell commands; the native host consumes them.
         // Check the exact deferred command before explicitly driving headless acceptance.
