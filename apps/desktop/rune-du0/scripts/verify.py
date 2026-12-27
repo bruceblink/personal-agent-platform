@@ -41,6 +41,10 @@ ROWS = {
 PAGES = tuple(ROWS)
 ROW_PREFIXES = ("fixture-time", "overview-", "agent-", "task-", "metric-", "event-", "settings-")
 COMMON = {"source-notice", "connection-disconnected", "real-operations-disabled", "navigation"}
+REFRESH_ACTIONS = (
+    ("demo-refresh", "Refresh demo"), ("demo-empty", "Empty demo"),
+    ("demo-error", "Error demo"),
+)
 FILTERS = (
     ("filter-all", "All"), ("filter-queued", "Queued"),
     ("filter-running", "Running"), ("filter-succeeded", "Succeeded"),
@@ -123,7 +127,7 @@ def verify_projection(name, page, elements, ax, expected):
 
 def verify_selection(name, page, elements, ax, expected, selected_filter, selected):
     """Verify exact detail, filter, toggle and count projection; reject stale rows/details."""
-    buttons = tuple((f"nav-{p}", p.capitalize()) for p in PAGES)
+    buttons = tuple((f"nav-{p}", p.capitalize()) for p in PAGES) + REFRESH_ACTIONS
     details = ()
     if page in {"agents", "tasks"}:
         buttons += expected

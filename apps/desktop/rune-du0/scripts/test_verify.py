@@ -24,6 +24,12 @@ def remove_ax(node, label):
 
 
 class ProjectionEvidenceTests(unittest.TestCase):
+    def test_missing_refresh_control(self):
+        data = load("overview")
+        remove_ax(data["accessibility"], "Refresh demo")
+        with self.assertRaisesRegex(AssertionError, "accessible buttons"):
+            verify_tree("missing-refresh-control", "overview", data)
+
     def test_deleted_agent_in_both_trees(self):
         data = load("agents")
         key, label = ROWS["agents"][-1]

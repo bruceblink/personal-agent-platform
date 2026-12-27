@@ -1,20 +1,33 @@
 #![forbid(unsafe_code)]
 //! DU0 synthetic-only native workbench. No real account, database, network or Manager.
+#[cfg(test)]
+mod host_tests;
 mod selection;
+
+use std::time::Duration;
 
 use pap_domain::TaskState;
 use pap_rune_du0::{
-    client::{ClientState, LoadState, local_load_time},
+    client::{ClientState, DemoScenario, LoadState, local_load_time},
     navigation::{CONNECTION, DATA_SOURCE, Page, REAL_OPERATIONS, Workbench},
+    refresh::RefreshOwner,
 };
-use rune::{App, AppSpec, Cx, El, col, row, text};
+use rune::{App, AppSpec, CloseResponse, Cx, El, QuitResponse, Tx, col, row, text};
 use rune_components::{
     ButtonState, Intent, NoticeAnnouncement, NoticeState, NoticeTone, ThemeSpec,
 };
 
+#[derive(Clone, Copy)]
+enum Closing {
+    Window,
+    App,
+}
+
 struct State {
     workbench: Workbench,
     client: ClientState,
+    refresh: RefreshOwner,
+    closing: Option<Closing>,
 }
 
 impl Default for State {
@@ -22,8 +35,50 @@ impl Default for State {
         Self {
             workbench: Workbench::default(),
             client: ClientState::new(local_load_time()),
+            refresh: RefreshOwner::default(),
+            closing: None,
         }
     }
+}
+
+// Poll only while an owned synthetic worker is outstanding. Rune schedules the
+// next UI-thread poll; no worker mutates view state or joins an unfinished thread.
+const REFRESH_POLL: Duration = Duration::from_millis(16);
+
+fn poll(state: &mut State, _: f64, tx: &mut Tx) -> bool {
+    let published = state.refresh.poll(&mut state.client);
+    if !state.refresh.is_idle() {
+        tx.wake_after(REFRESH_POLL);
+    } else if state.refresh.is_closed() {
+        match state.closing.take() {
+            Some(Closing::Window) => tx.close_window(),
+            Some(Closing::App) => tx.quit(),
+            None => {}
+        }
+    }
+    published
+}
+
+fn close_request(state: &mut State, tx: &mut Tx) -> CloseResponse {
+    state.refresh.begin_close();
+    if state.refresh.is_closed() {
+        return CloseResponse::Close;
+    }
+    if state.closing.is_none() {
+        state.closing = Some(Closing::Window);
+    }
+    tx.wake_after(REFRESH_POLL);
+    CloseResponse::Defer
+}
+
+fn quit_request(state: &mut State, tx: &mut Tx) -> QuitResponse {
+    state.refresh.begin_close();
+    if state.refresh.is_closed() {
+        return QuitResponse::Quit;
+    }
+    state.closing = Some(Closing::App);
+    tx.wake_after(REFRESH_POLL);
+    QuitResponse::Defer
 }
 
 fn page_key(page: Page) -> String {
@@ -101,9 +156,32 @@ fn view(state: &State, _: &mut Cx<State>) -> El {
                 .color(theme.text),
         );
 
+    let mut refresh_actions = row().key("refresh-actions").gap(8.0);
+    for scenario in DemoScenario::ALL {
+        refresh_actions = refresh_actions.child(rune_components::button_with_intent(
+            scenario.key(),
+            scenario.label(),
+            Intent::Secondary,
+            ButtonState::new(state.closing.is_none() && !state.refresh.is_closed()),
+            &kit,
+            move |state: &mut State| {
+                state.refresh.request(&mut state.client, scenario);
+            },
+        ));
+    }
+    content = content.child(refresh_actions);
+    if state.closing.is_some() {
+        content =
+            content.child(text("Finishing synthetic refresh before close").key("refresh-closing"));
+    }
+
     match state.client.state() {
-        LoadState::Loading(_) => content = content.child(text("Loading synthetic data")),
-        LoadState::Failed(error) => content = content.child(text(error.label())),
+        LoadState::Loading(_) => {
+            content = content.child(text("Loading synthetic data").key("refresh-loading"))
+        }
+        LoadState::Failed(error) => {
+            content = content.child(text(error.label()).key("refresh-error"))
+        }
         LoadState::Ready(snapshot) => match page {
             Page::Overview => {
                 content = content
@@ -186,16 +264,23 @@ fn view(state: &State, _: &mut Cx<State>) -> El {
         .child(content)
 }
 
+fn app() -> App<State> {
+    App::new(AppSpec {
+        poll: Some(poll),
+        ..AppSpec::new(
+            "PAP Rune DU0 — SYNTHETIC DEMO",
+            (1000.0, 720.0),
+            State::default,
+            view,
+        )
+    })
+    .on_close_request(close_request)
+    .on_quit_request(quit_request)
+}
+
 fn main() {
     rune::orderly_exit();
-    if let Err(error) = App::new(AppSpec::new(
-        "PAP Rune DU0 — SYNTHETIC DEMO",
-        (1000.0, 720.0),
-        State::default,
-        view,
-    ))
-    .try_run()
-    {
+    if let Err(error) = app().try_run() {
         eprintln!("DU0 host failed: {error}");
         std::process::exit(1);
     }
