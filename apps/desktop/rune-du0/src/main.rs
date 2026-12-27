@@ -28,6 +28,7 @@ struct State {
     client: ClientState,
     refresh: RefreshOwner,
     closing: Option<Closing>,
+    loading_visible_after: Option<f64>,
 }
 
 impl Default for State {
@@ -37,7 +38,15 @@ impl Default for State {
             client: ClientState::new(local_load_time()),
             refresh: RefreshOwner::default(),
             closing: None,
+            loading_visible_after: None,
         }
+    }
+}
+
+impl State {
+    fn request_refresh(&mut self, scenario: DemoScenario) -> bool {
+        self.loading_visible_after = None;
+        self.refresh.request(&mut self.client, scenario)
     }
 }
 
@@ -45,15 +54,33 @@ impl Default for State {
 // next UI-thread poll; no worker mutates view state or joins an unfinished thread.
 const REFRESH_POLL: Duration = Duration::from_millis(16);
 
-fn poll(state: &mut State, _: f64, tx: &mut Tx) -> bool {
+fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
+    // Rune may poll again in the same input turn before committing the view.
+    // Let each synthetic refresh commit Loading on its own turn before publishing
+    // an already-finished result. Close bypasses this presentation-only deadline.
+    if state.closing.is_none()
+        && matches!(state.client.state(), LoadState::Loading(_))
+        && !state.refresh.is_idle()
+    {
+        let deadline = *state
+            .loading_visible_after
+            .get_or_insert(now + REFRESH_POLL.as_secs_f64());
+        if now < deadline {
+            tx.wake_at(deadline);
+            return false;
+        }
+    }
     let published = state.refresh.poll(&mut state.client);
     if !state.refresh.is_idle() {
         tx.wake_after(REFRESH_POLL);
-    } else if state.refresh.is_closed() {
-        match state.closing.take() {
-            Some(Closing::Window) => tx.close_window(),
-            Some(Closing::App) => tx.quit(),
-            None => {}
+    } else {
+        state.loading_visible_after = None;
+        if state.refresh.is_closed() {
+            match state.closing.take() {
+                Some(Closing::Window) => tx.close_window(),
+                Some(Closing::App) => tx.quit(),
+                None => {}
+            }
         }
     }
     published
@@ -165,7 +192,7 @@ fn view(state: &State, _: &mut Cx<State>) -> El {
             ButtonState::new(state.closing.is_none() && !state.refresh.is_closed()),
             &kit,
             move |state: &mut State| {
-                state.refresh.request(&mut state.client, scenario);
+                state.request_refresh(scenario);
             },
         ));
     }
