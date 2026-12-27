@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 
 from release_preflight import (GateError, MEMBERS, DESKTOP, WORKFLOWS,
-                               check_versions, check_candidate, check_ci, version_ok)
+                               check_versions, check_candidate, check_ci, validate_jobs,
+                               version_ok)
 
 
 class VersionTests(unittest.TestCase):
@@ -152,6 +153,79 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(GateError):
             check_ci(get, self.repo, self.sha, 11, 22, "0.1.0")
 
+
+
+class HistoricalRustReceiptTests(unittest.TestCase):
+    # Independently authored from GitHub Actions run 51923978678, attempt 2,
+    # head 4808af66ba0225041a1329fe85ff165cbae80737. The fixture retains the
+    # required successful step names only and is not a release receipt.
+    job_name = "Pinned package / trusted App Server launch acceptance"
+
+    def setUp(self):
+        rows = (
+            ("Rust checks (ubuntu-latest)", (
+                "Formatting", "Check protocol fixture syntax", "Fetch locked dependencies",
+                "Clippy", "Test", "Test mount acceptance parser",
+                "Verify fixed synthetic entry without privileges",
+            )),
+            ("Rust checks (macos-latest)", ("Fetch locked dependencies", "Clippy", "Test")),
+            ("Rust checks (windows-latest)", ("Fetch locked dependencies", "Clippy", "Test")),
+            ("Pinned Codex protocol / synthetic local model", (
+                "Download and verify pinned official release", "Run isolated protocol acceptance",
+                "Upload synthetic protocol evidence",
+            )),
+            ("Pinned package / trusted App Server launch acceptance", (
+                "Build reviewed probe without privileges", "Download and independently verify pinned archive",
+                "Verify actual isolated read-only non-executable mount",
+                "Verify actual private supervisor and direct-child namespace identities",
+                "Verify actual isolated filesystem root and work directory",
+                "Verify fixed frozen package inside private root",
+                "Verify actual private loopback-only network topology",
+                "Verify actual fixed synthetic executable entry",
+            )),
+        )
+        self.payload = {"total_count": len(rows), "jobs": [
+            {"name": name, "status": "completed", "conclusion": "success",
+             "steps": [{"name": step, "status": "completed", "conclusion": "success"}
+                       for step in steps]}
+            for name, steps in rows
+        ]}
+
+    def verify(self):
+        validate_jobs(self.payload, "ci.yml")
+
+    def test_accept_current_job_name(self):
+        self.verify()
+
+    def test_reject_old_missing_or_duplicate_job_name(self):
+        original = copy.deepcopy(self.payload)
+        for mutation in ("old", "missing", "duplicate"):
+            self.payload = copy.deepcopy(original)
+            jobs = self.payload["jobs"]
+            with self.subTest(mutation=mutation):
+                if mutation == "old":
+                    jobs[-1]["name"] = "Pinned package / read-only mount acceptance"
+                elif mutation == "missing":
+                    jobs.pop()
+                    self.payload["total_count"] -= 1
+                else:
+                    jobs[-1]["name"] = jobs[0]["name"]
+                with self.assertRaises(GateError):
+                    self.verify()
+
+    def test_reject_missing_or_skipped_launch_step(self):
+        original = copy.deepcopy(self.payload)
+        for mutation in ("missing", "skipped"):
+            self.payload = copy.deepcopy(original)
+            job = next(j for j in self.payload["jobs"] if j["name"] == self.job_name)
+            step = next(s for s in job["steps"] if s["name"] == "Verify fixed frozen package inside private root")
+            with self.subTest(mutation=mutation):
+                if mutation == "missing":
+                    job["steps"].remove(step)
+                else:
+                    step["conclusion"] = "skipped"
+                with self.assertRaises(GateError):
+                    self.verify()
 
 
 # These tests exercise the actual path lists in the checked-in workflows.

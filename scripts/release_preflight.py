@@ -95,7 +95,7 @@ RUST_JOBS["Pinned Codex protocol / synthetic local model"] = {
     "Download and verify pinned official release", "Run isolated protocol acceptance",
     "Upload synthetic protocol evidence",
 }
-RUST_JOBS["Pinned package / read-only mount acceptance"] = {
+RUST_JOBS["Pinned package / trusted App Server launch acceptance"] = {
     "Build reviewed probe without privileges", "Download and independently verify pinned archive",
     "Verify actual isolated read-only non-executable mount",
     "Verify actual private supervisor and direct-child namespace identities",
