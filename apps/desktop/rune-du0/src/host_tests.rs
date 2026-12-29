@@ -82,11 +82,7 @@ fn empty_snapshot_announces_missing_resources_tasks_and_events() {
     click(&mut rt, DemoScenario::Empty);
     settle(&mut rt);
     for (navigation, key, label) in [
-        (
-            "nav-overview",
-            "overview-resources",
-            "No example resource data.",
-        ),
+        ("nav-overview", "metric-empty", "No example resource data."),
         ("nav-overview", "overview-tasks-empty", "No example tasks."),
         ("nav-system", "metric-empty", "No example resource data."),
         ("nav-events", "event-empty", "No example events."),
@@ -126,6 +122,57 @@ fn loading_removes_selected_task_and_never_restores_it_after_recovery() {
     assert!(rt.find("task-demo-report").is_some());
     assert!(rt.find("detail-placeholder").is_some());
     assert!(rt.find("detail-id").is_none());
+}
+
+#[test]
+fn overview_and_events_open_the_exact_task_with_visible_filter() {
+    use pap_domain::TaskState;
+    use pap_rune_du0::client::TaskFilter;
+
+    let mut rt = runtime();
+    rt.click("nav-tasks");
+    rt.click("filter-running");
+    assert_eq!(
+        rt.state.client.filter(),
+        TaskFilter::State(TaskState::Running)
+    );
+    rt.click("nav-overview");
+    rt.click("overview-task-demo-report");
+    assert_eq!(rt.state.workbench.page(), Page::Tasks);
+    assert_eq!(rt.state.client.filter(), TaskFilter::All);
+    assert_eq!(
+        rt.state.client.task_detail().unwrap().id.as_str(),
+        "demo-report"
+    );
+    assert!(rt.find("related-event-3").is_some());
+    assert!(rt.find("related-event-2").is_none());
+
+    rt.click("task-demo-notes");
+    assert!(rt.find("related-events-empty").is_some());
+    assert!(rt.find("related-event-3").is_none());
+    rt.click("nav-events");
+    rt.click("event-2");
+    assert_eq!(rt.state.workbench.page(), Page::Tasks);
+    assert_eq!(
+        rt.state.client.task_detail().unwrap().id.as_str(),
+        "demo-backlog"
+    );
+    assert!(rt.find("related-event-2").is_some());
+    assert!(rt.find("related-event-3").is_none());
+
+    rt.click("filter-succeeded");
+    rt.click("nav-overview");
+    rt.click("overview-task-demo-report");
+    assert_eq!(
+        rt.state.client.filter(),
+        TaskFilter::State(TaskState::Succeeded)
+    );
+    assert_eq!(
+        rt.state.client.task_detail().unwrap().id.as_str(),
+        "demo-report"
+    );
+    assert!(rt.find("task-demo-report").is_some());
+    assert!(rt.find("task-demo-backlog").is_none());
 }
 
 fn direct_poll(state: &mut State, now: f64) -> (bool, Tx) {

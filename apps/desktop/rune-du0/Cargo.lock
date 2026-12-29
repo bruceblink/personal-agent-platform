@@ -73,6 +73,7 @@ dependencies = [
  "pap-domain",
  "rune",
  "rune-components",
+ "rune-theme-opencode",
 ]
 
 [[package]]
@@ -707,6 +708,16 @@ dependencies = [
  "rune-motion",
  "rune-objc",
  "rune-unicode",
+]
+
+[[package]]
+name = "rune-theme-opencode"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune.git?rev=080b6271e3f0d3e15b2d7c0a718265217a6a8084#080b6271e3f0d3e15b2d7c0a718265217a6a8084"
+dependencies = [
+ "rune",
+ "rune-json",
+ "rune-kit-core",
 ]
 
 [[package]]

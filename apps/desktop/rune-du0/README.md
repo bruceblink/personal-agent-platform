@@ -2,7 +2,11 @@
 
 This candidate is an independent, unpublished workspace inside the existing desktop tree. It is not the production client. It uses the shared pure D1/D2 navigation and client-state source modules. It does not link PAP storage/runtime or GPUI, connect to Manager, open a database, or perform real operations. The original GPUI client and its lockfile are unchanged apart from the extracted navigation module, whose public export remains the same.
 
-Frozen research candidate: Rune/Rune Kit Core `080b6271e3f0d3e15b2d7c0a718265217a6a8084`, Rune Components and contracts `76f03286c2d715700f2954274367765aee7808b2` (unreleased 0.1.0), Rust 1.100.1. This is not a shared three-product production version decision, nor a performance claim. Components supply the button and source notice. Product-specific shell uses existing PAP canvas/accent and synthetic data.
+The workbench uses generic icons from [Rune's OpenCode theme](https://github.com/anomalyco/rune/tree/080b6271e3f0d3e15b2d7c0a718265217a6a8084/themes/opencode), pinned to the same Rune revision. Rune and OpenCode are distributed under the MIT license. Their upstream copyright and license notices remain with the dependencies. PAP uses its own product name, colors and typography. No provider marks or theme fonts are used.
+
+Overview rows and event rows open the matching task through the shared client. A filter is cleared only when it hides that task. Task details show only events associated with the selected task. All of these actions operate on the synthetic snapshot.
+
+Frozen research candidate: Rune/Rune Kit Core `080b6271e3f0d3e15b2d7c0a718265217a6a8084`, Rune Components and contracts `76f03286c2d715700f2954274367765aee7808b2` (unreleased 0.1.0), Rust 1.100.1. This is not a shared three-product production version decision, nor a performance claim. Components supply refresh notices. The PAP shell uses semantic Rune rows, its own charcoal and mint palette, and synthetic data.
 
 DU0 covers six-page navigation and the default synthetic fixture. DU1 adds shared D2 filters, agent/task details, bounded synthetic refresh ownership, error transitions and status announcements. Overview displays synthetic resource values and task names, states and agents. Empty resources, tasks and events have explicit messages. DU1 still requires final ordinary review and an acceptance record. Historical data, native IME/accessibility and physical device performance remain outside this candidate. No actual user data, credentials or files are used.
 
