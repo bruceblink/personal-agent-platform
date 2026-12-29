@@ -204,10 +204,26 @@ fn view(state: &State, _: &mut Cx<State>) -> El {
 
     match state.client.state() {
         LoadState::Loading(_) => {
-            content = content.child(text("Loading synthetic data").key("refresh-loading"))
+            content = content.child(
+                rune_components::notice(
+                    "refresh-status",
+                    "Loading synthetic data",
+                    NoticeState::new(NoticeTone::Info, NoticeAnnouncement::Polite),
+                    &kit,
+                )
+                .expect("fixed nonblank refresh status"),
+            )
         }
         LoadState::Failed(error) => {
-            content = content.child(text(error.label()).key("refresh-error"))
+            content = content.child(
+                rune_components::notice(
+                    "refresh-status",
+                    error.label(),
+                    NoticeState::new(NoticeTone::Error, NoticeAnnouncement::Polite),
+                    &kit,
+                )
+                .expect("fixed nonblank client error label"),
+            )
         }
         LoadState::Ready(snapshot) => match page {
             Page::Overview => {

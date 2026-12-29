@@ -1,6 +1,7 @@
 //! Actual Rune headless runtime integration, not native platform evidence.
 use super::*;
 use pap_rune_du0::client::ClientError;
+use rune::rune_a11y::{Live, Role};
 use rune::{Env, QuitReason, Runtime, Shell};
 use std::{thread, time::Instant};
 
@@ -29,8 +30,21 @@ fn assert_loading(rt: &Runtime<State>) {
     assert!(matches!(rt.state.client.state(), LoadState::Loading(_)));
     assert!(rt.state.client.snapshot().is_none());
     assert!(rt.state.client.loaded_at().is_none());
-    assert!(rt.find("refresh-loading").is_some());
-    assert!(rt.find("refresh-error").is_none());
+    assert_refresh_status(rt, "Loading synthetic data");
+}
+
+fn assert_refresh_status(rt: &Runtime<State>, label: &str) {
+    assert!(rt.find("refresh-status").is_some());
+    let tree = rt.accessibility_tree();
+    let mut notices = tree.nodes.iter().filter(|(_, node)| {
+        node.label() == Some(label) && matches!(node.role(), Role::Status | Role::Alert)
+    });
+    let (_, notice) = notices
+        .next()
+        .expect("refresh status in accessibility tree");
+    assert_eq!(notice.role(), Role::Status);
+    assert_eq!(notice.live(), Some(Live::Polite));
+    assert!(notices.next().is_none(), "duplicate refresh status");
 }
 
 #[test]
@@ -44,14 +58,14 @@ fn visible_refresh_routes_error_empty_and_recovery() {
         rt.state.client.state(),
         &LoadState::Failed(ClientError::DemoUnavailable)
     );
-    assert!(rt.find("refresh-error").is_some());
+    assert_refresh_status(&rt, ClientError::DemoUnavailable.label());
     assert!(rt.find("overview-counts").is_none());
 
     click(&mut rt, DemoScenario::Empty);
     assert_loading(&rt);
     settle(&mut rt);
     assert!(rt.state.client.snapshot().unwrap().tasks.is_empty());
-    assert!(rt.find("refresh-error").is_none());
+    assert!(rt.find("refresh-status").is_none());
     assert!(rt.find("overview-counts").is_some());
 
     click(&mut rt, DemoScenario::Normal);
@@ -59,7 +73,7 @@ fn visible_refresh_routes_error_empty_and_recovery() {
     settle(&mut rt);
     assert_eq!(rt.state.client.snapshot().unwrap().tasks.len(), 5);
     assert_eq!(rt.state.client.generation(), 3);
-    assert!(rt.find("refresh-loading").is_none());
+    assert!(rt.find("refresh-status").is_none());
 }
 
 #[test]
@@ -76,7 +90,7 @@ fn loading_removes_selected_task_and_never_restores_it_after_recovery() {
     assert!(rt.find("task-demo-report").is_none());
     assert!(rt.find("detail-id").is_none());
     settle(&mut rt);
-    assert!(rt.find("refresh-error").is_some());
+    assert_refresh_status(&rt, ClientError::DemoUnavailable.label());
 
     click(&mut rt, DemoScenario::Normal);
     assert_loading(&rt);

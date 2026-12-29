@@ -7,7 +7,7 @@ Phase 0 / 0-G、服务端 S1–S3 / S4-A，以及 GPUI 桌面的 D1–D3 已验�
 
 | 开发方向 | 当前状态 | 下一步及前置 |
 | --- | --- | --- |
-| 服务端 | S4-B 仍在进行。固定 Linux App Server 探针已有启动、传输和每进程文件描述符上限证据 | 先确定生产监督器合同中的安装信任、取消与回收、聚合配额以及回收证据。合同评审期间可继续独立的固定探针。S4 完整验收后依次推进 S5 Manager / REST / SSE、S6 调度、S7 MVP 验收。 |
+| 服务端 | S4-B 仍在进行。固定 Linux App Server 探针已有启动、传输和每进程文件描述符上限证据 | 审阅生产监督器的安装信任、取消竞争、资源记账和回收责任提案。合同评审期间可继续独立的固定探针。S4 完整验收后依次推进 S5 Manager / REST / SSE、S6 调度、S7 MVP 验收。[待审阅的合同选项](PHASE-1-S4-B-SUPERVISOR-OWNER-REVIEW.md#owner-review-and-freeze-gate) |
 | 桌面 | Rune DU0、DU1-A/B/C 的合成与离屏证据已齐。GPUI D1–D3 为等价基线 | 收口 DU1 的 D2 合同覆盖，随后按 DU2 接入合成只读快照，并验证三平台原生交互。DU3 负责默认入口和回滚评审。D4 仍依赖 S5 的 API/SSE。 |
 | CI 与发布 | PR #84 已合并桌面 CI 输入边界研究。Release preflight 已同步特权作业名 | CI 路径调整属于独立治理工作。正式发布仍需对版本准备后的确切主线提交取得完整证据。 |
 
@@ -147,6 +147,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
   - DU1-A（已验收）：复用现有 `ClientState` 的五种筛选和 Agent/Task 详情选择，核对可见身份与顺序、筛选计数、匹配为空、隐藏后清除详情、返回全部不恢复旧选择、按键语义与焦点。保留 DU0 默认导航及投影回归，实际验收由 Linux/macOS Rune CI 执行。2026-12-26：PR #83 合并至 `c8311ba8387a813af5d20ea5a20713ad8b462a88`，[Rune 51956733523](https://github.com/bruceblink/personal-agent-platform/actions/runs/51956733523) 与 [Desktop 51956733316](https://github.com/bruceblink/personal-agent-platform/actions/runs/51956733316) 两平台均实际成功；仅关闭 DU1-A 合成/离屏范围。
   - DU1-B（合成和离屏验收通过）：合成 refresh worker 最多一个运行线程及一个最新等待代次，回收后释放 slot，拒绝过期结果；Rune host 在任务存在时非阻塞轮询，刷新、空数据、错误恢复及窗口关闭/退出回收已接入。2026-12-28：[PR #87](https://github.com/bruceblink/personal-agent-platform/pull/87) 已合并至 `bda13dd36c36d930e12332063bab30aca31c693f`；[Rune 52147454486](https://github.com/bruceblink/personal-agent-platform/actions/runs/52147454486) 与 [Desktop 52147454510](https://github.com/bruceblink/personal-agent-platform/actions/runs/52147454510) 四作业成功。Rune 两平台各 20 项测试实际通过；不代表真实原生窗口、GPU、输入法、辅助技术或 Manager 验收。
   - DU1-C（合成和离屏验收通过）：主线 `1ec44ef` 修复快速合成刷新跳过 Loading 的情况，覆盖连续刷新、详情清理、错误与空数据恢复，以及关闭/退出时回收。Rune CI 的 Linux 和 macOS 各通过 22 项测试，旧 Desktop CI 两平台均通过。下一步用 ADR 0010 的 D2 行为清单核对 DU1 收口，真实窗口、输入法、无障碍及性能证据留到 DU2。[Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52190370380) · [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52190370369)
+  - DU1 收口验证：对照 D2 的固定合成行为，沿用共享 `ClientState` 的身份、筛选、详情、来源和失败策略。刷新状态使用同一个键，加载与失败均为 `Status` 和 `Polite`，空数据或正常恢复清除通知。Linux Rust 1.100.1 下 Rune Workspace 格式、锁定依赖构建、严格 Clippy 和 22 项测试通过。离屏脚本的 12 个导航、9 个选择/筛选场景及 9 项证据反向检查通过。真实窗口及读屏验证归 DU2。
 - [ ] DU2：D3 稳定独立快照有界只读等价、拒绝 WAL/sidecar、真实三平台窗口、无障碍、性能对照和回收。
 - [ ] DU3：D1–D3 Rune 等价及回滚验收后，独立评审默认入口切换、CI 覆盖迁移与旧 GPUI 依赖退役；不改变业务数据。
 

@@ -151,6 +151,16 @@ full-membership-empty evidence have succeeded.
 
 ## Owner review and freeze gate
 
+The following production choices are proposed for review. The owner can accept
+or revise each choice before the corresponding implementation starts.
+
+| Decision | Proposed default | Evidence to require |
+| --- | --- | --- |
+| Installation and launch | A trusted installer provisions an approved pinned Launcher and App Server release. The Launcher constructs isolation, applies credentials and binds execution to the verified object. Keep update approval separate from launch. | Substitution after verification, wrong entry point, or incomplete isolation rejects launch. Observe the executed identity and credentials after exec. |
+| Terminal result and cancellation | Use the durable cancellation revision to settle races. If cancellation commits first, retain late success evidence for reconciliation and keep the attempt on the cancellation path. Publish `Cancelled` only after confirming the stop and cleanup. Publish success after correlating the protocol terminal event and verifying cleanup. Preserve `OutcomeUnknown` when the result or cleanup remains uncertain. | Replay completion before and after the cancellation revision, acknowledge interruption without terminal completion, and exercise EOF before exit. Check that restart preserves the outcome and evidence. |
+| Accounting scope | Keep the observer outside the per-run execution scope. Bind the App Server and all descendants to the scope before execution. Approve production limits separately from the trial values. | Observe kernel-enforced limits, overflow rejection, and absence of launch when delegation or required controls are unavailable. |
+| Wait and cleanup ownership | One custodian owns wait and reaping. A separate observer checks scope emptiness and fences admissions on evidence loss. Recovery requires an explicit reconciliation record. | Exercise delayed descendants and custodian or observer loss. A direct-child reap and stream EOF alone must never produce a `ResourcesReclaimed` record. |
+
 The fixed probe has main CI evidence for transport, startup/initialize, and
 the per-process open-file ceiling. The production freeze gate still requires
 resolving the identity/trust root and launch actor,
