@@ -1,7 +1,13 @@
-//! Temporary DU0 candidate; reuse the existing D1/D2 pure Rust contracts.
-//! Explicit paths avoid adding GPUI, storage or runtime to this candidate.
+//! Rune candidate using the existing desktop contracts.
+//! Historical reads are available only with the explicit history feature.
 #[path = "../../src/client.rs"]
 pub mod client;
+#[cfg(feature = "history")]
+#[path = "../../src/historical.rs"]
+pub mod historical;
+#[cfg(feature = "history")]
+#[path = "../../src/launch.rs"]
+pub mod launch;
 #[path = "../../src/navigation.rs"]
 pub mod navigation;
 pub mod refresh;

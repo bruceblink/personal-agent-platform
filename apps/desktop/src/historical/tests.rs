@@ -354,3 +354,48 @@ fn reset_recovers_missing_task_and_resets_cursor_without_changing_source() {
         matches!(session.state(), HistoryLoadState::Ready(page) if page.task.is_none() && !page.events.is_empty())
     );
 }
+
+#[test]
+fn launch_query_drives_session_and_backend_without_changing_snapshot() {
+    use crate::launch::{Launch, parse_launch};
+
+    let fixture = Fixture::new();
+    fixture.populate();
+    let before = fixture.files();
+    let args = [
+        OsString::from("--snapshot"),
+        fixture.image().into_os_string(),
+        OsString::from("--task"),
+        OsString::from("task-1"),
+        OsString::from("--limit"),
+        OsString::from("2"),
+    ];
+    let Launch::History(Some(query)) = parse_launch(args.into_iter()).unwrap() else {
+        panic!("expected an explicit historical query");
+    };
+    let mut session = HistorySession::new(Some(query));
+    assert_eq!(session.state(), &HistoryLoadState::Idle);
+    let first = session.begin_refresh().unwrap();
+    assert!(session.begin_refresh().is_none());
+    let page = HistoricalBackend::new(first.query().clone())
+        .load()
+        .unwrap();
+    assert_eq!(page.task.as_ref().unwrap().id.as_str(), "task-1");
+    assert_eq!(page.events.len(), 2);
+    let cursor = page.next_cursor.unwrap();
+    assert_eq!(page.events.last().unwrap().id, cursor);
+    assert!(session.complete(&first, Ok(page.clone())));
+    let next = session.begin_next().unwrap();
+    assert_eq!(next.query().cursor(), cursor);
+    let next_page = HistoricalBackend::new(next.query().clone()).load().unwrap();
+    let complete = HistoricalBackend::new(fixture.query(Some("task-1"), 0, 128))
+        .load()
+        .unwrap();
+    assert!(complete.events.len() >= 4);
+    assert_eq!(next_page.task, page.task);
+    assert_eq!(next_page.events, complete.events[2..4]);
+    assert!(next_page.events[0].id > cursor);
+    assert!(session.complete(&next, Ok(next_page)));
+    assert!(!session.complete(&first, Ok(page)));
+    assert_eq!(fixture.files(), before);
+}

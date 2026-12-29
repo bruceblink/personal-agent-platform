@@ -1,6 +1,8 @@
 # PAP Rune synthetic desktop candidate
 
-This candidate is an independent, unpublished workspace inside the existing desktop tree. It is not the production client. It uses the shared pure D1/D2 navigation and client-state source modules. It does not link PAP storage/runtime or GPUI, connect to Manager, open a database, or perform real operations. The original GPUI client and its lockfile are unchanged apart from the extracted navigation module, whose public export remains the same.
+This candidate is an independent, unpublished workspace inside the existing desktop tree. It is not the production client. The default build uses the shared D1/D2 navigation and client-state source modules and does not link PAP storage/runtime or GPUI. The optional `history` feature exposes the existing D3 read-only adapter and launch parser as library modules. Neither mode connects to Manager or performs real operations.
+
+The history feature does not change the GUI or automatically open a file. Its tests use a newly created synthetic standalone SQLite snapshot, check the shared session and backend, and verify unchanged file bytes. A background reader, source switching and native acceptance remain pending. The shared adapter requires a trusted, stable rollback-mode snapshot and does not create snapshots.
 
 The workbench uses generic icons from [Rune's OpenCode theme](https://github.com/anomalyco/rune/tree/080b6271e3f0d3e15b2d7c0a718265217a6a8084/themes/opencode), pinned to the same Rune revision. Rune and OpenCode are distributed under the MIT license. Their upstream copyright and license notices remain with the dependencies. PAP uses its own product name, colors and typography. No provider marks or theme fonts are used.
 

@@ -8,10 +8,29 @@ on:
       - 'apps/desktop/src/client.rs'
       - 'apps/desktop/src/client/**'
       - 'apps/desktop/src/navigation.rs'
+      - 'apps/desktop/src/historical.rs'
+      - 'apps/desktop/src/historical/**'
+      - 'apps/desktop/src/launch.rs'
       - 'crates/pap-domain/**'
+      - 'crates/pap-storage/**'
+      - 'crates/pap-runtime/**'
+      - 'Cargo.toml'
+      - 'rust-toolchain'
+      - 'rust-toolchain.toml'
+      - 'apps/rust-toolchain'
+      - 'apps/rust-toolchain.toml'
+      - 'apps/desktop/rust-toolchain'
+      - 'apps/desktop/rust-toolchain.toml'
+      - '.cargo/**'
+      - 'apps/.cargo/**'
+      - 'apps/desktop/.cargo/**'
       - '.github/workflows/rune-du0.yml'
       - '!apps/desktop/rune-du0/**/README.md'
       - '!apps/desktop/rune-du0/**/AGENTS.md'
+      - '!crates/**/README.md'
+      - '!crates/**/AGENTS.md'
+      - '!apps/desktop/src/**/README.md'
+      - '!apps/desktop/src/**/AGENTS.md'
   pull_request:
     branches: [main]
     paths:
@@ -19,10 +38,29 @@ on:
       - 'apps/desktop/src/client.rs'
       - 'apps/desktop/src/client/**'
       - 'apps/desktop/src/navigation.rs'
+      - 'apps/desktop/src/historical.rs'
+      - 'apps/desktop/src/historical/**'
+      - 'apps/desktop/src/launch.rs'
       - 'crates/pap-domain/**'
+      - 'crates/pap-storage/**'
+      - 'crates/pap-runtime/**'
+      - 'Cargo.toml'
+      - 'rust-toolchain'
+      - 'rust-toolchain.toml'
+      - 'apps/rust-toolchain'
+      - 'apps/rust-toolchain.toml'
+      - 'apps/desktop/rust-toolchain'
+      - 'apps/desktop/rust-toolchain.toml'
+      - '.cargo/**'
+      - 'apps/.cargo/**'
+      - 'apps/desktop/.cargo/**'
       - '.github/workflows/rune-du0.yml'
       - '!apps/desktop/rune-du0/**/README.md'
       - '!apps/desktop/rune-du0/**/AGENTS.md'
+      - '!crates/**/README.md'
+      - '!crates/**/AGENTS.md'
+      - '!apps/desktop/src/**/README.md'
+      - '!apps/desktop/src/**/AGENTS.md'
   workflow_dispatch:
 
 permissions:
@@ -62,6 +100,12 @@ jobs:
             echo 'DU0 dependency boundary violated'
             exit 1
           fi
+          cargo tree --locked -e normal --features history | tee evidence/history-tree.txt
+          if grep -E '(^|[[:space:]])gpui(-kit|-pre)? v' evidence/tree.txt evidence/history-tree.txt; then
+            echo 'Rune GPUI dependency boundary violated'
+            exit 1
+          fi
+          grep -E '(^|[[:space:]])pap-storage v' evidence/history-tree.txt
       - name: Format, check, test, lint and build
         run: |
           cargo fmt --all -- --check
@@ -73,6 +117,12 @@ jobs:
         run: |
           python3 scripts/verify.py
           python3 -O scripts/test_verify.py
+      - name: Check the optional read-only history adapter
+        run: |
+          cargo check --locked --all-targets --features history
+          cargo clippy --locked --all-targets --features history -- -D warnings
+          cargo test --locked --features history
+          cargo build --locked --features history
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
