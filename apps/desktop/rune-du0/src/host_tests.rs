@@ -77,6 +77,33 @@ fn visible_refresh_routes_error_empty_and_recovery() {
 }
 
 #[test]
+fn empty_snapshot_announces_missing_resources_tasks_and_events() {
+    let mut rt = runtime();
+    click(&mut rt, DemoScenario::Empty);
+    settle(&mut rt);
+    for (navigation, key, label) in [
+        (
+            "nav-overview",
+            "overview-resources",
+            "No example resource data.",
+        ),
+        ("nav-overview", "overview-tasks-empty", "No example tasks."),
+        ("nav-system", "metric-empty", "No example resource data."),
+        ("nav-events", "event-empty", "No example events."),
+    ] {
+        rt.click(navigation);
+        assert!(rt.find(key).is_some(), "missing {key}");
+        assert!(
+            rt.accessibility_tree()
+                .nodes
+                .iter()
+                .any(|(_, node)| { node.role() == Role::Label && node.value() == Some(label) }),
+            "missing accessible label {label}"
+        );
+    }
+}
+
+#[test]
 fn loading_removes_selected_task_and_never_restores_it_after_recovery() {
     let mut rt = runtime();
     rt.click("nav-tasks");

@@ -2,11 +2,11 @@
 //! DU0 synthetic-only native workbench. No real account, database, network or Manager.
 #[cfg(test)]
 mod host_tests;
+mod pages;
 mod selection;
 
 use std::time::Duration;
 
-use pap_domain::TaskState;
 use pap_rune_du0::{
     client::{ClientState, DemoScenario, LoadState, local_load_time},
     navigation::{CONNECTION, DATA_SOURCE, Page, REAL_OPERATIONS, Workbench},
@@ -225,79 +225,7 @@ fn view(state: &State, _: &mut Cx<State>) -> El {
                 .expect("fixed nonblank client error label"),
             )
         }
-        LoadState::Ready(snapshot) => match page {
-            Page::Overview => {
-                content = content
-                    .child(
-                        text(format!("Fixture timestamp: {}", snapshot.source_updated_at))
-                            .key("fixture-time")
-                            .color(theme.text),
-                    )
-                    .child(
-                        text(format!(
-                            "Local load: {}",
-                            state.client.loaded_at().map_or_else(
-                                || "unavailable".to_string(),
-                                |t| format!("{t} UTC epoch seconds")
-                            )
-                        ))
-                        .key("local-load-time")
-                        .color(theme.text),
-                    )
-                    .child(
-                        text(format!(
-                            "Agents: {} | Tasks: {} | Events: {}",
-                            snapshot.agents.len(),
-                            snapshot.tasks.len(),
-                            snapshot.events.len(),
-                        ))
-                        .key("overview-counts")
-                        .color(theme.text),
-                    )
-                    .child(
-                        text(format!(
-                            "Queued: {} | Running: {} | Succeeded: {}",
-                            snapshot.count(TaskState::Queued),
-                            snapshot.count(TaskState::Running),
-                            snapshot.count(TaskState::Succeeded),
-                        ))
-                        .key("overview-states")
-                        .color(theme.text),
-                    );
-            }
-            Page::Agents => content = content.child(selection::agents(state, snapshot)),
-            Page::Tasks => content = content.child(selection::tasks(state, snapshot)),
-            Page::System => {
-                for metric in &snapshot.metrics {
-                    content = content.child(
-                        text(format!("{}: {}% (synthetic)", metric.name, metric.percent,))
-                            .key(format!("metric-{}", metric.name))
-                            .color(theme.text),
-                    );
-                }
-            }
-            Page::Events => {
-                for event in &snapshot.events {
-                    content = content.child(
-                        text(format!(
-                            "{} | {} | {}",
-                            event.sequence,
-                            event.task_id.as_str(),
-                            event.description,
-                        ))
-                        .key(format!("event-{}", event.sequence))
-                        .color(theme.text),
-                    );
-                }
-            }
-            Page::Settings => {
-                content = content.child(
-                    text("No real connection or execution controls in DU0")
-                        .key("settings-unavailable")
-                        .color(theme.text),
-                );
-            }
-        },
+        LoadState::Ready(snapshot) => content = pages::ready(content, state, snapshot, page),
     }
     row()
         .w_full()

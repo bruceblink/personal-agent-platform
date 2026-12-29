@@ -1,12 +1,14 @@
-# PAP Rune DU0 synthetic navigation candidate
+# PAP Rune synthetic desktop candidate
 
 This candidate is an independent, unpublished workspace inside the existing desktop tree. It is not the production client. It uses the shared pure D1/D2 navigation and client-state source modules. It does not link PAP storage/runtime or GPUI, connect to Manager, open a database, or perform real operations. The original GPUI client and its lockfile are unchanged apart from the extracted navigation module, whose public export remains the same.
 
 Frozen research candidate: Rune/Rune Kit Core `080b6271e3f0d3e15b2d7c0a718265217a6a8084`, Rune Components and contracts `76f03286c2d715700f2954274367765aee7808b2` (unreleased 0.1.0), Rust 1.100.1. This is not a shared three-product production version decision, nor a performance claim. Components supply the button and source notice. Product-specific shell uses existing PAP canvas/accent and synthetic data.
 
-DU0 covers the six-page navigation and default read-only synthetic projection of the existing fixture. The first DU1 candidate adds the existing D2 task filters and agent/task details; refresh, error transitions, worker lifecycle, historical data, native IME/accessibility and physical device performance remain subsequent work. No actual user data, credentials or files are used.
+DU0 covers six-page navigation and the default synthetic fixture. DU1 adds shared D2 filters, agent/task details, bounded synthetic refresh ownership, error transitions and status announcements. Overview displays synthetic resource values and task names, states and agents. Empty resources, tasks and events have explicit messages. DU1 still requires final ordinary review and an acceptance record. Historical data, native IME/accessibility and physical device performance remain outside this candidate. No actual user data, credentials or files are used.
 
-CI independently checks the pinned lock, absence of GPUI and storage/runtime, format, check, tests, Clippy, build and six headless navigation snapshots. Existing GPUI Desktop CI and service-side checks remain required. CI screenshots and element tree are not physical native window evidence. See [ADR 0010](../../../docs/adr/0010-rune-desktop-rewrite.md).
+CI independently checks the pinned lock, absence of GPUI and storage/runtime, format, check, tests, Clippy, build and headless navigation snapshots. The verifier checks exact Overview rows, accessibility order and viewport bounds. Headless runtime tests wait for synthetic workers before checking empty-state announcements. Existing GPUI Desktop CI and service-side checks remain required. CI screenshots and element tree are not physical native window evidence. See [ADR 0010](../../../docs/adr/0010-rune-desktop-rewrite.md).
+
+## Historical candidate evidence
 
 Page changes mount the new keyed page whole and remove the old page root immediately; the Rune Components navigation controls and later in-page motion keep their normal behavior. The original six captures at `t=0.4` and six rapid-navigation captures (100 ms between taps, including returning to Overview) require exactly one complete non-inert, non-exiting page, no prior-page labels in the render or accessibility tree, and focus on the invoked navigation control. Each capture is regenerated, with a fresh result receipt only after all cases pass.
 

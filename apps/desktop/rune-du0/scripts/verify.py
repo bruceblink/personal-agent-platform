@@ -13,6 +13,12 @@ ROWS = {
         ("fixture-time", "Fixture timestamp: 2026-12-09 08:00 UTC (fixture)"),
         ("overview-counts", "Agents: 3 | Tasks: 5 | Events: 3"),
         ("overview-states", "Queued: 2 | Running: 1 | Succeeded: 2"),
+        ("overview-resources", "Example resources: CPU 24% | Memory 58% | Disk 37%"),
+        ("overview-task-demo-report", "Example task: Morning preparation report | Succeeded | Daily Brief"),
+        ("overview-task-demo-backlog", "Example task: Summarize the task backlog | Running | Task Assistant"),
+        ("overview-task-demo-system-overview", "Example task: Check system overview | Queued | System Observer"),
+        ("overview-task-demo-priorities", "Example task: Review today's priorities | Queued | Daily Brief"),
+        ("overview-task-demo-notes", "Example task: Collect example notes | Succeeded | Task Assistant"),
     ),
     "agents": (
         ("agent-demo-brief", "Daily Brief | Work preparation | Ready"),
@@ -39,6 +45,17 @@ ROWS = {
     "settings": (("settings-unavailable", "No real connection or execution controls in DU0"),),
 }
 PAGES = tuple(ROWS)
+EMPTY_ROWS = {
+    "overview": (
+        ("fixture-time", "Fixture timestamp: 2026-12-09 08:00 UTC (fixture)"),
+        ("overview-counts", "Agents: 0 | Tasks: 0 | Events: 0"),
+        ("overview-states", "Queued: 0 | Running: 0 | Succeeded: 0"),
+        ("overview-resources", "No example resource data."),
+        ("overview-tasks-empty", "No example tasks."),
+    ),
+    "system": (("metric-empty", "No example resource data."),),
+    "events": (("event-empty", "No example events."),),
+}
 ROW_PREFIXES = ("fixture-time", "overview-", "agent-", "task-", "metric-", "event-", "settings-")
 COMMON = {"source-notice", "connection-disconnected", "real-operations-disabled", "navigation"}
 REFRESH_ACTIONS = (
@@ -108,11 +125,18 @@ def verify_projection(name, page, elements, ax, expected):
     for key, label in expected:
         node = next(node for node in elements if node.get("key") == key)
         require(node.get("role") == ("button" if interactive else "text"), (name, key, node))
+        if page == "overview":
+            for bounds in (node.get("rect"), node.get("inkBounds")):
+                require(isinstance(bounds, list) and len(bounds) == 4,
+                        (name, key, "missing bounds", bounds))
+                x, y, width, height = bounds
+                require(0 <= x and 0 <= y and x + width <= 1000 and y + height <= 720,
+                        (name, key, "outside viewport", bounds))
         if interactive:
             rendered = [child.get("text") for child in elements
                         if child["path"].startswith(node["path"] + "/") and child.get("text")]
             require(rendered == [label] and node["focusable"], (name, key, rendered))
-    all_row_labels = {label for rows in ROWS.values() for _, label in rows}
+    all_row_labels = {label for rows in (*ROWS.values(), *EMPTY_ROWS.values()) for _, label in rows}
     expected_labels = tuple(label for _, label in expected)
     rendered_labels = tuple(node.get("text") for node in elements if node.get("text") in all_row_labels)
     require(rendered_labels == expected_labels, (name, "render labels", rendered_labels))
