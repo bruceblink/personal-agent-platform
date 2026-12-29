@@ -1,15 +1,15 @@
 # Personal Agent Platform — 主线开发计划
 
 版本：v0.6
-最近核对：2026-12-29。远端 `main` 为 `95ffc559c26db41352df707cf01eb14d09e9a306`，GitHub 当时没有打开的 PR。
+2026-12-29 核对时，远端 `main` 指向 `ef1a615000bb23bdc0e70f884bb9a27bf1b502dc`，GitHub 没有开放的 PR。
 
 Phase 0 / 0-G、服务端 S1–S3 / S4-A，以及 GPUI 桌面的 D1–D3 已验收。当前工程版本为 `0.1.0`，尚无正式发布。
 
 | 开发方向 | 当前状态 | 下一步及前置 |
 | --- | --- | --- |
-| 服务端 | S4-B 仍在进行。固定 Linux App Server 探针已有启动、传输和每进程文件描述符上限证据 | 审阅生产监督器的安装信任、取消竞争、资源记账和回收责任提案。合同评审期间可继续独立的固定探针。S4 完整验收后依次推进 S5 Manager / REST / SSE、S6 调度、S7 MVP 验收。[待审阅的合同选项](PHASE-1-S4-B-SUPERVISOR-OWNER-REVIEW.md#owner-review-and-freeze-gate) |
-| 桌面 | Rune DU0、DU1-A/B/C 的合成与离屏证据已齐。GPUI D1–D3 为等价基线 | 收口 DU1 的 D2 合同覆盖，随后按 DU2 接入合成只读快照，并验证三平台原生交互。DU3 负责默认入口和回滚评审。D4 仍依赖 S5 的 API/SSE。 |
-| CI 与发布 | PR #84 已合并桌面 CI 输入边界研究。Release preflight 已同步特权作业名 | CI 路径调整属于独立治理工作。正式发布仍需对版本准备后的确切主线提交取得完整证据。 |
+| 服务端 | S4-B 仍在进行。固定 Linux App Server 探针已有启动、传输和每进程文件描述符上限证据 | 所有者仍须决定生产监督器的安装信任、生命周期、如何限制 App Server 及全部后代的资源用量，以及完整回收责任。审阅期间只继续既定范围的固定探针。S4 完整验收后依次推进 S5 Manager / REST / SSE、S6 调度、S7 MVP 验收。[待审阅的提案](PHASE-1-S4-B-SUPERVISOR-OWNER-REVIEW.md#owner-review-and-freeze-gate) |
+| 桌面 | Rune DU0、DU1-A/B/C 的合成与离屏证据已齐。GPUI D1–D3 为等价基线。DU1 尚未正式关闭 | 按 ADR 0010 的 D2 清单完成普通审查、差异核对和验收记录。随后按 DU2 接入合成只读快照，验证三平台原生交互。DU3 负责默认入口和回滚评审。D4 仍依赖 S5 的 API/SSE。 |
+| CI 与发布 | 桌面 `ef1a615` 的 Rune 与 Desktop CI 已通过。最近影响根 Rust 的 `5020314` 的 macOS ARM64 作业两次在执行步骤前取消 | 恢复 `5020314` 的 macOS 验证。其余四项 Rust 作业成功，整次 Rust CI 仍为 failure。正式发布须对版本准备后的确切主线提交取得完整证据。 |
 
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准；本文件仍为唯一实施队列。
 
@@ -73,7 +73,7 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 ### 3.2 服务端执行轨（原 S1–S7 依赖保留）
 
-服务端严格依赖：Phase 0-G → Phase 1-S1 → Phase 1-S2 → Phase 1-S3 → Phase 1-S4 → Phase 1-S5 → Phase 1-S6 → Phase 1-S7。桌面端不阻塞 S3–S7 的独立 Runtime MVP 验收；涉及真实连接的 D4 依赖 S5 对应 API/SSE 验收。
+服务端严格依赖：Phase 0-G → Phase 1-S1 → Phase 1-S2 → Phase 1-S3 → Phase 1-S4 → Phase 1-S5 → Phase 1-S6 → Phase 1-S7。S4-B 之后，S4-C 验收真实取消、完整进程树回收及结果持久化。S4-D 验收产品 Adapter 的端到端行为。随后推进 S5 Manager / REST / SSE、S6 调度和 S7 MVP 验收。桌面端不阻塞 S3–S7 的独立 Runtime MVP 验收。D4 依赖 S5 对应 API/SSE 验收。分片边界见 [S4 验收记录](PHASE-1-S4-HARNESS-ACCEPTANCE.md)。
 
 #### Phase 1-S1 — SQLite 初始化与打开合同
 
@@ -146,10 +146,11 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 - [ ] DU1：D2 列表、筛选、状态、刷新、错误及后台任务生命周期等价。
   - DU1-A（已验收）：复用现有 `ClientState` 的五种筛选和 Agent/Task 详情选择，核对可见身份与顺序、筛选计数、匹配为空、隐藏后清除详情、返回全部不恢复旧选择、按键语义与焦点。保留 DU0 默认导航及投影回归，实际验收由 Linux/macOS Rune CI 执行。2026-12-26：PR #83 合并至 `c8311ba8387a813af5d20ea5a20713ad8b462a88`，[Rune 51956733523](https://github.com/bruceblink/personal-agent-platform/actions/runs/51956733523) 与 [Desktop 51956733316](https://github.com/bruceblink/personal-agent-platform/actions/runs/51956733316) 两平台均实际成功；仅关闭 DU1-A 合成/离屏范围。
   - DU1-B（合成和离屏验收通过）：合成 refresh worker 最多一个运行线程及一个最新等待代次，回收后释放 slot，拒绝过期结果；Rune host 在任务存在时非阻塞轮询，刷新、空数据、错误恢复及窗口关闭/退出回收已接入。2026-12-28：[PR #87](https://github.com/bruceblink/personal-agent-platform/pull/87) 已合并至 `bda13dd36c36d930e12332063bab30aca31c693f`；[Rune 52147454486](https://github.com/bruceblink/personal-agent-platform/actions/runs/52147454486) 与 [Desktop 52147454510](https://github.com/bruceblink/personal-agent-platform/actions/runs/52147454510) 四作业成功。Rune 两平台各 20 项测试实际通过；不代表真实原生窗口、GPU、输入法、辅助技术或 Manager 验收。
-  - DU1-C（合成和离屏验收通过）：主线 `1ec44ef` 修复快速合成刷新跳过 Loading 的情况，覆盖连续刷新、详情清理、错误与空数据恢复，以及关闭/退出时回收。Rune CI 的 Linux 和 macOS 各通过 22 项测试，旧 Desktop CI 两平台均通过。下一步用 ADR 0010 的 D2 行为清单核对 DU1 收口，真实窗口、输入法、无障碍及性能证据留到 DU2。[Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52190370380) · [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52190370369)
+  - DU1-C（合成和离屏验收通过）：主线 `1ec44ef` 修复快速合成刷新跳过 Loading 的情况，覆盖连续刷新、详情清理、错误与空数据恢复，以及关闭/退出时回收。Rune CI 的 Linux 和 macOS 各通过 22 项测试，旧 Desktop CI 两平台均通过。真实窗口、输入法、无障碍及性能证据留到 DU2。[Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52190370380) · [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52190370369)
   - DU1 收口验证：对照 D2 的固定合成行为，沿用共享 `ClientState` 的身份、筛选、详情、来源和失败策略。刷新状态使用同一个键，加载与失败均为 `Status` 和 `Polite`，空数据或正常恢复清除通知。Linux Rust 1.100.1 下 Rune Workspace 格式、锁定依赖构建、严格 Clippy 和 22 项测试通过。离屏脚本的 12 个导航、9 个选择/筛选场景及 9 项证据反向检查通过。真实窗口及读屏验证归 DU2。
-- [ ] DU2：D3 稳定独立快照有界只读等价、拒绝 WAL/sidecar、真实三平台窗口、无障碍、性能对照和回收。
-- [ ] DU3：D1–D3 Rune 等价及回滚验收后，独立评审默认入口切换、CI 覆盖迁移与旧 GPUI 依赖退役；不改变业务数据。
+  - 2026-12-29：主线 `ef1a615000bb23bdc0e70f884bb9a27bf1b502dc` 增加刷新状态通知。[Rune DU0 52436107609](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107609) 的 Linux/macOS 各通过 18 + 4 项 Rust 测试、六页离屏、快速导航焦点、DU1 选择筛选标记和 9 项 Python 反向检查。[Desktop CI 52436107605](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107605) 两平台通过，Linux 原生证据属于旧客户端。该提交未触发根 Rust CI。DU1 仍待按 ADR 0010 的 D2 清单完成普通审查、差异核对和验收记录。
+- [ ] DU2：复用 D3 只读适配器，仅使用合成稳定独立快照。核对分页、拒绝 WAL/sidecar、文件字节不变及异步读取回收。分别验证 Linux、macOS、Windows 的原生窗口、输入法、无障碍和性能对照。未取得的平台证据保持待验收。
+- [ ] DU3：D1–D3 Rune 等价及回滚演习验收通过后，独立评审默认入口切换、CI 覆盖迁移与旧 GPUI 依赖退役。不改变业务数据。
 
 D4 在 S5 验收后依既定顺序接入 Manager；不重复原有功能验收或提前宣告 Phase 6 完成。详见 ADR 0010 的具体行为合同和证据标准。
 
@@ -290,7 +291,12 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 
 2026-12-29 核对 S4-B 证据。传输和启动预算已进入主线，固定探针采用 30 秒启动/初始化时限、120 秒会话上限、1 MiB 单帧、8 MiB stdout、1 MiB stderr 和最多 8 个待发请求。`669683b` 的 Rust 五项与 Desktop 两项通过。`a1306d0` 的 Rust 五项通过，特权作业实际记录 `PAP_TRUSTED_APP_SERVER_TRIAL_NOFILE=PASS soft=128 hard=128 pre_exec_observed=true post_init_observed=true`。该提交的 Desktop Linux 成功，macOS 取消。后续 `4808af6` 的 Rust 与 Desktop 均通过。固定探针仍使用直接 SIGKILL 和 5 秒直接子进程回收预算。取消宽限 2 秒、2 秒回收确认、cgroup 聚合配额和完整进程树回收仍待实现及验收。[传输 Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/51787586684) · [128 上限特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/51822207453/job/160211557791) · [该提交 Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/51822207452) · [后续 Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/51923978678) · [后续 Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/51923978719)
 
-`dea0cdd` 已对齐 Release preflight 与 Rust CI 当前特权作业名称。发布一致性和合成检查成功，正式发布的确切 SHA 检查按触发条件跳过。PR #84 的主线合并提交只有研究文档变更，最后一次影响桌面的受测提交是 `1ec44ef`。现行触发规则继续以工作流文件为准。[Release preflight](https://github.com/bruceblink/personal-agent-platform/actions/runs/52033964779) · [桌面 CI 边界研究](DESKTOP-CI-WORKSPACE-BOUNDARIES.md)
+`dea0cdd` 已对齐 Release preflight 与 Rust CI 特权作业名称。发布一致性和合成检查成功，正式发布的确切 SHA 检查按触发条件跳过。PR #84 的主线合并提交只有研究文档变更。现行触发规则以工作流文件为准。[Release preflight](https://github.com/bruceblink/personal-agent-platform/actions/runs/52033964779) · [桌面 CI 边界研究](DESKTOP-CI-WORKSPACE-BOUNDARIES.md)
+
+2026-12-29 核对结果如下。
+
+- `ef1a615000bb23bdc0e70f884bb9a27bf1b502dc` 的 [Rune CI 52436107609](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107609) 在 Linux/macOS 通过合成和离屏检查。[Desktop CI 52436107605](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107605) 两平台通过。Linux 原生检查属于旧 GPUI 客户端，不能替代 Rune 原生验收。该提交未触发根 Rust CI。
+- `50203146eeaac6edcfe28209b33a7cad5b0c64a5` 的 [Desktop CI 52427147675](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147675) 两平台通过。[Rust CI 52427147727](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147727) 整体为 failure。Linux、Windows、协议和特权四项成功。两次 macOS ARM64 作业均在执行步骤前取消，注释均说明托管 runner 未接单。[首次作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147727/job/162177367434) · [重跑作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147727/job/162500042483)。该提交的 macOS 验证仍待恢复，尚无代码测试失败或通过的结果。
 
 ### 历史验收与变更记录
 
@@ -382,7 +388,7 @@ Ubuntu-24.04 WSL2 使用 stable 1.100.1、`x86_64-unknown-linux-gnu` 和内核 6
 
 - DEVELOPMENT_PLAN.md：唯一实施队列及阶段退出条件。
 - AGENTS.md：执行规则及当前门禁摘要。
-- DESIGN.md：产品与架构；ADR 0005 固定数据库驱动，ADR 0006 固定 Workspace 边界，ADR 0007 记录桌面双轨，ADR 0009 记录联合执行架构；不另建实施队列。
+- DESIGN.md：说明产品与架构。ADR 0005 固定数据库驱动，ADR 0006 固定 Workspace 边界，ADR 0007 记录桌面双轨。ADR 0009 的联合路线已撤回，ADR 0010 记录 Rune 桌面方向。设计文档不另建实施队列。
 - RELEASE.md、DEPLOYMENT.md 与 CHANGELOG.md：发布门禁、部署方法与发行记录，不替代本计划或真实验收。
 - DOMAIN-CONTRACTS.md、THREAT-MODEL.md：合同、威胁及验收边界。
 - ADR 与阶段验收文档：实际决策、历史证据及增量记录，不改写原测试提交或数据。

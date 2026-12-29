@@ -9,14 +9,15 @@
 截至 2026-12-29，PAP 处于 **Agent 基础设施与原生工作台阶段**，工程版本为 `0.1.0`（开发版本，尚无正式 Tag 或 GitHub Release）。
 
 - Phase 0、Phase 0-G、Phase 1-S1/S2/S3/S4-A 与 Phase 1-D1/D2/D3 已验收关闭；S4-B 已验收多个有界子切片，完整 S4、Runtime MVP 与完整桌面产品仍未验收。
-- 服务端当前推进 S4-B。固定 Linux App Server 探针已验证无账户启动和每进程 `RLIMIT_NOFILE=128`。生产 Launcher 合同、取消及进程树回收和聚合资源限制仍待完成。S5 Manager / REST / SSE 依赖 S4 验收。[Linux 特权验收](https://github.com/bruceblink/personal-agent-platform/actions/runs/51822207453/job/160211557791)
-- 桌面后续采用 Rune。DU0 和 DU1-A/B/C 已取得合成与离屏证据，下一步收口 DU1，再推进只读快照与原生窗口验收。D4 的 Manager 联调依赖 S5。[Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52190370380)
+- 服务端当前推进 S4-B。固定 Linux App Server 探针已验证无账户启动和每进程 `RLIMIT_NOFILE=128`。生产监督器的安装信任、生命周期、进程组资源限制和完整回收责任仍待所有者决定。S5 Manager / REST / SSE 依赖 S4 验收。[Linux 特权验收](https://github.com/bruceblink/personal-agent-platform/actions/runs/51822207453/job/160211557791)
+- 桌面后续采用 Rune。DU0 和 DU1-A/B/C 已取得合成与离屏证据，DU1 仍待普通审查、差异核对和验收记录。DU2 验证合成只读快照与三平台原生交互，DU3 评审入口切换与回滚。D4 的 Manager 联调依赖 S5。[Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107609) · [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107605)
+- 2026-12-29 核对时，桌面提交 `ef1a615` 未触发根 Rust CI。最近影响根 Rust 的 `5020314` 的 macOS ARM64 作业两次在执行步骤前取消，注释均说明托管 runner 未接单。其余四项成功，macOS 验证仍待恢复。[Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147727)
 - PAP 独立推进服务端与桌面路线；当前没有跨项目联合开发或外部 Worker 集成任务。历史联合设计记录已撤回，不作为产品合同或实施前置。
 - 技术基线为 Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体。GPUI Kit 0.13.0 客户端是桌面等价验收基线，Rune 候选使用独立 Workspace 和锁文件。[桌面架构决策](docs/adr/0010-rune-desktop-rewrite.md)
 - 唯一长期分支为 main。普通审查、适用 CI、实际安全回归及单一责任主体协调规则不变；详见 [AGENTS.md](AGENTS.md)。
 - PAP 保持独立产品与发布周期，不依赖外部产品的源码、运行时或协议。自有代码采用 GPL-3.0-only；商标清查与产品分发策略待确定。
 
-历史验收、在途工作、依赖及下一实施切片以 [主线开发计划](docs/DEVELOPMENT_PLAN.md) 为唯一权威实施队列。本 README 不重复维护历史 CI 流水账，也不把未合并候选或合成探针记为已交付功能。
+历史验收、在途工作、依赖及下一实施切片以 [主线开发计划](docs/DEVELOPMENT_PLAN.md) 为唯一实施队列。合成探针不代表已交付的真实执行功能。
 
 ## 安装与发布
 
@@ -152,6 +153,9 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked -- --snapshot /path/t
 - [x] Phase 1-D1 — 最小原生桌面工作台（PR #22，主线验收通过）。
 - [x] Phase 1-D2 — 合成交互与客户端合同（PR #25、#27，主线验收通过）。
 - [x] Phase 1-D3 — 接入现有只读快照能力（PR #29，主线验收通过）。
+- [x] DU0 — Rune 合成与离屏范围验收通过。
+- [ ] DU1 — 合成列表、筛选、刷新和错误处理已通过离屏检查，阶段验收记录待完成。
+- [ ] DU2 / DU3 — 验证只读快照与原生交互。等价验收和回滚演习通过后，再评审入口切换。
 - [ ] Phase 1-D4 — Manager REST/SSE 联调（依赖 S5 对应服务端验收）。
 
 D1–D3 不等待完整 Runtime MVP；真实 Manager 集成依赖实际服务端合同及授权。优先 macOS 原生窗口效果，Sprite 用于 Linux 开发验证。展示数据必须标明来源，未接入的真实操作保持不可用。
@@ -162,7 +166,7 @@ D1–D3 不等待完整 Runtime MVP；真实 Manager 集成依赖实际服务端
 - [ ] Phase 3 — Event-driven Automation：事件引擎与自动化。
 - [ ] Phase 4 — Remote Worker：远程设备、身份与可靠执行。
 - [ ] Phase 5 — Computer Use：受控计算机及办公操作。
-- [ ] Phase 6 — GPUI Desktop：在提前交付的 D1–D4 基础上完善完整桌面产品。
+- [ ] Phase 6 — Rune Desktop，在 D1–D4 和 DU0–DU3 验收基础上完善桌面产品。
 - [ ] Phase 7 — Productization：产品化及交付。
 
 长期记忆、真实大模型 Provider、多 Action 编排、多 Agent 协作和移动端等尚未实现；不将设计图或协议探针视为实际产品交付。后续各阶段的详细范围与退出条件见 [开发计划](docs/DEVELOPMENT_PLAN.md)。
@@ -173,7 +177,8 @@ D1–D3 不等待完整 Runtime MVP；真实 Manager 集成依赖实际服务端
 personal-agent-platform/
 ├── apps/
 │   ├── cli/              # pap-cli 包；pap-storage 可执行文件
-│   └── desktop/          # pap-desktop；独立 Workspace 与 Cargo.lock
+│   └── desktop/          # pap-desktop，保留 GPUI 演示及独立 Workspace 与锁文件
+│       └── rune-du0/     # Rune 候选，使用独立 Workspace 与锁文件
 ├── crates/
 │   ├── pap-domain/
 │   ├── pap-runtime/
