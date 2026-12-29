@@ -1,6 +1,8 @@
 # PAP 桌面双 Workspace 的 CI 输入边界研究
 
-2026-12-26。研究基线：`4808af66ba0225041a1329fe85ff165cbae80737`。本文件仅记录源码、独立实验和迁移建议，不改变现行开发队列、CI 工作流、合并条件或发布条件。DU1-A PR #83 仍需现行完整适用检查，不能以本研究替代。
+2026-12-26。研究基线为 `4808af66ba0225041a1329fe85ff165cbae80737`。以下为该基线的源码、实验和迁移建议。
+
+2026-12-29 核对。PR #84 已以文档变更合并，路径调整仍是研究建议。PR #83 后续已取得适用 CI 证据。第 3 节发现的发布作业名称差异已由 `dea0cdd` 修复，合成预检成功。当前实施和发布状态见 [主线开发计划](DEVELOPMENT_PLAN.md)。
 
 ## 1. 源码与实测
 
@@ -35,7 +37,7 @@ cmp legacy.json legacy-without-rune.json
 
 利用 Ruby YAML 解析两个实际工作流，核对 push/PR 路径数组完全相同；在本地按目前仅用的 `*`、`**`、`**/` 与按序 `!` 排除模式建模，15 组代表路径结果符合预期：Rune 源码、Rune 锁、共同 client、client 测试、navigation、domain、旧源、runtime、根 manifest、根 toolchain、根 Cargo config、旧桌面祖先 config、apps 共同祖先 config、混合 diff、Rune README。该模型不是 GitHub Actions 路径过滤实测。
 
-正式落地需独立 PR：核对正负向与混合 diff 的 push/PR 规则，保留手动整体验收和现有发布检查，运行两端实际 CI，观察新规则下真实触发结果。GitHub 路径过滤的大 diff 边界同样须保留安全处理。当前 PR #83 的旧 Desktop macOS 排队取消仍按现行规则处理，不依赖本建议。
+正式落地需独立 PR：核对正负向与混合 diff 的 push/PR 规则，保留手动整体验收和现有发布检查，运行两端实际 CI，观察新规则下真实触发结果。GitHub 路径过滤的大 diff 边界同样须保留安全处理。研究时 PR #83 的旧 Desktop macOS 作业曾排队取消，后续按原规则完成验收。
 
 ## 3. 独立发布阻塞诊断（不在本研究中修复）
 

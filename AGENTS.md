@@ -18,7 +18,7 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 - 变更架构决策时记录 ADR，更新 docs/DEVELOPMENT_PLAN.md。不要将未执行的测试标记为通过。
 - 只提交聚焦改动，保留已有用户数据和代码。不擅自推送、合并、部署或发布未获授权的后续实现。
 - 保留普通代码审查、必要 CI、实际功能与安全回归、实质缺陷处理。2026-12-04 所有者取消 PAP 的 Codex 独立 Security Review 常规门禁，不改变产品 Harness 或实际安全验收。
-- DEVELOPMENT_PLAN.md 是唯一实施队列。不得将历史通过、已合并或 skipped 等同当前门禁关闭。联合架构参见 [ADR 0009](docs/adr/0009-ramag-desktop-worker-integration.md)，J0 双方计划对齐及独立安全门禁保留；不得提前执行真实 Worker 或 Computer Use。正式版本另按 [Release 规范](docs/RELEASE.md) 验收确切 SHA。
+- DEVELOPMENT_PLAN.md 是唯一实施队列。不得将历史通过、已合并或 skipped 等同当前门禁关闭。PAP 当前不与其他产品联合开发，也没有外部 Worker 适配计划；新外部集成需单独形成产品决策和安全验收门禁。不得提前执行真实 Worker 或 Computer Use。正式版本另按 [Release 规范](docs/RELEASE.md) 验收确切 SHA。
 - 桌面 D1–D4 可与服务端 S3–S7 并行推进，优先交付 D1 可见原生窗口；共享接口、workspace/lockfile 与 main 由唯一责任主体协调。客户端不承载权威任务状态或绕过授权；Mock 明确标注合成，快照只读，真实写入必须通过已验收 Manager。实际窗口验证与 headless/编译证据分别记录。参见 [ADR 0007](docs/adr/0007-desktop-first-dual-track.md)。
 - 只保留唯一长期 main，允许临时 PR 分支；按所有者明确授权在最终普通审查、适用 CI 与回归验收通过后自动合并，安全清理已合并分支。不要求分支保护或 Rulesets，不取消实际安全边界。
 

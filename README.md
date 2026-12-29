@@ -6,15 +6,15 @@
 
 ## 当前状态
 
-截至 2026-12-24，PAP 处于 **Agent 基础设施与原生工作台阶段**，工程版本为 `0.1.0`（开发版本，尚无正式 Tag 或 GitHub Release）。
+截至 2026-12-29，PAP 处于 **Agent 基础设施与原生工作台阶段**，工程版本为 `0.1.0`（开发版本，尚无正式 Tag 或 GitHub Release）。
 
 - Phase 0、Phase 0-G、Phase 1-S1/S2/S3/S4-A 与 Phase 1-D1/D2/D3 已验收关闭；S4-B 已验收多个有界子切片，完整 S4、Runtime MVP 与完整桌面产品仍未验收。
-- 最近完成的验收增量：固定 helper 错误 gate 现在在 exec Codex 前被拒绝，并验证双流 EOF 与实际回收。提交 [`22688f2`](https://github.com/bruceblink/personal-agent-platform/commit/22688f2baa76d8a75c70f4604d3277d5e683e972) 后的 [Rust CI #161](https://github.com/bruceblink/personal-agent-platform/actions/runs/51558039974) 五项全部成功；特权 job [159346043484](https://github.com/bruceblink/personal-agent-platform/actions/runs/51558039974/job/159346043484) 记录 `codex_exec=false`、`helper_wait_reaped=true`，并保留正常无账户启动和退出后网络拓扑复核。受限 acceptance 不等于生产 Launcher。
-- 该特权 smoke 在固定、已校验的 Codex v0.167.0 发行包上运行，不登录账户、不请求模型、不调用工具；它只关闭 main-only 启动验收子切片，不证明生产级 Launcher、持续隔离、aggregate 资源限额或完整进程树回收。完整 S4-B、Runtime MVP 与完整桌面产品仍未验收。
-- 双方已核对主线记录并关闭 J0 设计与计划验收。J1 中 PAP 继续 Phase 1 的 S4-B，Ramag 在 0.11.0 正式发布验收和在途维护收口后依次验证系统摘要、隔离 Git 状态。真实 Worker 联调安排在 J4。见 [ADR 0009](docs/adr/0009-ramag-desktop-worker-integration.md)。
-- 技术基线：Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体；桌面端固定 GPUI Kit 0.13.0（独立 Workspace 与锁文件）。
+- 服务端当前推进 S4-B。固定 Linux App Server 探针已验证无账户启动和每进程 `RLIMIT_NOFILE=128`。生产 Launcher 合同、取消及进程树回收和聚合资源限制仍待完成。S5 Manager / REST / SSE 依赖 S4 验收。[Linux 特权验收](https://github.com/bruceblink/personal-agent-platform/actions/runs/51822207453/job/160211557791)
+- 桌面后续采用 Rune。DU0 和 DU1-A/B/C 已取得合成与离屏证据，下一步收口 DU1，再推进只读快照与原生窗口验收。D4 的 Manager 联调依赖 S5。[Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52190370380)
+- PAP 独立推进服务端与桌面路线；当前没有跨项目联合开发或外部 Worker 集成任务。历史联合设计记录已撤回，不作为产品合同或实施前置。
+- 技术基线为 Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体。GPUI Kit 0.13.0 客户端是桌面等价验收基线，Rune 候选使用独立 Workspace 和锁文件。[桌面架构决策](docs/adr/0010-rune-desktop-rewrite.md)
 - 唯一长期分支为 main。普通审查、适用 CI、实际安全回归及单一责任主体协调规则不变；详见 [AGENTS.md](AGENTS.md)。
-- 与 Ramag Platform、Diskloom 和 ForgeLab 保持独立。Ramag Platform 计划作为可选 Desktop Worker，通过经授权的版本化公开执行合同接入；不共享内部状态、凭据或发布周期。当前尚未交付真实 Worker 集成。自有代码采用 GPL-3.0-only；商标清查与产品分发策略待确定。
+- PAP 保持独立产品与发布周期，不依赖外部产品的源码、运行时或协议。自有代码采用 GPL-3.0-only；商标清查与产品分发策略待确定。
 
 历史验收、在途工作、依赖及下一实施切片以 [主线开发计划](docs/DEVELOPMENT_PLAN.md) 为唯一权威实施队列。本 README 不重复维护历史 CI 流水账，也不把未合并候选或合成探针记为已交付功能。
 

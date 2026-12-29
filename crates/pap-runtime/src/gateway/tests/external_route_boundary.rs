@@ -1,10 +1,8 @@
-//! J1 independent negative acceptance; not a Worker wire schema.
-//! Fixed local fixture from Ramag's system summary request parser.
-//! Do not register a real provider or reinterpret a PAP context as a
-//! Ramag local grant.
+//! External routes must not alias PAP's fixed synthetic provider.
+//! This is a local negative fixture, not an external Worker wire schema.
 use super::*;
 
-const RAMAG_REQUEST: &[u8] = br#"{"capability":"ramag.system.get_metrics","version":1,"resource":"local:system-summary","resource_generation":1,"params":{}}"#;
+const EXTERNAL_REQUEST: &[u8] = br#"{"capability":"external.system.get_metrics","version":1,"resource":"external:system-summary","resource_generation":1,"params":{}}"#;
 const PAP_ARGUMENTS: &[u8] = &[2, 2];
 
 fn exact_grant_fixture(
@@ -29,7 +27,7 @@ fn exact_grant_fixture(
     // authorization for the foreign action below.
     let synthetic_context = fixture.context();
     fixture.action = Action::new(
-        ActionId::new("joint-j1-action").unwrap(),
+        ActionId::new("external-route-action").unwrap(),
         &fixture.run,
         CapabilityId::new(capability).unwrap(),
         CAPABILITY_VERSION,
@@ -38,7 +36,7 @@ fn exact_grant_fixture(
     )
     .unwrap();
     let invocation = fixture.action.invocation();
-    fixture.grant = GrantId::new("joint-j1-exact-grant").unwrap();
+    fixture.grant = GrantId::new("external-route-exact-grant").unwrap();
     let granted = fixture.policy.grant(Grant {
         id: fixture.grant.clone(),
         agent_id: invocation.agent_id().clone(),
@@ -66,42 +64,46 @@ fn exact_grant_fixture(
 }
 
 #[test]
-fn real_ramag_local_route_and_encoding_do_not_alias_pap_synthetic_provider() {
+fn external_route_and_encoding_do_not_alias_pap_synthetic_provider() {
     let request = CapabilityRequest::SystemMetrics;
     assert_eq!(
         request.canonical_arguments().unwrap().as_bytes(),
         PAP_ARGUMENTS
     );
     for (capability, resource, arguments) in [
-        // Exact real route and local fixture request.
+        // Exact external route and external resource fixture.
         (
-            "ramag.system.get_metrics",
-            "local:system-summary",
-            RAMAG_REQUEST,
+            "external.system.get_metrics",
+            "external:system-summary",
+            EXTERNAL_REQUEST,
         ),
-        // Real route using PAP's synthetic canonical arguments.
+        // External route using PAP's synthetic canonical arguments.
         (
-            "ramag.system.get_metrics",
-            "local:system-summary",
+            "external.system.get_metrics",
+            "external:system-summary",
             PAP_ARGUMENTS,
         ),
-        // Alias the capability but keep the real resource.
-        ("system.get_metrics", "local:system-summary", PAP_ARGUMENTS),
-        // Synthetic scope can be granted, but the real route cannot alias
+        // Alias the capability but keep the external resource.
+        (
+            "system.get_metrics",
+            "external:system-summary",
+            PAP_ARGUMENTS,
+        ),
+        // Synthetic scope can be granted, but the external route cannot alias
         // the fixed provider, even with exact foreign request bytes.
         (
-            "ramag.system.get_metrics",
+            "external.system.get_metrics",
             "synthetic:system",
-            RAMAG_REQUEST,
+            EXTERNAL_REQUEST,
         ),
         // Alias both route fields but retain the real request encoding.
-        ("system.get_metrics", "synthetic:system", RAMAG_REQUEST),
+        ("system.get_metrics", "synthetic:system", EXTERNAL_REQUEST),
     ] {
         let (mut fixture, granted, context) = exact_grant_fixture(capability, resource, arguments);
         // The real local resource is forbidden by Policy itself. For
         // allowed synthetic resources, exact grants still cannot alias
         // a different provider or request encoding at the Gateway.
-        if resource == "local:system-summary" {
+        if resource == "external:system-summary" {
             assert_eq!(granted, Err(AuthorizationError::ScopeMismatch));
             assert!(fixture
                 .policy

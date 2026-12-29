@@ -7,9 +7,9 @@
 > **Selected local-trial baseline:** the owner selected Option A for a bounded
 > Linux-only local trial. The values and role split below apply only to fixed,
 > isolated acceptance probes. They do not freeze the production supervisor
-> contract or authorize a production Launcher or PAP-Ramag Worker. Production
-> installation trust, lifecycle semantics, aggregate enforcement, and complete
-> process-tree reclamation remain open.
+> contract or authorize a production Launcher or external Worker integration.
+> Production installation trust, lifecycle semantics, aggregate enforcement,
+> and complete process-tree reclamation remain open.
 
 The existing fixed helper probes establish bounded evidence for individual
 properties. They do not define the complete production supervisor contract.
@@ -88,10 +88,9 @@ enforce them at the scope the contract claims. Use monotonic deadlines for
 elapsed time. Do not describe per-process RLIMITs or current probe defaults as
 aggregate limits.
 
-The owner selected the following **trial-only** profile. These are target
-acceptance limits, not production aggregate-resource guarantees. The current
-feature-only candidate implements a subset for the fixed
-no-account App Server probe; its regression tests still require CI acceptance.
+The owner selected the following limits for the fixed Linux trial. Main has
+accepted a subset for the no-account App Server probe. Production resource
+accounting remains open.
 
 | Budget | Selected Linux local-trial value |
 | --- | --- |
@@ -105,30 +104,19 @@ sealed memfd, or the selected isolation capabilities) are unavailable. Do not
 fall back to path execution or silently omit a limit. Capability-specific
 budgets may be narrower than the 120-second outer run ceiling.
 
-**Implementation status:** the feature-only candidate adds a
-cumulative stdout counter to `StdioTransport`; it checks the configured limit
-before calling the decoder and fails closed with `StdoutLimit`. The fixed
-no-account App Server probe selects stdout and decoder stream limits of 8 MiB,
-keeps the per-frame limit at 1 MiB, and selects at most 8 queued request frames.
-The same 30-second absolute deadline now runs from the fixed App Server start
-gate through launch identity checks and `initialize/initialized`; the existing
-120-second session ceiling remains unchanged. Deterministic exact-8-MiB and
-8-MiB-plus-one tests have been added. They have not been run locally, and CI
-acceptance is pending; local fmt, workspace check, and Clippy are compile and
-lint checks, not test results.
+The fixed probe limits stdout and its decoder stream to 8 MiB, stderr to
+1 MiB, each frame to 1 MiB, and the pending queue to eight request frames.
+`StdioTransport` checks the stdout budget before decoding. A single 30-second
+deadline runs from before helper spawn through the start gate, identity checks,
+and `initialize/initialized`. The transport session ceiling is 120 seconds.
+The fixed helper uses an exact per-process `RLIMIT_NOFILE` of 128. Other
+synthetic paths default to 4 MiB for stdout and the decoder stream, 64 pending
+requests, and 256 open files in the ordinary synthetic child profile.
 
-The other paths retain stricter defaults: `TransportLimits` stdout and
-`DecodeLimits` stream defaults are each 4 MiB, while the decoder's configurable
-maximum is 8 MiB. The main App Server probe still sets stderr to 64 KiB, which
-is below the selected 1 MiB trial ceiling; the default pending-request queue is
-64 frames, while that probe explicitly uses 8. `request_stop` currently sends
-SIGKILL without a graceful-cancel interval, and direct-child reaping uses a
-5-second budget. The synthetic child profile observes per-process RLIMITs of
-120 CPU seconds, 64 MiB file size, zero core size, 256 open files, and 2 GiB
-address space; this is not aggregate cgroup enforcement. The selected 2-second
-cancel/reap timing, `RLIMIT_NOFILE=128`, and cgroup v2 CPU/memory/PID
-enforcement remain unimplemented. Do not infer descendant-tree reclamation
-from the direct-child reaper budget.
+`request_stop` sends SIGKILL directly and allows five seconds to reap the direct
+child. The selected two-second cancellation grace and two-second reap
+confirmation, cgroup v2 CPU/memory/PID enforcement, and complete descendant
+reclamation still require implementation and evidence.
 
 Production aggregate CPU/memory/PID/FD enforcement, scope/accounting rules, and
 unavailable-mechanism behavior still require separate review and evidence.
@@ -163,11 +151,9 @@ full-membership-empty evidence have succeeded.
 
 ## Owner review and freeze gate
 
-The owner has selected the bounded Linux local-trial profile above. The
-feature-only candidate implements the transport and startup/initialize subset;
-run its isolated acceptance regressions and obtain CI evidence before counting
-that subset accepted. Record any further enforcement delta. The production
-freeze gate still requires resolving the identity/trust root and launch actor,
+The fixed probe has main CI evidence for transport, startup/initialize, and
+the per-process open-file ceiling. The production freeze gate still requires
+resolving the identity/trust root and launch actor,
 lifecycle precedence and unknown-state rules, aggregate enforcement, and the
 unique-reaper/membership/empty-state observer contract. Record those decisions
 in the appropriate ADR/plan before production-supervisor implementation. Until
@@ -180,17 +166,12 @@ time after the direct child exits. It is useful bounded evidence, but does not
 prove sustained isolation or `ResourcesReclaimed`.
 
 
-### 2026-12-25 trial-only nofile candidate
+### Fixed trial CI evidence
 
 The preceding fixed probe with the explicit 1 MiB stderr limit was accepted
 on main `669683b0bf2fb62d346121c6a60f4df4142f0517`; [Rust CI 51787586684](https://github.com/bruceblink/personal-agent-platform/actions/runs/51787586684)
 has five successful jobs including the actual main-only no-account probe.
-The new candidate binds the selected 128 soft/hard `RLIMIT_NOFILE` profile to
-the trusted fixed App Server helper and to its retained direct-child owner.
-The existing default synthetic child profile stays at 256. Both trial
-application and subsequent observations require exact values and preserve
-all other resource and credential checks. This is a per-process ceiling,
-not aggregate FD accounting. Linux regression and privileged main probe
-evidence for this new candidate remain pending; no production freeze or
-J1-A/S4-B closure follows. The new marker, if actually emitted, is limited
-to pre-exec and post-initialize profile observations.
+Main `a1306d0` passed all five Rust CI jobs. The Linux privileged probe logged
+`PAP_TRUSTED_APP_SERVER_TRIAL_NOFILE=PASS soft=128 hard=128 pre_exec_observed=true post_init_observed=true`.
+These observations verify the direct child's per-process open-file ceiling at
+both points. [Linux privileged job](https://github.com/bruceblink/personal-agent-platform/actions/runs/51822207453/job/160211557791)

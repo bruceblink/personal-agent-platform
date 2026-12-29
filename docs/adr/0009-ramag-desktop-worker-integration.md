@@ -1,11 +1,15 @@
-# ADR 0009：PAP 与 Ramag Platform 的联合执行架构
+# ADR 0009（已撤回）：PAP 与 Ramag Platform 的联合执行架构
 
 - 日期：2026-12-13
-- 设计修订：J0/0.2（产品方向经所有者确认；架构可行性评估通过；工程验证待完成）
-- J0/0.2 的设计与计划验收已于 2026-12-13 关闭，双方主线记录见第 7 节。J1 独立原型待验收。
+- 状态：已由所有者于 2026-12-29 撤回；仅保留历史审计用途，不是当前产品方向、合同或实施授权。
+- 撤回决定：PAP 停止与 Ramag 联合开发，取消全部 J 阶段和 Worker/provider 集成路线。PAP 当前没有对此产品的运行时、协议或发布依赖。
+- 原提案版本：J0/0.2（仅代表 2026-12-13 的历史产品方向和架构可行性审查）。
+- 以下设计、检查和验收记录均为历史内容；原 J0/J1 状态不表示当前阶段仍在进行。
 - 审计基线：PAP [aa445b80](https://github.com/bruceblink/personal-agent-platform/commit/aa445b80a7792ae2b3f8b1d0b5dd97a773546a95)，Ramag [af3010af](https://github.com/bruceblink/ramag-platform/commit/af3010af233cd81c97680f8b1124a6dfaf25f59b)。
 - Ramag 实施设计：[Ramag Desktop Worker 集成](https://github.com/bruceblink/ramag-platform/blob/main/docs/09-pap-desktop-worker-integration.md)（[Ramag #45](https://github.com/bruceblink/ramag-platform/pull/45) 已合并）。
 - 本 ADR 是联合架构的决策来源，不是第二份实施队列。PAP 以 [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md) 为实施队列，Ramag 以其 docs/01-development-plan.md 为实施队列。
+
+> **已撤回：以下正文仅留作历史审计记录。** 不得将其当作当前产品合同、开发路线或跨项目实施授权。
 
 ## 1. 决策与非目标
 
