@@ -1,15 +1,15 @@
 # Personal Agent Platform — 主线开发计划
 
 版本：v0.6
-2026-12-29 核对时，远端 `main` 指向 `ef1a615000bb23bdc0e70f884bb9a27bf1b502dc`，GitHub 没有开放的 PR。
+2026-12-29 核对时，远端 `main` 指向 `800468c8715e0cf41c09535ec98976b618cf0d89`。
 
 Phase 0 / 0-G、服务端 S1–S3 / S4-A，以及 GPUI 桌面的 D1–D3 已验收。当前工程版本为 `0.1.0`，尚无正式发布。
 
 | 开发方向 | 当前状态 | 下一步及前置 |
 | --- | --- | --- |
 | 服务端 | S4-B 仍在进行。固定 Linux App Server 探针已有启动、传输和每进程文件描述符上限证据 | 所有者仍须决定生产监督器的安装信任、生命周期、如何限制 App Server 及全部后代的资源用量，以及完整回收责任。审阅期间只继续既定范围的固定探针。S4 完整验收后依次推进 S5 Manager / REST / SSE、S6 调度、S7 MVP 验收。[待审阅的提案](PHASE-1-S4-B-SUPERVISOR-OWNER-REVIEW.md#owner-review-and-freeze-gate) |
-| 桌面 | Rune DU0、DU1-A/B/C 的合成与离屏证据已齐。GPUI D1–D3 为等价基线。DU1 尚未正式关闭 | 按 ADR 0010 的 D2 清单完成普通审查、差异核对和验收记录。随后按 DU2 接入合成只读快照，验证三平台原生交互。DU3 负责默认入口和回滚评审。D4 仍依赖 S5 的 API/SSE。 |
-| CI 与发布 | 桌面 `ef1a615` 的 Rune 与 Desktop CI 已通过。最近影响根 Rust 的 `5020314` 的 macOS ARM64 作业两次在执行步骤前取消 | 恢复 `5020314` 的 macOS 验证。其余四项 Rust 作业成功，整次 Rust CI 仍为 failure。正式发布须对版本准备后的确切主线提交取得完整证据。 |
+| 桌面 | Rune DU1 的合成和离屏范围已验收关闭。GPUI D1–D3 为等价基线 | 进入 DU2。先复用只读历史适配器并补足相关 CI 输入范围，再验证合成只读快照及三平台原生交互。DU3 负责默认入口和回滚评审。D4 仍依赖 S5 的 API/SSE。 |
+| CI 与发布 | `800468c` 的 Rune、Desktop 和 Release 一致性检查通过，未触发根 Rust CI。首轮 `d981a7f` 的 Desktop macOS 作业取消，整次 Desktop CI 为 failure。最近影响根 Rust 的 `5020314` 的 macOS ARM64 作业两次在执行步骤前取消 | 保留历史未执行的 macOS 验证项。 `5020314` 其余四项 Rust 作业成功，整次 Rust CI 为 failure。正式发布须对版本准备后的确切主线提交取得完整证据。 |
 
 产品与架构边界以 [DESIGN.md](DESIGN.md) 为准；本文件仍为唯一实施队列。
 
@@ -143,12 +143,14 @@ dot 是唯一长期功能研发责任主体；周期核查只核验与增量交�
 
 - [x] DU0：独立 Rune Workspace、固定研究兼容候选、六页合成 D1/D2 默认行为验证。仅合成输入，不接入 Manager 或历史数据库；不冻结三产品共同生产版本。
   - 2026-12-26：[PR #82](https://github.com/bruceblink/personal-agent-platform/pull/82) 合并后确切主线 `4808af66ba0225041a1329fe85ff165cbae80737`。独立核验 [Rune DU0 51923978728](https://github.com/bruceblink/personal-agent-platform/actions/runs/51923978728) 的 Linux/macOS 两份产物，记录的 checkout 均为该提交，合计 24 次 headless capture 的 JSON 与 PNG SHA-256 全部匹配；[Desktop 51923978719](https://github.com/bruceblink/personal-agent-platform/actions/runs/51923978719) 两作业通过，[Rust 51923978678](https://github.com/bruceblink/personal-agent-platform/actions/runs/51923978678) 三平台及原隔离探针通过（macOS 初次零步骤取消，attempt 2 实际 Clippy 与 test 通过），[Release preflight 51923978673](https://github.com/bruceblink/personal-agent-platform/actions/runs/51923978673) 一项合成检查通过、正式确切主线发布检查按触发条件跳过。只关闭 DU0 合成/离屏范围，不代表真实窗口、用户输入、三平台原生验收、正式发布或 S4-B 完成。
-- [ ] DU1：D2 列表、筛选、状态、刷新、错误及后台任务生命周期等价。
+- [x] DU1：D2 列表、筛选、状态、刷新、错误及后台任务生命周期的合成与离屏范围已验收关闭。真实窗口、读屏、历史 I/O 和 Manager 未验收。见 [DU1 验收记录](PHASE-1-DU1-RUNE-ACCEPTANCE.md)。
   - DU1-A（已验收）：复用现有 `ClientState` 的五种筛选和 Agent/Task 详情选择，核对可见身份与顺序、筛选计数、匹配为空、隐藏后清除详情、返回全部不恢复旧选择、按键语义与焦点。保留 DU0 默认导航及投影回归，实际验收由 Linux/macOS Rune CI 执行。2026-12-26：PR #83 合并至 `c8311ba8387a813af5d20ea5a20713ad8b462a88`，[Rune 51956733523](https://github.com/bruceblink/personal-agent-platform/actions/runs/51956733523) 与 [Desktop 51956733316](https://github.com/bruceblink/personal-agent-platform/actions/runs/51956733316) 两平台均实际成功；仅关闭 DU1-A 合成/离屏范围。
   - DU1-B（合成和离屏验收通过）：合成 refresh worker 最多一个运行线程及一个最新等待代次，回收后释放 slot，拒绝过期结果；Rune host 在任务存在时非阻塞轮询，刷新、空数据、错误恢复及窗口关闭/退出回收已接入。2026-12-28：[PR #87](https://github.com/bruceblink/personal-agent-platform/pull/87) 已合并至 `bda13dd36c36d930e12332063bab30aca31c693f`；[Rune 52147454486](https://github.com/bruceblink/personal-agent-platform/actions/runs/52147454486) 与 [Desktop 52147454510](https://github.com/bruceblink/personal-agent-platform/actions/runs/52147454510) 四作业成功。Rune 两平台各 20 项测试实际通过；不代表真实原生窗口、GPU、输入法、辅助技术或 Manager 验收。
   - DU1-C（合成和离屏验收通过）：主线 `1ec44ef` 修复快速合成刷新跳过 Loading 的情况，覆盖连续刷新、详情清理、错误与空数据恢复，以及关闭/退出时回收。Rune CI 的 Linux 和 macOS 各通过 22 项测试，旧 Desktop CI 两平台均通过。真实窗口、输入法、无障碍及性能证据留到 DU2。[Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52190370380) · [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52190370369)
   - DU1 收口验证：对照 D2 的固定合成行为，沿用共享 `ClientState` 的身份、筛选、详情、来源和失败策略。刷新状态使用同一个键，加载与失败均为 `Status` 和 `Polite`，空数据或正常恢复清除通知。Linux Rust 1.100.1 下 Rune Workspace 格式、锁定依赖构建、严格 Clippy 和 22 项测试通过。离屏脚本的 12 个导航、9 个选择/筛选场景及 9 项证据反向检查通过。真实窗口及读屏验证归 DU2。
-  - 2026-12-29：主线 `ef1a615000bb23bdc0e70f884bb9a27bf1b502dc` 增加刷新状态通知。[Rune DU0 52436107609](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107609) 的 Linux/macOS 各通过 18 + 4 项 Rust 测试、六页离屏、快速导航焦点、DU1 选择筛选标记和 9 项 Python 反向检查。[Desktop CI 52436107605](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107605) 两平台通过，Linux 原生证据属于旧客户端。该提交未触发根 Rust CI。DU1 仍待按 ADR 0010 的 D2 清单完成普通审查、差异核对和验收记录。
+  - 2026-12-29：主线 `ef1a615000bb23bdc0e70f884bb9a27bf1b502dc` 增加刷新状态通知。[Rune DU0 52436107609](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107609) 的 Linux/macOS 各通过 18 + 4 项 Rust 测试、六页离屏、快速导航焦点、DU1 选择筛选标记和 9 项 Python 反向检查。[Desktop CI 52436107605](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107605) 两平台通过，Linux 原生证据属于旧客户端。该提交未触发根 Rust CI。当时 DU1 仍待按 ADR 0010 的 D2 清单完成普通审查、差异核对和验收记录。
+  - 2026-12-29：`d981a7f` 补齐总览资源、任务和空态。[首轮验收记录](PHASE-1-DU1-RUNE-ACCEPTANCE.md) 记载 Rune 两平台通过及旧 Desktop macOS 作业取消的证据。
+  - `800468c` 按 [任务工作台设计](WORKBENCH-DESIGN.md) 调整布局和任务关联交互。总览和事件可打开对应任务。筛选仅在隐藏目标时清除，详情只显示关联事件。主会话完成普通审查、适用 CI 和产物核验，关闭 DU1 合成与离屏范围。证据见 [DU1 验收记录](PHASE-1-DU1-RUNE-ACCEPTANCE.md)。
 - [ ] DU2：复用 D3 只读适配器，仅使用合成稳定独立快照。核对分页、拒绝 WAL/sidecar、文件字节不变及异步读取回收。分别验证 Linux、macOS、Windows 的原生窗口、输入法、无障碍和性能对照。未取得的平台证据保持待验收。
 - [ ] DU3：D1–D3 Rune 等价及回滚演习验收通过后，独立评审默认入口切换、CI 覆盖迁移与旧 GPUI 依赖退役。不改变业务数据。
 
@@ -294,6 +296,12 @@ ForgeLab 继续作为当前主力产品开发项目；PAP 为独立孵化项目�
 `dea0cdd` 已对齐 Release preflight 与 Rust CI 特权作业名称。发布一致性和合成检查成功，正式发布的确切 SHA 检查按触发条件跳过。PR #84 的主线合并提交只有研究文档变更。现行触发规则以工作流文件为准。[Release preflight](https://github.com/bruceblink/personal-agent-platform/actions/runs/52033964779) · [桌面 CI 边界研究](DESKTOP-CI-WORKSPACE-BOUNDARIES.md)
 
 2026-12-29 核对结果如下。
+
+- `800468c8715e0cf41c09535ec98976b618cf0d89` 的 [Rune DU0 52546223078](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546223078) Linux/macOS 均通过，各 18 + 6 项 Rust 测试、11 项 Python 检查和四个离屏标记通过。主会话核对两平台完整提交标识及各 24 组 PNG/JSON 摘要，下载产物上的 11 项反向检查均通过。
+- [Desktop CI 52546222988](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546222988) 两平台各 27 项测试通过。Linux 的 GPUI 原生交互与历史检查通过，macOS 仅编译和测试。[Release preflight 52546222979](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546222979) 的一致性作业及 13 项测试通过，精确 SHA 发布检查按 push 条件跳过。未发布。根 Rust CI 未触发。
+
+- 当前 Rune 任务工作台候选为 `800468c8715e0cf41c09535ec98976b618cf0d89`。本机 macOS ARM64 的 Rust 1.100.1 验证通过 18 + 6 项测试、12 组导航、9 组筛选、3 组跨页离屏检查及 11 项反向检查。已核对 24 组 PNG 与 JSON 摘要。Release preflight 的版本一致性及 13 项测试通过。主会话已核对适用托管 CI 和产物，DU1 合成与离屏范围已关闭。见 [DU1 验收记录](PHASE-1-DU1-RUNE-ACCEPTANCE.md)。
+- `d981a7f` 的 [Rune CI 52542255672](https://github.com/bruceblink/personal-agent-platform/actions/runs/52542255672) 两平台通过。[Desktop CI 52542255648](https://github.com/bruceblink/personal-agent-platform/actions/runs/52542255648) 整体为 failure。Linux 通过。[macOS 作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/52542255648/job/162562795263) 最终为 cancelled，执行 0 个步骤。作业注释说明托管 ARM64 运行器未接单。
 
 - `ef1a615000bb23bdc0e70f884bb9a27bf1b502dc` 的 [Rune CI 52436107609](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107609) 在 Linux/macOS 通过合成和离屏检查。[Desktop CI 52436107605](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107605) 两平台通过。Linux 原生检查属于旧 GPUI 客户端，不能替代 Rune 原生验收。该提交未触发根 Rust CI。
 - `50203146eeaac6edcfe28209b33a7cad5b0c64a5` 的 [Desktop CI 52427147675](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147675) 两平台通过。[Rust CI 52427147727](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147727) 整体为 failure。Linux、Windows、协议和特权四项成功。两次 macOS ARM64 作业均在执行步骤前取消，注释均说明托管 runner 未接单。[首次作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147727/job/162177367434) · [重跑作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147727/job/162500042483)。该提交的 macOS 验证仍待恢复，尚无代码测试失败或通过的结果。

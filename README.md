@@ -10,8 +10,8 @@
 
 - Phase 0、Phase 0-G、Phase 1-S1/S2/S3/S4-A 与 Phase 1-D1/D2/D3 已验收关闭；S4-B 已验收多个有界子切片，完整 S4、Runtime MVP 与完整桌面产品仍未验收。
 - 服务端当前推进 S4-B。固定 Linux App Server 探针已验证无账户启动和每进程 `RLIMIT_NOFILE=128`。生产监督器的安装信任、生命周期、进程组资源限制和完整回收责任仍待所有者决定。S5 Manager / REST / SSE 依赖 S4 验收。[Linux 特权验收](https://github.com/bruceblink/personal-agent-platform/actions/runs/51822207453/job/160211557791)
-- 桌面后续采用 Rune。DU0 和 DU1-A/B/C 已取得合成与离屏证据，DU1 仍待普通审查、差异核对和验收记录。DU2 验证合成只读快照与三平台原生交互，DU3 评审入口切换与回滚。D4 的 Manager 联调依赖 S5。[Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107609) · [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52436107605)
-- 2026-12-29 核对时，桌面提交 `ef1a615` 未触发根 Rust CI。最近影响根 Rust 的 `5020314` 的 macOS ARM64 作业两次在执行步骤前取消，注释均说明托管 runner 未接单。其余四项成功，macOS 验证仍待恢复。[Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147727)
+- 桌面后续采用 Rune。任务工作台的 DU1 合成与离屏范围已验收关闭。DU2 先复用只读历史适配器并补足 CI 输入范围，再验证合成只读快照和三平台原生交互。DU3 评审入口切换与回滚。D4 的 Manager 联调依赖 S5。[DU1 验收记录](docs/PHASE-1-DU1-RUNE-ACCEPTANCE.md)
+- 2026-12-29 核对时，最近影响根 Rust 的 `5020314` 的 macOS ARM64 作业两次在执行步骤前取消，注释均说明托管 runner 未接单。其余四项成功，整次 Rust CI 为 failure，macOS 验证仍待恢复。[Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147727)
 - PAP 独立推进服务端与桌面路线；当前没有跨项目联合开发或外部 Worker 集成任务。历史联合设计记录已撤回，不作为产品合同或实施前置。
 - 技术基线为 Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体。GPUI Kit 0.13.0 客户端是桌面等价验收基线，Rune 候选使用独立 Workspace 和锁文件。[桌面架构决策](docs/adr/0010-rune-desktop-rewrite.md)
 - 唯一长期分支为 main。普通审查、适用 CI、实际安全回归及单一责任主体协调规则不变；详见 [AGENTS.md](AGENTS.md)。
@@ -90,7 +90,23 @@ flowchart TB
 
 当前根 Cargo Workspace 仍有三个共享 Rust 库和一个 CLI 应用；桌面端为独立 `apps/desktop` Workspace。D2 复用 pap-domain 标识和 TaskState；D3 通过 pap-storage 的 ReadOnlySqliteStore 读取显式稳定独立快照，不直接连接活动库或写权威状态；D4 依赖 Manager 联调。真实 Provider、远程设备与办公操作仍待对应阶段。
 
-## 桌面工作台（D1/D2/D3 已验收）
+## 桌面工作台
+
+Rune 任务工作台候选使用合成数据。总览可打开对应任务，详情显示关联事件。以下图片来自 1000 × 720 离屏运行，不代表原生窗口或读屏验收。
+
+![PAP Rune 合成总览离屏截图](docs/screenshots/rune-du1-overview.png)
+
+![PAP Rune 从总览打开任务的离屏截图](docs/screenshots/rune-du1-task.png)
+
+```sh
+cargo run --manifest-path apps/desktop/rune-du0/Cargo.toml --locked
+```
+
+Rune 候选尚未切换为默认入口。现行 GPUI 客户端仍为默认桌面入口。目标交互见 [任务工作台设计](docs/WORKBENCH-DESIGN.md)。
+
+受测提交 `800468c` 的 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546223078) 和 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546222988) 均通过。Rune 证据限于合成和离屏。Desktop 的 Linux 原生检查属于 GPUI，macOS 仅编译和测试。
+
+### GPUI 桌面工作台（D1/D2/D3 已验收）
 
 ![PAP D1 原生桌面工作台实际运行截图](docs/screenshots/desktop-d1-overview.png)
 
@@ -154,7 +170,7 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked -- --snapshot /path/t
 - [x] Phase 1-D2 — 合成交互与客户端合同（PR #25、#27，主线验收通过）。
 - [x] Phase 1-D3 — 接入现有只读快照能力（PR #29，主线验收通过）。
 - [x] DU0 — Rune 合成与离屏范围验收通过。
-- [ ] DU1 — 合成列表、筛选、刷新和错误处理已通过离屏检查，阶段验收记录待完成。
+- [x] DU1 — 任务工作台合成与离屏范围已验收关闭。真实窗口与历史快照仍待验收。
 - [ ] DU2 / DU3 — 验证只读快照与原生交互。等价验收和回滚演习通过后，再评审入口切换。
 - [ ] Phase 1-D4 — Manager REST/SSE 联调（依赖 S5 对应服务端验收）。
 
