@@ -4,7 +4,7 @@
 
 ## 1. 支持范围与前置条件
 
-根 Workspace：Rust 1.100.1，pap-cli、pap-domain、pap-runtime、pap-storage。SQLite 通过固定 rusqlite bundled 构建；迁移版本 1。桌面独立 Workspace，GPUI Kit 0.13.0。根和桌面各自持有 Cargo.lock。
+根 Workspace 使用 Rust 1.101.0，包含 pap-cli、pap-domain、pap-runtime、pap-storage。SQLite 通过固定的 rusqlite bundled 构建，迁移版本为 1。GPUI Kit 0.13.0 和 Rune 各使用独立的桌面 Workspace。根、GPUI 和 Rune 各有独立的 Cargo.lock。
 
 根 CI 覆盖 Linux、macOS、Windows；桌面 CI 覆盖 Linux、macOS。Linux 原生窗口与历史快照交互已有专项验收；macOS 的 CI 检查不等同于人工原生窗口验收。具体系统依赖和验收脚本以 [Rust CI](../.github/workflows/ci.yml)、[Desktop CI](../.github/workflows/desktop-ci.yml) 为准。
 
@@ -19,7 +19,7 @@ git clone https://github.com/bruceblink/personal-agent-platform.git
 cd personal-agent-platform
 git rev-parse HEAD
 git status --short
-rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
+rustup toolchain install 1.101.0 --profile minimal --component clippy --component rustfmt
 rustc --version
 cargo --version
 ```

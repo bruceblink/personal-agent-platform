@@ -80,7 +80,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
+        run: rustup toolchain install 1.101.0 --profile minimal --component clippy --component rustfmt
       - name: Record toolchain
         run: |
           rustc --version
@@ -189,8 +189,8 @@ jobs:
           persist-credentials: false
       - name: Install pinned Rust toolchain
         run: |
-          rustup toolchain install 1.100.1 --profile minimal
-          rustup target add x86_64-unknown-linux-musl --toolchain 1.100.1
+          rustup toolchain install 1.101.0 --profile minimal
+          rustup target add x86_64-unknown-linux-musl --toolchain 1.101.0
           sudo apt-get update
           sudo apt-get install --yes musl-tools
       - name: Build reviewed probe without privileges

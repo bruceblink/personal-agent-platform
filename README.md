@@ -13,7 +13,7 @@
 - 桌面后续采用 Rune。任务工作台的 DU1 合成与离屏范围已验收关闭。DU2 先复用只读历史适配器并补足 CI 输入范围，再验证合成只读快照和三平台原生交互。DU3 评审入口切换与回滚。D4 的 Manager 联调依赖 S5。[DU1 验收记录](docs/PHASE-1-DU1-RUNE-ACCEPTANCE.md)
 - 2026-12-29 核对时，最近影响根 Rust 的 `5020314` 的 macOS ARM64 作业两次在执行步骤前取消，注释均说明托管 runner 未接单。其余四项成功，整次 Rust CI 为 failure，macOS 验证仍待恢复。[Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147727)
 - PAP 独立推进服务端与桌面路线；当前没有跨项目联合开发或外部 Worker 集成任务。历史联合设计记录已撤回，不作为产品合同或实施前置。
-- 技术基线为 Rust 1.100.1、rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体。GPUI Kit 0.13.0 客户端是桌面等价验收基线，Rune 候选使用独立 Workspace 和锁文件。[桌面架构决策](docs/adr/0010-rune-desktop-rewrite.md)
+- 开发与验收使用固定的 Rust 1.101.0，技术基线包括 rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体。GPUI Kit 0.13.0 客户端是桌面等价验收基线，Rune 候选使用独立 Workspace 和锁文件。[桌面架构决策](docs/adr/0010-rune-desktop-rewrite.md)
 - 唯一长期分支为 main。普通审查、适用 CI、实际安全回归及单一责任主体协调规则不变；详见 [AGENTS.md](AGENTS.md)。
 - PAP 保持独立产品与发布周期，不依赖外部产品的源码、运行时或协议。自有代码采用 GPL-3.0-only；商标清查与产品分发策略待确定。
 

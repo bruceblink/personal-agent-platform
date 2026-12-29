@@ -416,7 +416,7 @@ Personal、Development、Office、Sandbox 独立约束身份、数据、文件�
 | 可观测性 | tracing、OpenTelemetry |
 | 系统/GUI | windows-rs、objc2、Playwright/agent-browser 候选 |
 
-当前 Rust 1.100.1、rusqlite 0.43.0 bundled 及 Cargo.lock 以 [ADR 0005](adr/0005-durable-mock-runtime.md) 为准。未来组件不预设版本、MSRV 或跨平台兼容性，按实测决定。异步 Manager 必须隔离同步 SQLite I/O，不默认更换驱动。
+当前开发与验收固定 Rust 1.101.0。rusqlite 0.43.0 bundled 及 Cargo.lock 以 [ADR 0005](adr/0005-durable-mock-runtime.md) 为准。历史 Rust 版本见各次验收记录。未来组件不预设版本、MSRV 或跨平台兼容性，按实测决定。异步 Manager 必须隔离同步 SQLite I/O，不默认更换驱动。
 
 ### 11.1 仓库组织与应用边界
 

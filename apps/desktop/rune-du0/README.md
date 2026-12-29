@@ -8,7 +8,7 @@ The workbench uses generic icons from [Rune's OpenCode theme](https://github.com
 
 Overview rows and event rows open the matching task through the shared client. A filter is cleared only when it hides that task. Task details show only events associated with the selected task. All of these actions operate on the synthetic snapshot.
 
-Frozen research candidate: Rune/Rune Kit Core `080b6271e3f0d3e15b2d7c0a718265217a6a8084`, Rune Components and contracts `76f03286c2d715700f2954274367765aee7808b2` (unreleased 0.1.0), Rust 1.100.1. This is not a shared three-product production version decision, nor a performance claim. Components supply refresh notices. The PAP shell uses semantic Rune rows, its own charcoal and mint palette, and synthetic data.
+Frozen research candidate: Rune/Rune Kit Core `080b6271e3f0d3e15b2d7c0a718265217a6a8084`, Rune Components and contracts `76f03286c2d715700f2954274367765aee7808b2` (unreleased 0.1.0). Development and acceptance use Rust 1.101.0. This is not a shared three-product production version decision, nor a performance claim. Components supply refresh notices. The PAP shell uses semantic Rune rows, its own charcoal and mint palette, and synthetic data.
 
 DU0 covers six-page navigation and the default synthetic fixture. DU1 adds shared D2 filters, agent/task details, bounded synthetic refresh ownership, error transitions and status announcements. Overview displays synthetic resource values and task names, states and agents. Selecting an overview task or event opens the matching task. A filter is cleared only when it hides that task. Details show events for the selected task. Empty resources, tasks and events have explicit messages.
 
