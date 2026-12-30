@@ -6,12 +6,12 @@
 
 ## 当前状态
 
-截至 2026-12-29，PAP 处于 **Agent 基础设施与原生工作台阶段**，工程版本为 `0.1.0`（开发版本，尚无正式 Tag 或 GitHub Release）。
+截至 2026-12-30，PAP 处于 **Agent 基础设施与原生工作台阶段**，工程版本为 `0.1.0`（开发版本，尚无正式 Tag 或 GitHub Release）。
 
 - Phase 0、Phase 0-G、Phase 1-S1/S2/S3/S4-A 与 Phase 1-D1/D2/D3 已验收关闭；S4-B 已验收多个有界子切片，完整 S4、Runtime MVP 与完整桌面产品仍未验收。
 - 服务端当前推进 S4-B。固定 Linux App Server 探针已验证无账户启动和每进程 `RLIMIT_NOFILE=128`。生产监督器的安装信任、生命周期、进程组资源限制和完整回收责任仍待所有者决定。S5 Manager / REST / SSE 依赖 S4 验收。[Linux 特权验收](https://github.com/bruceblink/personal-agent-platform/actions/runs/51822207453/job/160211557791)
-- 桌面后续采用 Rune。任务工作台的 DU1 合成与离屏范围已验收关闭。DU2 先复用只读历史适配器并补足 CI 输入范围，再验证合成只读快照和三平台原生交互。DU3 评审入口切换与回滚。D4 的 Manager 联调依赖 S5。[DU1 验收记录](docs/PHASE-1-DU1-RUNE-ACCEPTANCE.md)
-- 2026-12-29 核对时，最近影响根 Rust 的 `5020314` 的 macOS ARM64 作业两次在执行步骤前取消，注释均说明托管 runner 未接单。其余四项成功，整次 Rust CI 为 failure，macOS 验证仍待恢复。[Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52427147727)
+- 桌面后续采用 Rune。DU1 合成与离屏范围已验收关闭。DU2 的只读历史适配器和 CI 输入范围已合并。下一步接入单个后台读取、窗口交互和来源切换，再验证合成只读快照与三平台原生交互。DU3 评审入口切换与回滚。D4 的 Manager 联调依赖 S5。[DU1 验收记录](docs/PHASE-1-DU1-RUNE-ACCEPTANCE.md)
+- 2026-12-30 核对主线 `dff27ab` 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52558738052) 五作业成功。[Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52558737858) 和 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52558737897) 的 Linux 作业成功，macOS 作业因托管 ARM64 运行器未接单而取消，均执行 0 个步骤。两次工作流整体为 failure。本次文档审查采用本机 Mac 验证，发布要求不变。
 - PAP 独立推进服务端与桌面路线；当前没有跨项目联合开发或外部 Worker 集成任务。历史联合设计记录已撤回，不作为产品合同或实施前置。
 - 开发与验收使用固定的 Rust 1.101.0，技术基线包括 rusqlite 0.43.0（bundled SQLite）、单用户、本地优先、模块化单体。GPUI Kit 0.13.0 客户端是桌面等价验收基线，Rune 候选使用独立 Workspace 和锁文件。[桌面架构决策](docs/adr/0010-rune-desktop-rewrite.md)
 - 唯一长期分支为 main。普通审查、适用 CI、实际安全回归及单一责任主体协调规则不变；详见 [AGENTS.md](AGENTS.md)。
@@ -19,9 +19,9 @@
 
 历史验收、在途工作、依赖及下一实施切片以 [主线开发计划](docs/DEVELOPMENT_PLAN.md) 为唯一实施队列。合成探针不代表已交付的真实执行功能。
 
-## 长期发展方向（设计提案）
+## 长期发展方向
 
-PAP 独立推进 Agent Runtime、Capability Gateway、Query Runtime、Memory、Evidence、Personal Environment 与 Rune Native Workspace。资源查询先面向 PAP 已授权元数据，使用类型化目录与有界只读执行，后续按阶段验证 CLI、Rune 和 MCP 的同一语义，不构建通用 SQL 引擎或与 Operlith 联合开发。不改变当前 S4-B / DU2 优先级。见 [资源查询运行时设计](docs/RESOURCE-QUERY-DESIGN.md) 与 [ADR 0011](docs/adr/0011-resource-query-runtime.md)。
+PAP 独立推进 Agent Runtime、Capability Gateway、Memory、Evidence、Personal Environment 与 Rune Native Workspace。现有固定读取保持为基线。Query Runtime 先研究类型化查询是否带来实际收益，取得明确立项决定后才考虑实施。QR0 需另行授权。QR1 依赖 QR0 实测、Phase 1-S7 完整验收和立项决策。当前 S4-B 和 DU2 的优先级不变。见 [资源查询设计](docs/RESOURCE-QUERY-DESIGN.md) 与 [ADR 0011](docs/adr/0011-resource-query-runtime.md)。
 
 ## 安装与发布
 
@@ -108,7 +108,9 @@ cargo run --manifest-path apps/desktop/rune-du0/Cargo.toml --locked
 
 Rune 候选尚未切换为默认入口。现行 GPUI 客户端仍为默认桌面入口。目标交互见 [任务工作台设计](docs/WORKBENCH-DESIGN.md)。
 
-受测提交 `800468c` 的 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546223078) 和 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546222988) 均通过。Rune 证据限于合成和离屏。Desktop 的 Linux 原生检查属于 GPUI，macOS 仅编译和测试。
+DU1 受测提交 `800468c` 的 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546223078) 和 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546222988) 均通过。Rune 证据限于合成和离屏。Desktop 的 Linux 原生检查属于 GPUI，macOS 仅编译和测试。
+
+DU2 已合并默认关闭的 `history` 库功能。合成快照测试覆盖共享读取适配器、单票据、分页和文件字节不变。单个后台读取、来源切换和原生窗口仍待实现与验收。
 
 ### GPUI 桌面工作台（D1/D2/D3 已验收）
 
@@ -175,7 +177,8 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked -- --snapshot /path/t
 - [x] Phase 1-D3 — 接入现有只读快照能力（PR #29，主线验收通过）。
 - [x] DU0 — Rune 合成与离屏范围验收通过。
 - [x] DU1 — 任务工作台合成与离屏范围已验收关闭。真实窗口与历史快照仍待验收。
-- [ ] DU2 / DU3 — 验证只读快照与原生交互。等价验收和回滚演习通过后，再评审入口切换。
+- [ ] DU2 — 只读历史适配器已合并。继续验证后台读取、来源切换、合成只读快照及三平台原生交互。
+- [ ] DU3 — 等价验收和回滚演习通过后，再评审入口切换。
 - [ ] Phase 1-D4 — Manager REST/SSE 联调（依赖 S5 对应服务端验收）。
 
 D1–D3 不等待完整 Runtime MVP；真实 Manager 集成依赖实际服务端合同及授权。优先 macOS 原生窗口效果，Sprite 用于 Linux 开发验证。展示数据必须标明来源，未接入的真实操作保持不可用。

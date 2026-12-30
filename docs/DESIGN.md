@@ -5,6 +5,15 @@
 - 状态：初始设计草案，不是已实现功能清单。
 - 正式项目名称：Personal Agent Platform（PAP），由项目所有者于 2026-12-03 确认。此决定不代表完成商标清查或注册。
 
+## 查询相关术语与职责
+
+| 名称 | 负责 | 不负责 |
+| --- | --- | --- |
+| 固定读取 Fixed read | 通过现有类型化接口读取限定数据 | 不提供任意查询 |
+| 查询运行时 Query Runtime | 候选的有界只读查询 | 不签发权限，不执行操作 |
+| 策略 Policy | 核验主体和能力权限 | 不由查询条件替代 |
+| 管理服务 Manager | 协调服务请求和持久记录 | 不直接运行执行器 |
+
 ## 1. 产品战略
 
 ### 1.1 愿景
@@ -191,9 +200,9 @@ MCP Adapter 将不同 Harness 的工具调用交给统一 Capability Gateway，�
 
 调用流程：身份与安全域验证 → 能力版本和参数校验 → 资源/预算检查 → 风险决策与必要审批 → Worker 本地策略复核 → 执行 → 核验及审计。拒绝必须无外部副作用。不能经直接 Shell、文件、浏览器或网络接口绕过 Gateway。
 
-### 4.4 资源查询运行时（长期设计提案）
+### 4.4 资源查询方向
 
-Query Runtime 属于 Capability Plane 的只读查询路径，复用 Manager / Capability Gateway 和可信 Policy。先查询 PAP 自身已经授权的 Task/Event 元数据，统一类型化目录、Query IR、预算、来源及证据。CLI、Rune 与未来 MCP 使用相同查询语义；写入和执行仍由现行 Runtime 授权路径负责。仅借鉴 PromQL/KQL 的表达思想，不构建通用 SQL 引擎，不默认采集外部系统或引入新的存储引擎。Operlith 保持独立，无源码、数据、协议、运行时或验收依赖；不恢复已撤回的跨产品路线。
+现有固定读取是基线。Query Runtime 是 Capability Plane 中待研究的只读方向。先比较类型化查询与固定读取的用户收益和开销。若后续立项，须在查询源端核验主体及行、字段权限，再排序、聚合和生成输出。查询不执行操作，也不改变 Policy。CLI、Rune 与未来 MCP 的一致语义需要分别验证。PAP 不构建通用 SQL 引擎，不默认采集外部系统或引入新的存储引擎。Operlith 保持独立，不建立跨产品依赖。
 
 详见 [资源查询运行时设计](RESOURCE-QUERY-DESIGN.md) 与 [ADR 0011](adr/0011-resource-query-runtime.md)。实际排期、前置、验收与回退以主线计划为准。
 
