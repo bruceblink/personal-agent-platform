@@ -17,6 +17,9 @@ Phase 0 / 0-G、服务端 S1–S3 / S4-A，以及 GPUI 桌面的 D1–D3 已验�
 
 **2026-12-29 所有者决定结束与 Ramag 的联合开发。** J0–J7 联合路线已撤回，停止规划 Ramag Provider、Worker 适配、跨仓库协议和联合验收。PAP 的服务端、桌面和通用 Worker 按本计划独立推进。[历史决策 ADR 0009](adr/0009-ramag-desktop-worker-integration.md)
 
+**2026-12-30 产品方向提案（未批准实现）。** 固定核查 main `dff27ab14197ee19c873c4f5f4235605394b3dee`，[PR #90](https://github.com/bruceblink/personal-agent-platform/pull/90) 已合并。该 SHA [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52558738052) 五项成功；[Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52558737858) 和 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52558737897) Linux 成功、macOS 作业取消，整体失败。[Release preflight](https://github.com/bruceblink/personal-agent-platform/actions/runs/52558737854) 成功但未正式发布。历史候选的失败记录不覆盖、不改写。
+当前服务端仍为 S4-B 所有者审阅/限定探针，桌面仍为 DU2 只读后台与原生验收。DU1 已关闭的合成范围保持，D4 仍依赖 S5。新长期方向为独立 Agent Runtime、Capability Gateway、Query Runtime、Memory、Evidence、Personal Environment、Native Workspace；Operlith 不进入依赖或联合开发队列。QR0 可另行授权开展独立研究；正式产品接入 QR1 起在 Phase 2 及以后追加条件切片，不提前实现，不扩大授权。见 [ADR 0011](adr/0011-resource-query-runtime.md) 与 [查询设计](RESOURCE-QUERY-DESIGN.md)。
+
 ## 1. 执行原则
 
 以端到端、可验证的功能切片推进。每个切片记录范围、变更、实际测试命令、结果、未验证项和回滚方法。优先保障权限、资源预算、取消、故障恢复和数据一致性。重大决策记录 ADR。按各轨的依赖顺序推进。允许 Phase 1 的受限桌面切片提前实施，不视为授权提前实现 Phase 2–7 的真实能力。
@@ -201,6 +204,20 @@ D4 在 S5 验收后依既定顺序接入 Manager；不重复原有功能验收�
 - [ ] macOS、Windows、Linux 平台边界；只实现已验证能力。
 
 验收：Agent 可以在明确授权范围内执行跨能力查询。使用合成接口验证权限、未知/零额度、过期、超时、乱序结果与撤销。真实账号必须有独立授权。未经批准不增加写操作。
+
+### 4.1 PAP Query Runtime 研究与条件切片（提案，均未实施、未验收）
+
+保留原 Phase 0–7、S/D/DU 队列和安全前置。独立 QR0 研究须另行授权，不改变产品实施顺位；正式产品接入 QR1 起依赖 Phase 1-S7 与明确决策，条件满足后由唯一责任主体协调。详见 [查询设计](RESOURCE-QUERY-DESIGN.md)：
+
+- [ ] QR0：独立架构研究与五组可复现实验，验证类型资源、原生 Rust/SQLite/DataFusion 对照、表达与 AI 使用、隔离、合成 MCP；无收益则保留 typed API。输出固定版本、fixture、ADR、候选预算。
+- [ ] QR1：QR0 与 Phase 1-S7 通过后，建立 Agent、Task、Tool、Evidence 最小合成资源模型与授权读取契约，核对目录、字段、身份、来源、快照字节不变。实际元数据 API 未具备时明确不支持。
+- [ ] QR2：QR1 通过后，合成 Query IR、有界 Scan/Filter/Project/Limit/Sort/TopK/Aggregate。验收权限、拒绝、撤销、分页、预算及实际取消回收；直接 API 性能对照。无文本语言。
+- [ ] QR3：QR2 与现有 Phase 2 Gateway/MCP 授权门禁通过后，联调合成 MCP 目录、结构化查询、来源、预算、审计与权限；对照 CLI 同权限结果，验证断开回收、错误脱敏。不接真实账户。
+- [ ] QR4：QR3 通过后评估最小 AQL 选择/管道语法，验证人/AI 使用收益及 IR 等价、正负向 golden vectors、语法错误和性能。无收益不启用文本入口；不冻结正式名称。
+- [ ] QR5：QR2、Phase 3/6 对应门禁及 DU2 历史等价合同通过后，扩展授权快照、事件/指标与 Evidence 关联；Rune 工作台需 DU3/D4 对应门禁，Memory/Evidence 先读元数据，独立验证器判断结果。无自动动作。
+- [ ] QR6：QR3、相关 Phase 2/4/5/7 及新需求独立评审后，才评估有限外部 Provider、时序及多设备；无强制跨产品依赖，无默认出站。
+
+QR0–QR6 不构成 Phase 1 退出条件。禁止默认新增通用 SQL、完整 PromQL、Prometheus、DataFusion、Dolt 或独立时序库。各切片独立验收与回退，未执行保持开放；具体预算由 QR0 实测确认，不是已达到的 SLA。
 
 ## 5. Phase 3 — Event-driven Automation
 

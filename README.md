@@ -19,6 +19,10 @@
 
 历史验收、在途工作、依赖及下一实施切片以 [主线开发计划](docs/DEVELOPMENT_PLAN.md) 为唯一实施队列。合成探针不代表已交付的真实执行功能。
 
+## 长期发展方向（设计提案）
+
+PAP 独立推进 Agent Runtime、Capability Gateway、Query Runtime、Memory、Evidence、Personal Environment 与 Rune Native Workspace。资源查询先面向 PAP 已授权元数据，使用类型化目录与有界只读执行，后续按阶段验证 CLI、Rune 和 MCP 的同一语义，不构建通用 SQL 引擎或与 Operlith 联合开发。不改变当前 S4-B / DU2 优先级。见 [资源查询运行时设计](docs/RESOURCE-QUERY-DESIGN.md) 与 [ADR 0011](docs/adr/0011-resource-query-runtime.md)。
+
 ## 安装与发布
 
 当前只支持开发环境中的本地合成 CLI、合成原生工作台和受限历史快照查询。尚无可部署的生产 Manager、Worker、真实 Provider 或容器镜像。

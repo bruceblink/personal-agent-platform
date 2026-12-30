@@ -191,6 +191,12 @@ MCP Adapter 将不同 Harness 的工具调用交给统一 Capability Gateway，�
 
 调用流程：身份与安全域验证 → 能力版本和参数校验 → 资源/预算检查 → 风险决策与必要审批 → Worker 本地策略复核 → 执行 → 核验及审计。拒绝必须无外部副作用。不能经直接 Shell、文件、浏览器或网络接口绕过 Gateway。
 
+### 4.4 资源查询运行时（长期设计提案）
+
+Query Runtime 属于 Capability Plane 的只读查询路径，复用 Manager / Capability Gateway 和可信 Policy。先查询 PAP 自身已经授权的 Task/Event 元数据，统一类型化目录、Query IR、预算、来源及证据。CLI、Rune 与未来 MCP 使用相同查询语义；写入和执行仍由现行 Runtime 授权路径负责。仅借鉴 PromQL/KQL 的表达思想，不构建通用 SQL 引擎，不默认采集外部系统或引入新的存储引擎。Operlith 保持独立，无源码、数据、协议、运行时或验收依赖；不恢复已撤回的跨产品路线。
+
+详见 [资源查询运行时设计](RESOURCE-QUERY-DESIGN.md) 与 [ADR 0011](adr/0011-resource-query-runtime.md)。实际排期、前置、验收与回退以主线计划为准。
+
 ## 5. Event Engine 与 Routine
 
 事件是结构化事实，不是高权限指令。事件包含 event_id、source、type、schema_version、occurred_at、received_at、security_domain、correlation_id、causation_id、dedup_key 和有界 payload。
