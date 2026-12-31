@@ -464,7 +464,7 @@ personal-agent-platform/
 - 保持模块化单体。Manager 可在单一进程中组合 Runtime、Policy、Capability、Storage 和 Scheduler；目录边界不等于部署边界。独立模块达到稳定职责和接口后，才考虑 pap-api、pap-policy、pap-capability、pap-harness、pap-scheduler、pap-protocol 等 crate。
 - Adapter 按职责归属，先在相关 crate 内实现；确有独立构建或运行需求时才提升为 adapters 下的独立模块，避免与共享库重复。
 - GPUI 使用独立的 `apps/desktop` Workspace 和锁文件。D1–D3 已验收，GPUI 仍为默认桌面入口。D2 使用有界合成快照、异步刷新和只读交互。D3 通过 `ReadOnlySqliteStore` 读取显式稳定独立快照，支持任务详情和事件分页。读取上限为 64 MiB，不访问活动 WAL 或写库。见 [D2 验收记录](PHASE-1-D2-CLIENT-ACCEPTANCE.md) 与 [D3 验收记录](PHASE-1-D3-READONLY-ACCEPTANCE.md)。
-- Rune 候选位于 `apps/desktop/rune-du0`，使用独立 Workspace 和锁文件。DU1 的合成列表、筛选、任务选择、事件关联和刷新已通过合成与离屏验收。默认关闭的 `history` 功能复用 D3 库代码。HistoryReader 在界面线程之外管理单次后台读取，回收后才允许下一次读取。窗口接入、来源切换和 Rune 原生验收仍待完成。Desktop CI 和 Rune CI 按各自范围检查共享源码和构建输入。
+- Rune 候选位于 `apps/desktop/rune-du0`，使用独立 Workspace 和锁文件。DU1 的合成列表、筛选、任务选择、事件关联和刷新已通过合成与离屏验收。默认关闭的 `history` 功能复用 D3 库代码。HistoryReader 在界面线程之外管理单次后台读取，回收后才允许下一次读取。窗口通过有界通道请求读取。切换至演示时立即清空历史视图，丢弃尚未显示的结果；切回后须显式刷新。关闭时断开请求通道，等后台线程回收读取任务并退出，再完成关闭。Rune 原生验收尚未完成。Desktop CI 和 Rune CI 按各自范围检查共享源码和构建输入。
 - 单应用测试放在应用包的 tests 下，库的测试和示例留在其所属 crate；跨应用测试及公共 fixture 出现后再创建根 tests，并由明确的 Workspace 测试目标执行。部署设施在对应阶段增加。
 - CLI 入口移至 apps/cli，包名 pap-cli，保留 pap-storage 二进制名称和现有命令合同。原 Cargo 包级运行入口迁移，数据库 Schema、执行行为、权限、安全域与许可证不变。完整验收缺口仍按开发计划关闭。
 - 不提前创建空 crate、空应用、生产部署或真实执行器。不复制 CompanyOS 代码、素材、品牌或许可证，不继承其多租户或云部署模型。
@@ -475,7 +475,7 @@ personal-agent-platform/
 
 ## 12. 客户端与产品交付
 
-桌面工作台包含总览、Agent、任务、系统、事件和设置。GPUI 仍为默认入口。Rune 候选已通过合成与离屏范围的验收。总览和事件可打开对应任务，详情只显示关联事件。Rune 的历史读取目前仅为默认关闭的库功能，已支持单次后台读取。窗口接入、来源切换和原生验收仍待完成。两个客户端均未接入真实 Manager。见 [任务工作台设计](WORKBENCH-DESIGN.md)。客户端通过共享视图和服务接口读取状态，不复制 Runtime，也不直接写存储。
+桌面工作台包含总览、Agent、任务、系统、事件和设置。GPUI 仍为默认入口。Rune 候选已通过合成与离屏范围的验收。总览和事件可打开对应任务，详情只显示关联事件。Rune 的历史窗口默认关闭。历史页面可从全局事件选择任务，任务详情不改变全局事件范围。原生验收仍待完成。两个客户端均未接入真实 Manager。见 [任务工作台设计](WORKBENCH-DESIGN.md)。客户端通过共享视图和服务接口读取状态，不复制 Runtime，也不直接写存储。
 
 桌面与服务端按依赖顺序并行推进。D4 的 Manager REST/SSE 联调须等待 S5 对应服务验收。完整桌面产品仍需 Phase 6 验收。未来按需求扩展 Routine、Worker、审批、能力与授权、记忆、产物、审计及 Computer Use 观察和人工接管。Web、移动端、菜单栏与轻量悬浮窗口按需求扩展。见 [ADR 0007](adr/0007-desktop-first-dual-track.md)、[ADR 0010](adr/0010-rune-desktop-rewrite.md) 和 [开发计划](DEVELOPMENT_PLAN.md)。
 

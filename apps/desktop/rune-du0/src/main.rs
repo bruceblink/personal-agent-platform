@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
-//! DU0 synthetic-only native workbench. No real account, database, network or Manager.
+//! Synthetic workbench with opt-in standalone snapshot inspection.
+#[cfg(feature = "history")]
+mod history_host;
 #[cfg(test)]
 mod host_tests;
 mod pages;
@@ -24,6 +26,8 @@ enum Closing {
 }
 
 struct State {
+    #[cfg(feature = "history")]
+    history: Option<history_host::History>,
     workbench: Workbench,
     client: ClientState,
     refresh: RefreshOwner,
@@ -34,6 +38,8 @@ struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
+            #[cfg(feature = "history")]
+            history: None,
             workbench: Workbench::default(),
             client: ClientState::new(local_load_time()),
             refresh: RefreshOwner::default(),
@@ -44,6 +50,26 @@ impl Default for State {
 }
 
 impl State {
+    fn closed(&self) -> bool {
+        #[cfg(feature = "history")]
+        if self
+            .history
+            .as_ref()
+            .is_some_and(|history| !history.closed())
+        {
+            return false;
+        }
+        self.refresh.is_closed()
+    }
+
+    fn begin_close(&mut self) {
+        self.refresh.begin_close();
+        #[cfg(feature = "history")]
+        if let Some(history) = &mut self.history {
+            history.close();
+        }
+    }
+
     fn request_refresh(&mut self, scenario: DemoScenario) -> bool {
         self.loading_visible_after = None;
         self.refresh.request(&mut self.client, scenario)
@@ -65,7 +91,7 @@ impl State {
     }
 }
 
-// Poll only while an owned synthetic worker is outstanding. Rune schedules the
+// Poll only while a worker or shutdown is outstanding. Rune schedules the
 // next UI-thread poll; no worker mutates view state or joins an unfinished thread.
 const REFRESH_POLL: Duration = Duration::from_millis(16);
 
@@ -86,11 +112,17 @@ fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
         }
     }
     let published = state.refresh.poll(&mut state.client);
+    #[cfg(feature = "history")]
+    let published = state
+        .history
+        .as_mut()
+        .is_some_and(|history| history.poll(now, tx))
+        || published;
     if !state.refresh.is_idle() {
         tx.wake_after(REFRESH_POLL);
     } else {
         state.loading_visible_after = None;
-        if state.refresh.is_closed() {
+        if state.closed() {
             match state.closing.take() {
                 Some(Closing::Window) => tx.close_window(),
                 Some(Closing::App) => tx.quit(),
@@ -102,8 +134,8 @@ fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
 }
 
 fn close_request(state: &mut State, tx: &mut Tx) -> CloseResponse {
-    state.refresh.begin_close();
-    if state.refresh.is_closed() {
+    state.begin_close();
+    if state.closed() {
         return CloseResponse::Close;
     }
     if state.closing.is_none() {
@@ -114,8 +146,8 @@ fn close_request(state: &mut State, tx: &mut Tx) -> CloseResponse {
 }
 
 fn quit_request(state: &mut State, tx: &mut Tx) -> QuitResponse {
-    state.refresh.begin_close();
-    if state.refresh.is_closed() {
+    state.begin_close();
+    if state.closed() {
         return QuitResponse::Quit;
     }
     state.closing = Some(Closing::App);
@@ -165,6 +197,13 @@ fn sidebar(state: &State) -> El {
         );
     }
     let mut actions = col().key("refresh-actions").gap(3.0);
+    #[cfg(feature = "history")]
+    if state.history.is_some() {
+        actions = actions.child(
+            history_host::switch(false)
+                .disabled(!state.refresh.is_idle() || state.closing.is_some()),
+        );
+    }
     for scenario in DemoScenario::ALL {
         let glyph = match scenario {
             DemoScenario::Normal => &ic::REFRESH,
@@ -247,6 +286,12 @@ fn sidebar(state: &State) -> El {
 }
 
 fn view(state: &State, _: &mut Cx<State>) -> El {
+    #[cfg(feature = "history")]
+    if let Some(history) = &state.history
+        && history.visible
+    {
+        return history_host::view(history);
+    }
     let kit = rune_components::kit(rune_components::ThemeSpec {
         dark: true,
         canvas: [27, 29, 31],
@@ -309,7 +354,11 @@ fn app() -> App<State> {
     App::new(AppSpec {
         poll: Some(poll),
         ..AppSpec::new(
-            "PAP — Synthetic workspace",
+            if cfg!(feature = "history") {
+                "PAP — Workspace"
+            } else {
+                "PAP — Synthetic workspace"
+            },
             (1000.0, 720.0),
             State::default,
             view,
@@ -321,7 +370,26 @@ fn app() -> App<State> {
 
 fn main() {
     rune::orderly_exit();
-    if let Err(error) = app().try_run() {
+    #[cfg(feature = "history")]
+    let desktop = match history_host::launch(std::env::args_os().skip(1)) {
+        Ok(state) => app().args([]).with_state(state),
+        Err(message) => {
+            eprintln!("{message}");
+            std::process::exit(2);
+        }
+    };
+    #[cfg(not(feature = "history"))]
+    let desktop = {
+        if std::env::args_os()
+            .skip(1)
+            .any(|arg| arg == "--snapshot" || arg == "--history")
+        {
+            eprintln!("This build does not support snapshots. Enable the history feature.");
+            std::process::exit(2);
+        }
+        app()
+    };
+    if let Err(error) = desktop.try_run() {
         eprintln!("PAP desktop failed: {error}");
         std::process::exit(1);
     }
