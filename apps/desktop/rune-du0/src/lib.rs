@@ -6,6 +6,8 @@ pub mod client;
 #[path = "../../src/historical.rs"]
 pub mod historical;
 #[cfg(feature = "history")]
+pub mod history_reader;
+#[cfg(feature = "history")]
 #[path = "../../src/launch.rs"]
 pub mod launch;
 #[path = "../../src/navigation.rs"]
