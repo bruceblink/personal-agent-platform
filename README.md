@@ -10,7 +10,7 @@ PAP 工程版本为 `0.1.0`，尚无正式 Tag 或 GitHub Release。开发与验
 
 服务端 S4-B 的有界探针已取得部分验收证据。生产监督器与完整进程树回收仍待完成。S5 Manager、REST 和 SSE 依赖 S4 验收。固定探针证据见 [Linux 特权验收](https://github.com/bruceblink/personal-agent-platform/actions/runs/51822207453/job/160211557791)。
 
-桌面 GPUI 仍为默认入口，Rune 的 DU1 合成与离屏范围已验收。DU2 已合并默认关闭的历史读取库功能，后台读取、来源切换和原生验收仍待完成。见 [DU1 验收记录](docs/PHASE-1-DU1-RUNE-ACCEPTANCE.md)。
+桌面 GPUI 仍为默认入口，Rune 的 DU1 合成与离屏范围已验收。DU2 的可选 history 库已支持单次后台读取和线程回收，默认关闭。窗口接入、来源切换和原生验收仍待完成。见 [DU1 验收记录](docs/PHASE-1-DU1-RUNE-ACCEPTANCE.md)。
 
 历史验收、在途工作和下一切片统一见 [主线开发计划](docs/DEVELOPMENT_PLAN.md)。PAP 独立推进服务端与桌面路线。
 
