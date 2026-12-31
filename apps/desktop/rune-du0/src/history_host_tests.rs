@@ -176,3 +176,49 @@ fn switching_away_drops_an_outstanding_reply_and_quit_drains() {
     }
     assert!(rt.state.closed());
 }
+
+#[test]
+fn coordinator_is_joined_before_close_and_failure_is_recorded() {
+    for panic in [false, true] {
+        let mut history = History::new(None).unwrap();
+        let (send, _commands) = mpsc::sync_channel(1);
+        let (_results, recv) = mpsc::sync_channel(1);
+        let (release, blocked) = mpsc::sync_channel(0);
+        history.owner = Some(Owner {
+            commands: Some(send),
+            results: recv,
+            handle: thread::spawn(move || {
+                blocked.recv_timeout(Duration::from_secs(5)).unwrap();
+                if panic {
+                    panic!("synthetic coordinator failure");
+                }
+                Ok(())
+            }),
+        });
+        let mut tx = Tx::default();
+        history.load = Load::Idle;
+        history.close();
+        assert!(!history.closed());
+        assert!(!history.poll(1.0, &mut tx));
+        assert!(!tx.wakes.is_empty());
+        release.send(()).unwrap();
+        let end = Instant::now() + Duration::from_secs(5);
+        while !history.owner.as_ref().unwrap().handle.is_finished() {
+            assert!(Instant::now() < end);
+            thread::yield_now();
+        }
+        // is_finished alone must not count as the acknowledged shutdown.
+        assert!(!history.closed());
+        assert!(history.poll(2.0, &mut Tx::default()));
+        assert!(history.closed());
+        assert!(history.owner.is_none());
+        assert_eq!(
+            history.load,
+            if panic {
+                Load::Failed(HistoryError::SnapshotUnavailable)
+            } else {
+                Load::Idle
+            }
+        );
+    }
+}
