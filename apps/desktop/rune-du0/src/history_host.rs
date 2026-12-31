@@ -16,9 +16,14 @@ struct Read {
     invalidate: bool,
 }
 
-fn coordinate(query: HistoryQuery, commands: Receiver<Read>, results: SyncSender<Load>) {
+fn coordinate(
+    query: HistoryQuery,
+    commands: Receiver<Read>,
+    results: SyncSender<Load>,
+) -> Result<(), HistoryError> {
+    let mut outcome = Ok(());
     let mut reader = HistoryReader::new(Some(query));
-    while let Ok(read) = commands.recv() {
+    'commands: while let Ok(read) = commands.recv() {
         // The view drops stale replies immediately. Forget the previous page
         // before admitting the first request after switching back.
         if read.invalidate {
@@ -31,27 +36,38 @@ fn coordinate(query: HistoryQuery, commands: Receiver<Read>, results: SyncSender
             match commands.recv_timeout(REFRESH_POLL) {
                 Err(RecvTimeoutError::Timeout) => continue,
                 // No follow-up request can be admitted before publication.
-                Ok(_) | Err(RecvTimeoutError::Disconnected) => break,
+                Ok(_) => {
+                    outcome = Err(HistoryError::SnapshotUnavailable);
+                    break;
+                }
+                Err(RecvTimeoutError::Disconnected) => {
+                    break 'commands;
+                }
             }
         }
-        if matches!(reader.state(), Load::Loading)
-            || results.try_send(reader.state().clone()).is_err()
-        {
+        if outcome.is_err() {
+            break;
+        }
+        if results.try_send(reader.state().clone()).is_err() {
+            outcome = Err(HistoryError::SnapshotUnavailable);
             break;
         }
     }
     reader.begin_close();
     while !reader.is_closed() {
-        if reader.poll() == Completion::Pending {
-            thread::park_timeout(REFRESH_POLL);
+        match reader.poll() {
+            Completion::Pending => thread::park_timeout(REFRESH_POLL),
+            Completion::WorkerFailed => outcome = Err(HistoryError::SnapshotUnavailable),
+            _ => {}
         }
     }
+    outcome
 }
 
 struct Owner {
     commands: Option<SyncSender<Read>>,
     results: Receiver<Load>,
-    handle: thread::JoinHandle<()>,
+    handle: thread::JoinHandle<Result<(), HistoryError>>,
 }
 
 pub(super) struct History {
@@ -132,25 +148,57 @@ impl History {
 
     pub fn close(&mut self) {
         self.discard = true;
+        self.reap_finished();
         if let Some(owner) = &mut self.owner {
             owner.commands.take();
         }
+        self.reap_finished();
     }
 
     pub fn closed(&self) -> bool {
-        self.owner
+        self.owner.is_none()
+    }
+
+    fn reap_finished(&mut self) -> bool {
+        if !self
+            .owner
             .as_ref()
-            .is_none_or(|o| o.commands.is_none() && o.handle.is_finished())
+            .is_some_and(|owner| owner.handle.is_finished())
+        {
+            return false;
+        }
+        let owner = self.owner.take().expect("finished coordinator exists");
+        let expected = owner.commands.is_none();
+        self.pending = false;
+        self.show_until = None;
+        // Never join a running coordinator. Its HistoryReader is already
+        // drained, including any blocking filesystem read.
+        match (expected, owner.handle.join()) {
+            (true, Ok(Ok(()))) => {}
+            (_, result) => {
+                eprintln!(
+                    "PAP history coordinator terminated abnormally: {}",
+                    match result {
+                        Err(_) => "thread panic",
+                        Ok(Err(_)) => "worker failure",
+                        Ok(Ok(())) => "unexpected exit",
+                    }
+                );
+                self.load = Load::Failed(HistoryError::SnapshotUnavailable);
+            }
+        }
+        true
     }
 
     pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
+        if self.reap_finished() {
+            return true;
+        }
         let Some(owner) = &self.owner else {
             return false;
         };
         if owner.commands.is_none() {
-            if !self.closed() {
-                tx.wake_after(REFRESH_POLL);
-            }
+            tx.wake_after(REFRESH_POLL);
             return false;
         }
         if !self.pending {
@@ -168,7 +216,10 @@ impl History {
         let result = match owner.results.try_recv() {
             Ok(value) => value,
             Err(mpsc::TryRecvError::Disconnected) => {
-                Load::Failed(HistoryError::SnapshotUnavailable)
+                // The sender may be dropped just before the thread finishes.
+                // Keep polling to obtain the actual join result.
+                tx.wake_after(REFRESH_POLL);
+                return false;
             }
             Err(mpsc::TryRecvError::Empty) => {
                 tx.wake_after(REFRESH_POLL);
