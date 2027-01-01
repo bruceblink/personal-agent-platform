@@ -933,6 +933,88 @@ fn crash_child_commits_claim_and_exits() {
     std::process::exit(71);
 }
 
+// Real SQLite restart boundary, but no real Harness execution or OS-tree
+// reclamation. The isolated child below only records cancellation.
+#[test]
+fn interrupted_cancellation_remains_unknown_after_abrupt_exit() {
+    let db = TestDb::new();
+    let owner = agent("cancel-owner");
+    let first = submission(&owner, "cancel-task");
+    let second = submission(&owner, "next-task");
+    let auth = policy(
+        std::slice::from_ref(&owner),
+        &[first.clone(), second.clone()],
+    );
+    let ticket = {
+        let mut store = db.open();
+        store.register_agent(&owner).unwrap();
+        store.submit(first.clone()).unwrap();
+        store.submit(second.clone()).unwrap();
+        store.claim_next(&auth, 0).unwrap().unwrap().ticket
+    };
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "crash_child_records_cancellation", "--nocapture"])
+        .env("PAP_TEST_CANCEL_DB", db.path())
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(72));
+    {
+        let mut store = db.open();
+        assert_eq!(
+            store.get(&first.task_id).unwrap().task.state(),
+            TaskState::Cancelling
+        );
+        assert_eq!(
+            store.recover_interrupted(200).unwrap(),
+            vec![first.task_id.clone()]
+        );
+        assert!(store.recover_interrupted(200).unwrap().is_empty());
+    }
+    let mut store = db.open();
+    let unknown = store.get(&first.task_id).unwrap();
+    assert_eq!(unknown.task.state(), TaskState::OutcomeUnknown);
+    let before = store.events_after(0, 128).unwrap().len();
+    assert!(store.claim_next(&auth, 0).unwrap().is_none());
+    assert!(store
+        .complete_mock(
+            &ticket,
+            MockExecution {
+                outcome: RunOutcome::Succeeded {
+                    output: "late result".into()
+                },
+                elapsed_ms: 1,
+            }
+        )
+        .is_err());
+    let mut incomplete = reconciliation(&unknown);
+    incomplete.reclaimed[1] = incomplete.reclaimed[0].clone();
+    assert!(store
+        .reconcile(&first.task_id, unknown.task.revision(), &incomplete)
+        .is_err());
+    assert_eq!(store.events_after(0, 128).unwrap().len(), before);
+    drop(store);
+    let mut store = db.open();
+    let recovered = store.get(&first.task_id).unwrap();
+    assert_eq!(recovered.task.revision(), unknown.task.revision());
+    assert_eq!(recovered.task.state(), TaskState::OutcomeUnknown);
+    assert!(recovered.execution.is_none());
+    assert!(store.claim_next(&auth, 0).unwrap().is_none());
+}
+
+#[test]
+fn crash_child_records_cancellation() {
+    let Some(path) = std::env::var_os("PAP_TEST_CANCEL_DB") else {
+        return;
+    };
+    let mut store = SqliteStore::open(PathBuf::from(path), limits()).unwrap();
+    let task = TaskId::new("cancel-task").unwrap();
+    let record = store.get(&task).unwrap();
+    assert_eq!(record.task.state(), TaskState::Running);
+    let cancelling = store.cancel(&task, record.task.revision()).unwrap();
+    assert_eq!(cancelling.task.state(), TaskState::Cancelling);
+    std::process::exit(72);
+}
+
 // Opening regression vectors use only private temporary directories. The
 // read-only snapshot fixture is an explicit, completed SQLite VACUUM INTO
 // image, not a raw copy of an active WAL database.
