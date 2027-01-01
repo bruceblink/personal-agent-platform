@@ -56,14 +56,111 @@ fn unconfigured_history_requires_an_explicit_demo_switch() {
     assert_eq!(rt.request_close(), CloseResponse::Close);
 }
 
-#[test]
-fn real_snapshot_pages_selection_recovery_and_close() {
+fn fixture_dir() -> std::path::PathBuf {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
     let dir = std::env::temp_dir().join(format!("pap-rune-window-{}-{stamp}", std::process::id()));
     fs::create_dir(&dir).unwrap();
+    dir
+}
+
+fn check_no_rows(rt: &Runtime<State>) {
+    assert!(rt.find("history-status").is_some());
+    for key in [
+        "overview-counts",
+        "history-task",
+        "event-1",
+        "global-events-0",
+    ] {
+        assert!(rt.find(key).is_none(), "unexpected {key}");
+    }
+}
+
+fn check_status(rt: &Runtime<State>, expected: &str) {
+    use rune::rune_a11y::{Live, Role};
+    let tree = rt.accessibility_tree();
+    let mut statuses = tree
+        .nodes
+        .iter()
+        .filter(|(_, node)| node.role() == Role::Status && node.label().is_some());
+    let (_, notice) = statuses.next().expect("missing history status");
+    assert_eq!(notice.label(), Some(expected));
+    assert_eq!(notice.live(), Some(Live::Polite));
+    assert!(statuses.next().is_none(), "stale history status");
+}
+
+#[test]
+fn rejected_snapshots_recover_to_an_explicit_empty_page() {
+    use pap_rune_du0::historical::MAX_SNAPSHOT_BYTES;
+    let dir = fixture_dir();
+    let image = dir.join("image.db");
+    let mut rt = runtime(&["--snapshot", image.to_str().unwrap()]);
+    // Replace only this synthetic input, between completed reads.
+    fs::write(&image, b"not sqlite").unwrap();
+    rt.click("history-refresh");
+    wait(&mut rt);
+    assert_eq!(
+        rt.state.history.as_ref().unwrap().load,
+        Load::Failed(HistoryError::SnapshotCorrupt)
+    );
+    check_no_rows(&rt);
+    check_status(&rt, "The supplied snapshot failed integrity validation.");
+    assert_eq!(fs::read(&image).unwrap(), b"not sqlite");
+
+    let size = MAX_SNAPSHOT_BYTES as u64 + 1;
+    fs::File::create(&image).unwrap().set_len(size).unwrap();
+    rt.click("history-refresh");
+    wait(&mut rt);
+    assert_eq!(
+        rt.state.history.as_ref().unwrap().load,
+        Load::Failed(HistoryError::SnapshotTooLarge)
+    );
+    check_no_rows(&rt);
+    check_status(&rt, "The supplied snapshot exceeds the 64 MiB limit.");
+    assert_eq!(fs::metadata(&image).unwrap().len(), size);
+    {
+        use std::io::Read;
+        let mut input = fs::File::open(&image).unwrap();
+        let mut block = [0_u8; 8192];
+        loop {
+            let n = input.read(&mut block).unwrap();
+            if n == 0 {
+                break;
+            }
+            assert!(block[..n].iter().all(|&byte| byte == 0));
+        }
+    }
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+
+    fs::remove_file(&image).unwrap();
+    let source = dir.join("empty.db");
+    drop(SqliteStore::initialize(&source, StoreLimits::default()).unwrap());
+    rusqlite::Connection::open(source)
+        .unwrap()
+        .execute("VACUUM INTO ?1", [image.to_str().unwrap()])
+        .unwrap();
+    let before = fs::read(&image).unwrap();
+    rt.click("history-reset");
+    wait(&mut rt);
+    assert!(matches!(&rt.state.history.as_ref().unwrap().load,
+        Load::Ready(page) if page.events.is_empty() && page.next_cursor.is_none()));
+    check_no_rows(&rt);
+    check_status(&rt, "No global events.");
+    rt.click("history-next");
+    assert!(!rt.state.history.as_ref().unwrap().pending);
+    check_no_rows(&rt);
+    check_status(&rt, "No global events.");
+    close(&mut rt);
+    assert_eq!(fs::read(&image).unwrap(), before);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn real_snapshot_pages_selection_recovery_and_close() {
+    let dir = fixture_dir();
     let source = dir.join("source.db");
     let image = dir.join("image.db");
     let mut store = SqliteStore::initialize(&source, StoreLimits::default()).unwrap();
@@ -120,12 +217,14 @@ fn real_snapshot_pages_selection_recovery_and_close() {
     rt.click("history-reset");
     wait(&mut rt);
     assert!(rt.find("event-1").is_some());
+    check_status(&rt, "Global events · after 0 · 1 record");
     rt.click("event-1");
     wait(&mut rt);
     assert!(rt.find("history-task").is_some());
     rt.click("history-next");
     wait(&mut rt);
     assert!(rt.find("event-2").is_some());
+    check_status(&rt, "Global events · after 1 · 1 record");
     assert!(rt.find("event-1").is_none());
     assert!(rt.find("history-task").is_some());
     rt.click("switch-source");
@@ -135,17 +234,22 @@ fn real_snapshot_pages_selection_recovery_and_close() {
     rt.click("history-refresh");
     wait(&mut rt);
     assert!(rt.find("event-2").is_some());
+    check_status(&rt, "Global events · after 1 · 1 record");
     rt.click("history-refresh");
+    close(&mut rt);
+    assert_eq!(fs::read(&image).unwrap(), before);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+fn close(rt: &mut Runtime<State>) {
     let result = rt.request_close();
     if result == CloseResponse::Defer {
-        wait(&mut rt);
+        wait(rt);
         assert_eq!(rt.take_shell_request(), Some(Shell::Close));
         assert_eq!(rt.request_close(), CloseResponse::Close);
     }
     assert!(rt.state.closed());
-    assert_eq!(fs::read(&image).unwrap(), before);
-    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
-    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
