@@ -1,17 +1,28 @@
 # Personal Agent Platform — 主线开发计划
 
-2027-01-01 更新。本文件是唯一实施队列。[产品与系统架构设计](DESIGN.md)定义产品边界。验收记录和架构决策不另行排期。
+2027-01-02 更新。本文件是唯一实施队列。[产品与系统架构设计](DESIGN.md)定义产品边界。验收记录和架构决策不另行排期。
 
 ## 当前执行状态
 
-[PR #93](https://github.com/bruceblink/personal-agent-platform/pull/93) 已合并。Rune 只读历史窗口已接入来源切换和退出回收，未替换默认 GPUI 入口。
+[PR #93](https://github.com/bruceblink/personal-agent-platform/pull/93) 已合并。Rune 只读历史窗口已接入来源切换和退出回收，未替换默认 GPUI 入口。[PR #95](https://github.com/bruceblink/personal-agent-platform/pull/95) 已补齐损坏、超限、重置恢复和分页无障碍状态的离屏回归。
 
 | 轨道 | 当前状态 | 下一步 |
 | --- | --- | --- |
 | 服务端 | S4-B 固定探针已有受限证据。生产监督器仍待所有者决定 | 审阅四项生产决定。决定前仅继续获准的固定探针 |
-| 桌面 | DU1 合成和离屏范围已关闭。DU2 候选已接入历史窗口和来源切换 | 补齐窗口异常场景并验证三平台原生交互 |
+| 桌面 | DU1 合成和离屏范围已关闭。DU2 候选已接入历史窗口和来源切换 | 在独立测试环境验证三平台原生交互与性能 |
 
 DU2 保持开放。S4-B、完整 Runtime MVP 和完整桌面产品均未验收。D4 仍依赖 S5 对应的 Manager API 和 SSE。
+
+### 首次发布目标与验收顺序
+
+工程版本 0.1.0 尚未发布。以可独立使用的 Phase 1 服务端 MVP 为首个正式版本的建议范围。版本号、平台、签名主体与分发物待确认。不以开发预览代替正式版。
+
+1. 服务端已完成 S1、S2、S3 和 S4-A。先取得第 3.1 节的四项决定，完成 S4-B 的隔离和回收验证，再依次完成 S4-C 中断、S4-D 真实适配器、S5 管理接口和 S6 定时任务。
+2. 按第 3.2 节逐项验收 S7。必须实际完成定时触发、工作准备报告、持久化与重启恢复，不能用 Mock 结果代替。
+3. 桌面并行推进 DU2。优先离屏回归，不操作用户前台。DU3 和 D4 分别遵守第 3.3 节的前置条件。S7 不依赖完整桌面；若首发包含桌面资产，须另验收实际分发的入口和平台。
+4. 发布准备先核对根、GPUI、Rune 三个工作区清单和锁文件。范围获批后再单独提交版本准备 PR。按 [Release 规范](RELEASE.md) 在同一最终 main 提交上取得 Rust CI、Desktop CI、只读预检、实际安全记录、产物复验和签名证据。分发 Rune 时另核对同一提交的 Rune CI 和原生证据。未获授权不创建标签或发布。
+
+第 4 至 9 节保持原顺序。后续功能不提前纳入首版；安装、恢复、回滚和许可等实际发行要求不推迟。第 10 节的查询研究不阻塞首版。
 
 ## 1. 执行与验收规则
 
@@ -198,7 +209,9 @@ DU0–DU1 只关闭合成和离屏范围。真实窗口、读屏、输入法与�
 
 ## 11. 证据与回滚
 
-当前代码基线为 [878eec8ac0f42e4a1e232020fdeaed6605d33907](https://github.com/bruceblink/personal-agent-platform/commit/878eec8ac0f42e4a1e232020fdeaed6605d33907)。[Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52982547867) 与 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52982547812) 在 Ubuntu 和 macOS 上共四项通过。这不代表原生窗口、输入法、辅助功能或 Windows 已通过验收。
+最近的桌面功能基线为 [eab57ccf52e2f77066e8a8ca634208298d3efba2](https://github.com/bruceblink/personal-agent-platform/commit/eab57ccf52e2f77066e8a8ca634208298d3efba2)。[Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/53090410263) 和 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/53090410275) 通过。这些运行不能替代最终发布提交的验收。
+
+此前的代码基线为 [878eec8ac0f42e4a1e232020fdeaed6605d33907](https://github.com/bruceblink/personal-agent-platform/commit/878eec8ac0f42e4a1e232020fdeaed6605d33907)。[Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52982547867) 与 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52982547812) 在 Ubuntu 和 macOS 上共四项通过。这不代表原生窗口、输入法、辅助功能或 Windows 已通过验收。
 
 历史失败与固定版本证据可从 [Git 历史](https://github.com/bruceblink/personal-agent-platform/blob/878eec8ac0f42e4a1e232020fdeaed6605d33907/docs/DEVELOPMENT_PLAN.md) 追溯，不作为当前待办。
 
