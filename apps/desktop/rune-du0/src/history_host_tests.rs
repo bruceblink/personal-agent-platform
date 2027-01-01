@@ -250,6 +250,7 @@ fn real_snapshot_pages_selection_recovery_and_close() {
     check_status(&rt, "Global events · after 1 · 1 record");
     assert!(rt.find("event-1").is_none());
     assert!(rt.find("history-task").is_some());
+    check_missing_page_recovery(&mut rt, &image, &before);
     rt.click("switch-source");
     rt.click("switch-source");
     assert!(rt.find("event-2").is_none());
@@ -263,6 +264,30 @@ fn real_snapshot_pages_selection_recovery_and_close() {
     assert_eq!(fs::read(&image).unwrap(), before);
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
     fs::remove_dir_all(dir).unwrap();
+}
+
+fn check_missing_page_recovery(rt: &mut Runtime<State>, image: &std::path::Path, before: &[u8]) {
+    // Temporarily move the same synthetic file, not a replacement database.
+    let parked = image.with_extension("parked");
+    fs::rename(image, &parked).unwrap();
+    rt.click("history-refresh");
+    wait(rt);
+    check_no_rows(rt);
+    assert!(rt.find("event-2").is_none());
+    check_status(rt, "The supplied snapshot does not exist.");
+    rt.click("history-next");
+    assert!(!rt.state.history.as_ref().unwrap().pending);
+    assert!(!image.exists());
+    assert_eq!(fs::read(&parked).unwrap(), before);
+
+    fs::rename(&parked, image).unwrap();
+    rt.click("history-refresh");
+    wait(rt);
+    check_status(rt, "Global events · after 1 · 1 record");
+    assert!(rt.find("event-2").is_some());
+    assert!(rt.find("event-1").is_none());
+    assert!(rt.find("history-task").is_some());
+    assert_eq!(fs::read(image).unwrap(), before);
 }
 
 fn close(rt: &mut Runtime<State>) {
