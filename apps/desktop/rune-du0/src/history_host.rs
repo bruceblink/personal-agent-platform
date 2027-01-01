@@ -372,18 +372,15 @@ pub(super) fn view(history: &History) -> El {
                     .child(style::label(&title, style::bright(), 14.0)),
                 );
             }
-            body = body.child(style::label(
-                format!(
-                    "Global events · after {} · {} records",
-                    page.cursor,
-                    page.events.len()
-                ),
-                style::accent(),
-                15.0,
-            ));
+            let count = page.events.len();
+            let unit = if count == 1 { "record" } else { "records" };
+            let summary = format!("Global events · after {} · {count} {unit}", page.cursor);
+            let heading = style::label(&summary, style::accent(), 15.0);
             if page.events.is_empty() {
+                body = body.child(heading);
                 "No global events."
             } else {
+                body = body.child(heading.key("history-status").role("status").label(summary));
                 return body.child(events);
             }
         }
