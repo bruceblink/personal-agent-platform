@@ -123,6 +123,19 @@ jobs:
           cargo clippy --locked --all-targets --features history -- -D warnings
           cargo test --locked --features history
           cargo build --locked --features history
+      - name: Record three synthetic DU2 refresh rounds (not native benchmarks)
+        run: |
+          set -eo pipefail
+          cargo test --locked --features history --bin pap-rune-du0 history_host::tests::full_page_refresh_timings -- --exact --ignored --nocapture > "$RUNNER_TEMP/du2-refresh.log"
+          awk '/^DU2_HEADLESS / {
+            ++round
+            if ($2 != "round=" round || $3 != "n=100" || NF != 7 ||
+                $4 !~ /^p50_us=[0-9]+$/ || $5 !~ /^p95_us=[0-9]+$/ ||
+                $6 !~ /^p99_us=[0-9]+$/ || $7 !~ /^close_us=[0-9]+$/) exit 1
+            print
+          }
+          END { if (round != 3) exit 1 }' "$RUNNER_TEMP/du2-refresh.log" > "$RUNNER_TEMP/du2-verified.txt"
+          mv "$RUNNER_TEMP/du2-verified.txt" evidence/du2-refresh.txt
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
