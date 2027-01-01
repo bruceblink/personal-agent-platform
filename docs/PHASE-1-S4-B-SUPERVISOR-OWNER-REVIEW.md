@@ -234,6 +234,10 @@ prove sustained isolation or `ResourcesReclaimed`.
 
 macOS ARM64 / Rust 1.101.0 本地根工作区格式、编译、严格 Clippy 和测试均通过；其中 pap-storage 持久化测试 31 项。此证据仅证明实际 SQLite 事务、跨进程持久化及状态约束。该测试进程未运行 Harness 或其他执行子进程，不能证明生产监督器、操作系统整树回收、真实副作用结果或独立观察机制。S4-B 保持开放。
 
+### 2027-01-02 恢复事务失败回归
+
+新增 [持久化回归](../crates/pap-storage/tests/durable.rs) 中的 `recovery_write_failure_rolls_back_unknown_state_and_retains_claim`。仅在独立临时数据库安装测试触发器，令恢复事务更新领取代次时产生真实 SQLite 约束错误。移除触发器并重新打开数据库，核对取消状态、版本、事件、待发事件、领取记录、任务代次及预算保留；失败不得留下部分恢复写入。清除故障后恢复为 OutcomeUnknown，领取资源仍保留，重复恢复不产生新事件。macOS ARM64 / Rust 1.101.0 根工作区格式、编译、严格 Clippy 及 149 项测试通过，其中持久化测试 32 项。此验证不使用 Harness，不证明生产回收能力，也不修改正式 Schema、运行逻辑或隔离配置。
+
 ### Fixed trial CI evidence
 
 The preceding fixed probe with the explicit 1 MiB stderr limit was accepted

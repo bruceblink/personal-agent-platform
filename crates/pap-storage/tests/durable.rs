@@ -312,6 +312,78 @@ fn held_writer_lock_returns_busy_without_partial_claim() {
 }
 
 #[test]
+fn recovery_write_failure_rolls_back_unknown_state_and_retains_claim() {
+    let db = TestDb::new();
+    let owner = agent("recover-owner");
+    let input = submission(&owner, "recover-write-failure");
+    let auth = policy(std::slice::from_ref(&owner), std::slice::from_ref(&input));
+    let mut store = db.open();
+    store.register_agent(&owner).unwrap();
+    store.submit(input.clone()).unwrap();
+    let claimed = store.claim_next(&auth, 0).unwrap().unwrap();
+    let before = store
+        .cancel(&input.task_id, claimed.record.task.revision())
+        .unwrap();
+    assert_eq!(before.task.state(), TaskState::Cancelling);
+    let events = store.events_after(0, 200).unwrap();
+    let outbox = store.pending_outbox(200).unwrap();
+    let ledger = claim_ledger(&db);
+
+    // Only this disposable test database. Inject a transaction failure
+    // after recovery has written the new task state and task generation.
+    // The production schema and runtime are not modified.
+    let injection = rusqlite::Connection::open(db.path()).unwrap();
+    injection
+        .execute_batch(
+            "CREATE TRIGGER test_recovery_abort BEFORE UPDATE OF generation ON claims
+         BEGIN SELECT RAISE(ABORT, 'injected recovery write failure'); END;",
+        )
+        .unwrap();
+    assert!(matches!(
+        store.recover_interrupted(200),
+        Err(StoreError::Conflict)
+    ));
+    injection
+        .execute_batch("DROP TRIGGER test_recovery_abort;")
+        .unwrap();
+    drop(injection);
+
+    // Reopen after removing the test-only trigger to validate real durable
+    // records, not merely an in-memory state snapshot.
+    drop(store);
+    let mut store = db.open();
+    let unchanged = store.get(&input.task_id).unwrap();
+    assert_eq!(unchanged.task.state(), TaskState::Cancelling);
+    assert_eq!(unchanged.task.revision(), before.task.revision());
+    assert_eq!(store.events_after(0, 200).unwrap(), events);
+    assert_eq!(store.pending_outbox(200).unwrap(), outbox);
+    assert_eq!(claim_ledger(&db), ledger);
+    assert!(store.claim_next(&auth, 0).unwrap().is_none());
+
+    assert_eq!(
+        store.recover_interrupted(200).unwrap(),
+        vec![input.task_id.clone()]
+    );
+    let recovered = store.get(&input.task_id).unwrap();
+    assert_eq!(recovered.task.state(), TaskState::OutcomeUnknown);
+    assert_eq!(
+        claim_ledger(&db),
+        (
+            ledger.0,
+            ledger.1,
+            ledger.2,
+            ledger.3,
+            ledger.4,
+            ledger.5 + 1
+        )
+    );
+    let recovered_events = store.events_after(0, 200).unwrap();
+    assert!(recovered_events.len() > events.len());
+    assert!(store.recover_interrupted(200).unwrap().is_empty());
+    assert_eq!(store.events_after(0, 200).unwrap(), recovered_events);
+}
+
+#[test]
 fn two_connections_cannot_claim_the_same_task() {
     // Repeat on independent databases without masking errors or weakening
     // the exactly-one-claim assertion. Open both connections before spawning
