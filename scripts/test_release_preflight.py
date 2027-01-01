@@ -32,8 +32,12 @@ class VersionTests(unittest.TestCase):
             for path, name in MEMBERS.items():
                 write(path + "/Cargo.toml", f'[package]\nname = "{name}"\nversion.workspace = true\n')
             write("apps/desktop/Cargo.toml", '[package]\nname = "pap-desktop"\nversion = "0.1.0"\n')
+            write("apps/desktop/rune-du0/Cargo.toml",
+                  '[package]\nname = "pap-rune-du0"\nversion = "0.1.0"\n')
+            rune_packages = ("pap-rune-du0", "pap-domain", "pap-runtime", "pap-storage")
             for path, names in (("Cargo.lock", MEMBERS.values()),
-                                ("apps/desktop/Cargo.lock", DESKTOP)):
+                                ("apps/desktop/Cargo.lock", DESKTOP),
+                                ("apps/desktop/rune-du0/Cargo.lock", rune_packages)):
                 write(path, "\n".join(f'[[package]]\nname = "{name}"\nversion = "0.1.0"\n'
                                        for name in names))
             write("README.md", "工程版本为 " + chr(96) + "0.1.0" + chr(96))
@@ -50,12 +54,20 @@ class VersionTests(unittest.TestCase):
             check_candidate(root, "0.1.0")
             for path in ("README.md", "CHANGELOG.md", "docs/DEPLOYMENT.md",
                          "docs/RELEASE.md", "apps/desktop/Cargo.toml",
-                         "Cargo.lock", "apps/desktop/Cargo.lock"):
+                         "Cargo.lock", "apps/desktop/Cargo.lock",
+                         "apps/desktop/rune-du0/Cargo.toml", "apps/desktop/rune-du0/Cargo.lock"):
                 content = (root / path).read_text(encoding="utf-8")
                 write(path, content.replace("0.1.0", "0.2.0"))
                 with self.subTest(path=path), self.assertRaises(GateError):
                     check_versions(root)
                 write(path, content)
+
+            path = "apps/desktop/rune-du0/Cargo.lock"
+            lock = (root / path).read_text(encoding="utf-8")
+            for replacement in ('name = "pap-desktop"', 'name = "pap-storage"\nsource = "registry+test"'):
+                write(path, lock.replace('name = "pap-storage"', replacement))
+                with self.subTest(replacement=replacement), self.assertRaises(GateError):
+                    check_versions(root)
 
 
 class EvidenceTests(unittest.TestCase):

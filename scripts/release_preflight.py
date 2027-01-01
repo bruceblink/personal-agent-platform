@@ -32,7 +32,9 @@ MEMBERS = {
     "crates/pap-runtime": "pap-runtime",
     "crates/pap-storage": "pap-storage",
 }
-DESKTOP = {"pap-desktop", "pap-domain", "pap-runtime", "pap-storage"}
+SHARED = {"pap-domain", "pap-runtime", "pap-storage"}
+DESKTOP = SHARED | {"pap-desktop"}
+RUNE = SHARED | {"pap-rune-du0"}
 
 
 def check_versions(root, requested=None):
@@ -51,8 +53,12 @@ def check_versions(root, requested=None):
     desktop = load("apps/desktop/Cargo.toml")["package"]
     require(desktop["name"] == "pap-desktop" and desktop["version"] == version,
             "desktop package version differs")
+    rune = load("apps/desktop/rune-du0/Cargo.toml")["package"]
+    require(rune["name"] == "pap-rune-du0" and rune["version"] == version,
+            "Rune candidate package version differs")
     for path, expected in (("Cargo.lock", set(MEMBERS.values())),
-                           ("apps/desktop/Cargo.lock", DESKTOP)):
+                           ("apps/desktop/Cargo.lock", DESKTOP),
+                           ("apps/desktop/rune-du0/Cargo.lock", RUNE)):
         entries = [p for p in load(path)["package"] if p["name"].startswith("pap-")]
         require(len(entries) == len(expected) and {p["name"] for p in entries} == expected,
                 f"{path}: package set changed; review gate")
