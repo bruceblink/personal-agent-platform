@@ -8,7 +8,7 @@
 
 本次只核对 Rune 的 D2 合成列表、筛选、详情、刷新、错误提示和后台任务生命周期。沿用共享 `ClientState`，不建立第二套任务状态。主会话已对照 [D2 基线](PHASE-1-D2-CLIENT-ACCEPTANCE.md)、现有 GPUI 实现和 [ADR 0010](adr/0010-rune-desktop-rewrite.md) 完成普通审查。修复后未发现其他阻塞 DU1 的差异。此审查没有替代托管 CI。
 
-首轮记录只适用于上述提交。[任务工作台设计](WORKBENCH-DESIGN.md) 描述用户要求的后续界面和功能。该变更仍属同阶段工作，须按变更范围重新验证。新界面和 DU2 不在首轮证据范围内。
+首轮记录只适用于上述提交。[任务工作台设计](https://github.com/bruceblink/personal-agent-platform/blob/878eec8ac0f42e4a1e232020fdeaed6605d33907/docs/WORKBENCH-DESIGN.md) 描述用户要求的后续界面和功能。该变更仍属同阶段工作，须按变更范围重新验证。新界面和 DU2 不在首轮证据范围内。
 
 ## 2. 行为核对
 
@@ -75,7 +75,7 @@ cargo build --manifest-path apps/desktop/Cargo.toml --locked --offline
 
 ## 7. 新版任务工作台验收
 
-受测提交为 `800468c8715e0cf41c09535ec98976b618cf0d89`。主会话已对照 [任务工作台设计](WORKBENCH-DESIGN.md) 完成普通审查。新版仍只使用合成数据。
+受测提交为 `800468c8715e0cf41c09535ec98976b618cf0d89`。主会话已对照 [任务工作台设计](https://github.com/bruceblink/personal-agent-platform/blob/878eec8ac0f42e4a1e232020fdeaed6605d33907/docs/WORKBENCH-DESIGN.md) 完成普通审查。新版仍只使用合成数据。
 
 左侧保留导航和来源，演示控件放在次要区域。总览任务行和事件行可打开对应任务。若当前筛选隐藏目标，打开时清除筛选。若筛选仍匹配，则保留筛选。任务详情只显示关联事件。键盘焦点随跳转进入对应任务。空态、错误与恢复继续使用共享客户端状态。
 

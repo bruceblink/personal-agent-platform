@@ -1,5 +1,7 @@
 # ADR 0007：桌面优先与服务端双轨推进
 
+> 本记录只保留双轨决策及其背景。桌面选型以 [ADR 0010](0010-rune-desktop-rewrite.md) 为准，工具链和实施顺序见[主线开发计划](../DEVELOPMENT_PLAN.md)。
+
 日期：2026-12-09。状态：双轨计划已由 [PR #20](https://github.com/bruceblink/personal-agent-platform/pull/20) 合并生效；D1 实现候选的工程与窗口证据见 [D1 验收记录](../PHASE-1-D1-DESKTOP-ACCEPTANCE.md)，不代表完整桌面产品验收。
 
 ## 背景

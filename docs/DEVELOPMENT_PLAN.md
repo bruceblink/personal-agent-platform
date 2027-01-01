@@ -1,12 +1,10 @@
 # Personal Agent Platform — 主线开发计划
 
-版本 v0.6
+2027-01-01 更新。本文件是唯一实施队列。[产品与系统架构设计](DESIGN.md)定义产品边界。验收记录和架构决策不另行排期。
 
 ## 当前执行状态
 
-2026-12-30 审查的设计基线为 [56a92f2](https://github.com/bruceblink/personal-agent-platform/commit/56a92f25a7a274e71f1506cf05a1ee3a250af9cc)。[PR #91](https://github.com/bruceblink/personal-agent-platform/pull/91) 合并至 3d8ef2a 后，由 56a92f2 整理文档。Query Runtime 仅为已审定的研究方向，QR0 尚未启动。
-
-最近涉及代码的基线为 [dff27ab](https://github.com/bruceblink/personal-agent-platform/commit/dff27ab14197ee19c873c4f5f4235605394b3dee)。[PR #90](https://github.com/bruceblink/personal-agent-platform/pull/90) 的 9cf6b8b 和 dff27ab 已进入主线，分别完成 Rune 历史适配器与 Rust 1.101.0 固定。代码证据见末节。
+[PR #93](https://github.com/bruceblink/personal-agent-platform/pull/93) 已合并。Rune 只读历史窗口已接入来源切换和退出回收，未替换默认 GPUI 入口。
 
 | 轨道 | 当前状态 | 下一步 |
 | --- | --- | --- |
@@ -15,18 +13,10 @@
 
 DU2 保持开放。S4-B、完整 Runtime MVP 和完整桌面产品均未验收。D4 仍依赖 S5 对应的 Manager API 和 SSE。
 
-本文件是唯一实施队列。产品边界见 [DESIGN](DESIGN.md)，桌面方向见 [ADR 0010](adr/0010-rune-desktop-rewrite.md)。原版完整记录保留在 [56a92f2 的计划](https://github.com/bruceblink/personal-agent-platform/blob/56a92f25a7a274e71f1506cf05a1ee3a250af9cc/docs/DEVELOPMENT_PLAN.md)。
-
-需要核对历史原文时可运行
-
-~~~sh
-git show 56a92f25a7a274e71f1506cf05a1ee3a250af9cc:docs/DEVELOPMENT_PLAN.md
-~~~
-
 ## 1. 执行与验收规则
 
 - PAP 是独立产品。保持领域、应用、基础设施和组合入口的依赖方向。首期采用模块化单体，按实际职责增加库。
-- 保留 v0.6 双轨决定。服务端按 S3→S7 推进，桌面按 D1→D4 推进并以 DU0→DU3 完成 Rune 等价替换。
+- 双轨并行。服务端按 S3→S7 推进，桌面按 D1→D4 推进并以 DU0→DU3 完成 Rune 等价替换。
 - 每轨只执行最早满足前置且获准的切片。共享接口、工作区、锁文件和 main 由唯一责任主体协调。
 - dot 是长期研发责任主体。所有者明确授权的当前会话可执行指定切片。开始前核对在途工作，避免并行写入。
 - 任务、执行尝试、操作和会话分别记录。进程退出不证明业务成功，超时不证明副作用未发生。
@@ -48,7 +38,7 @@ git show 56a92f25a7a274e71f1506cf05a1ee3a250af9cc:docs/DEVELOPMENT_PLAN.md
 
 ## 2. 已交付基线
 
-下表只列已验收范围。旧版完整提交、失败记录和测试日志见首页固定版本及各阶段记录。DU1 的受测提交为 800468c。
+下表只列已验收范围。旧版完整提交、失败记录和测试日志见各阶段记录和第 11 节。DU1 的受测提交为 800468c。
 
 | 范围 | 已验收内容 | 证据 |
 | --- | --- | --- |
@@ -196,7 +186,7 @@ DU0–DU1 只关闭合成和离屏范围。真实窗口、读屏、输入法与�
 
 查询须先在源端核验主体、行和字段权限，再排序、聚合和输出。取消须确认任务回收。拒绝和超限不返回不可见数据，不回退到无界读取。
 
-所有编号仅表示条件关系，未排期。PAP 不绑定 Operlith，不恢复 Ramag 路线。详见 [ADR 0011](adr/0011-resource-query-runtime.md)、[查询设计](RESOURCE-QUERY-DESIGN.md) 和 [前置实验](QUERY-FEASIBILITY-ASSESSMENT.md)。
+所有编号仅表示条件关系，未排期。PAP 不绑定 Operlith，不恢复 Ramag 路线。详见 [ADR 0011](adr/0011-resource-query-runtime.md)、[查询设计](DESIGN.md#资源查询运行时) 和 [前置实验](QUERY-FEASIBILITY-ASSESSMENT.md)。
 
 ### 验证方法
 
@@ -208,12 +198,8 @@ DU0–DU1 只关闭合成和离屏范围。真实窗口、读屏、输入法与�
 
 ## 11. 证据与回滚
 
-2026-12-30 核对 dff27ab 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52558738052) 五作业成功。
+当前代码基线为 [878eec8ac0f42e4a1e232020fdeaed6605d33907](https://github.com/bruceblink/personal-agent-platform/commit/878eec8ac0f42e4a1e232020fdeaed6605d33907)。[Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52982547867) 与 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52982547812) 在 Ubuntu 和 macOS 上共四项通过。这不代表原生窗口、输入法、辅助功能或 Windows 已通过验收。
 
-[Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52558737858) 和 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52558737897) 的 Linux 作业成功。macOS 作业均取消且执行 0 个步骤，注释说明托管 ARM64 运行器未接单。两次工作流整体为 failure。
-
-该提交当时在本机 macOS ARM64 使用 Rust 1.101.0 验证根工作区 146 项、GPUI 28 项、Rune 默认 24 项及 history 37 项测试。24 组离屏检查和 11 项反向检查通过。本次计划整理未重跑代码检查，不将取消作业记为成功。
-
-[Release preflight](https://github.com/bruceblink/personal-agent-platform/actions/runs/52558737854) 一致性和合成检查成功。精确 SHA 发布检查按条件跳过，未正式发布。发布要求不变。
+历史失败与固定版本证据可从 [Git 历史](https://github.com/bruceblink/personal-agent-platform/blob/878eec8ac0f42e4a1e232020fdeaed6605d33907/docs/DEVELOPMENT_PLAN.md) 追溯，不作为当前待办。
 
 回滚只撤销当前切片及其依赖变更。先核对共享调用方，保留已验收功能、持久数据和历史证据。失败时保留当前轨道状态，修复后复验，不自动进入下一切片。
