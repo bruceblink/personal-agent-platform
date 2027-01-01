@@ -61,7 +61,27 @@ fn fixture_dir() -> std::path::PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let dir = std::env::temp_dir().join(format!("pap-rune-window-{}-{stamp}", std::process::id()));
+    fixture_dir_at(stamp)
+}
+
+#[test]
+fn identical_clock_readings_do_not_share_snapshot_directories() {
+    let first = fixture_dir_at(42);
+    let second = fixture_dir_at(42);
+    assert_ne!(first, second);
+    fs::remove_dir(first).unwrap();
+    fs::remove_dir(second).unwrap();
+}
+
+fn fixture_dir_at(stamp: u128) -> std::path::PathBuf {
+    // A timestamp alone can collide across parallel tests on macOS.
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let seq = NEXT.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "pap-rune-window-{}-{stamp}-{seq}",
+        std::process::id()
+    ));
     fs::create_dir(&dir).unwrap();
     dir
 }
@@ -413,4 +433,46 @@ fn coordinator_is_joined_before_close_and_failure_is_recorded() {
             }
         );
     }
+}
+
+// Diagnostic only: simulated frames are not native display latency.
+// Reject a no-op click or a stale page instead of timing an empty frame.
+#[test]
+#[ignore = "explicit DU2 synthetic headless timing probe"]
+fn full_page_refresh_timings() {
+    let (dir, image) = populated_snapshot(65);
+    let before = fs::read(&image).unwrap();
+    for round in 1..=3 {
+        let mut rt = runtime(&["--snapshot", image.to_str().unwrap(), "--limit", "128"]);
+        // Warm the page before measuring repeated refreshes.
+        rt.click("history-refresh");
+        wait(&mut rt);
+        let mut samples = Vec::with_capacity(100);
+        for _ in 0..100 {
+            let started = Instant::now();
+            rt.click("history-refresh");
+            assert!(rt.state.history.as_ref().unwrap().pending);
+            while rt.state.history.as_ref().unwrap().pending {
+                assert!(started.elapsed() < Duration::from_secs(5));
+                thread::sleep(REFRESH_POLL);
+                rt.frame(REFRESH_POLL.as_secs_f64());
+            }
+            rt.frame(0.0);
+            let elapsed = started.elapsed().as_micros();
+            check_status(&rt, "Global events · after 0 · 128 records");
+            assert!(rt.find("event-128").is_some());
+            samples.push(elapsed);
+        }
+        let closing = Instant::now();
+        close(&mut rt);
+        let close_us = closing.elapsed().as_micros();
+        assert_eq!(fs::read(&image).unwrap(), before);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+        samples.sort_unstable();
+        println!(
+            "DU2_HEADLESS round={round} n=100 p50_us={} p95_us={} p99_us={} close_us={close_us}",
+            samples[49], samples[94], samples[98]
+        );
+    }
+    fs::remove_dir_all(dir).unwrap();
 }
