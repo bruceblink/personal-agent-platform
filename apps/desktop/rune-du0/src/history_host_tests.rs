@@ -158,8 +158,7 @@ fn rejected_snapshots_recover_to_an_explicit_empty_page() {
     fs::remove_dir_all(dir).unwrap();
 }
 
-#[test]
-fn real_snapshot_pages_selection_recovery_and_close() {
+fn populated_snapshot(tasks: usize) -> (std::path::PathBuf, std::path::PathBuf) {
     let dir = fixture_dir();
     let source = dir.join("source.db");
     let image = dir.join("image.db");
@@ -171,7 +170,7 @@ fn real_snapshot_pages_selection_recovery_and_close() {
     )
     .unwrap();
     store.register_agent(&owner).unwrap();
-    for n in 1..=2 {
+    for n in 1..=tasks {
         store
             .submit(TaskSubmission {
                 agent_id: owner.id().clone(),
@@ -198,6 +197,47 @@ fn real_snapshot_pages_selection_recovery_and_close() {
         .unwrap()
         .execute("VACUUM INTO ?1", [image.to_str().unwrap()])
         .unwrap();
+    (dir, image)
+}
+
+#[test]
+fn full_history_page_preserves_the_boundary_event() {
+    let (dir, image) = populated_snapshot(65);
+    let total: i64 =
+        rusqlite::Connection::open_with_flags(&image, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap()
+            .query_row("SELECT count(*) FROM events", [], |row| row.get(0))
+            .unwrap();
+    assert_eq!(total, 130);
+    let before = fs::read(&image).unwrap();
+    let mut rt = runtime(&["--snapshot", image.to_str().unwrap(), "--limit", "128"]);
+    rt.click("history-refresh");
+    wait(&mut rt);
+    check_status(&rt, "Global events · after 0 · 128 records");
+    for id in 1..=128 {
+        assert!(
+            rt.find(&format!("event-{id}")).is_some(),
+            "missing event {id}"
+        );
+    }
+    assert!(rt.find("event-129").is_none());
+    rt.click("history-next");
+    wait(&mut rt);
+    check_status(&rt, "Global events · after 128 · 2 records");
+    assert!(rt.find("event-128").is_none());
+    assert!(rt.find("event-129").is_some());
+    assert!(rt.find("event-130").is_some());
+    rt.click("history-next");
+    assert!(!rt.state.history.as_ref().unwrap().pending);
+    close(&mut rt);
+    assert_eq!(fs::read(&image).unwrap(), before);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn real_snapshot_pages_selection_recovery_and_close() {
+    let (dir, image) = populated_snapshot(2);
     let before = fs::read(&image).unwrap();
     let mut rt = runtime(&[
         "--snapshot",
