@@ -16,7 +16,7 @@ PAP 工程版本为 `0.1.0`，尚无正式 Tag 或 GitHub Release。开发与验
 
 ## 长期发展方向
 
-PAP 独立推进 Agent Runtime、Capability Gateway、Memory、Evidence、Personal Environment 与 Rune Native Workspace。现有固定读取保持为基线。Query Runtime 先研究类型化查询是否带来实际收益，取得明确立项决定后才考虑实施。QR0 需另行授权。QR1 依赖 QR0 实测、Phase 1-S7 完整验收和立项决策。见 [资源查询设计](docs/RESOURCE-QUERY-DESIGN.md) 与 [ADR 0011](docs/adr/0011-resource-query-runtime.md)。
+PAP 独立推进 Agent Runtime、Capability Gateway、Memory、Evidence、Personal Environment 与 Rune Native Workspace。现有固定读取保持为基线。Query Runtime 先研究类型化查询是否带来实际收益，取得明确立项决定后才考虑实施。QR0 需另行授权。QR1 依赖 QR0 实测、Phase 1-S7 完整验收和立项决策。见 [资源查询设计](docs/DESIGN.md#资源查询运行时) 与 [ADR 0011](docs/adr/0011-resource-query-runtime.md)。
 
 ## 安装与发布
 
@@ -104,7 +104,7 @@ Rune 任务工作台候选使用合成数据。总览可打开对应任务，详
 cargo run --manifest-path apps/desktop/rune-du0/Cargo.toml --locked
 ```
 
-Rune 候选尚未切换为默认入口。现行 GPUI 客户端仍为默认桌面入口。目标交互见 [任务工作台设计](docs/WORKBENCH-DESIGN.md)。
+Rune 候选尚未切换为默认入口。现行 GPUI 客户端仍为默认桌面入口。目标交互见 [任务工作台设计](docs/DESIGN.md#任务工作台)。
 
 DU1 受测提交 `800468c` 的 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546223078) 和 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546222988) 均通过。Rune 证据限于合成和离屏。Desktop 的 Linux 原生检查属于 GPUI，macOS 仅编译和测试。
 
@@ -151,10 +151,6 @@ cargo run --manifest-path apps/desktop/Cargo.toml --locked -- --snapshot /path/t
 
 [领域与授权合同](docs/DOMAIN-CONTRACTS.md) · [持久化验收](docs/PHASE-1-PERSISTENCE-ACCEPTANCE.md) · [S1 验收](docs/PHASE-1-S1-OPENING-ACCEPTANCE.md) · [S2 验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)
 
-## 开发进度
-
-阶段范围、依赖、验收证据和下一实施切片均见 [主线开发计划](docs/DEVELOPMENT_PLAN.md)。
-
 ## 仓库结构
 
 ```text
@@ -188,10 +184,16 @@ cargo run -p pap-cli --bin pap-storage --locked --offline -- get /path/to/snapsh
 
 events/get 仅接受可信 host 提供的稳定独立 rollback-mode 快照，最大 64 MiB；查询为历史快照，不是实时 WAL 查询。由有权限的 host 另行生成一致快照，例如使用 SQLite 的 VACUUM INTO 创建尚不存在的输出文件；完成后保持该快照稳定，禁止直接复制活动数据库。生成快照属于独立受控操作，不计作 CLI 只读查询。不得将快照作为权威数据库提交任务或取消。ack/cancel/submit 写入已有权威数据库，不创建库。完整命令、错误分类、边界与验收见 [S2 合同与验收](docs/PHASE-1-S2-CLI-ACCEPTANCE.md)。
 
-## 文档
+## 现行设计与开发计划
 
-- [产品与系统架构设计 v0.1](docs/DESIGN.md)
+- [产品与系统架构设计](docs/DESIGN.md)
 - [主线开发计划与验收](docs/DEVELOPMENT_PLAN.md)
+
+## 工程手册与验收记录
+
+<details>
+<summary>查看发布规范、技术决策和分阶段验收证据</summary>
+
 - [变更日志](CHANGELOG.md)
 - [本地构建与部署手册](docs/DEPLOYMENT.md)
 - [Release 规范](docs/RELEASE.md)
@@ -231,6 +233,8 @@ events/get 仅接受可信 host 提供的稳定独立 rollback-mode 快照，最
 - [威胁模型](docs/THREAT-MODEL.md)
 - [固定上游来源与许可边界](docs/UPSTREAM-REFERENCES.md)
 - [Codex 隔离协议探针](docs/CODEX-PROTOCOL-PROBE.md)
+
+</details>
 
 ## 参考项目
 
