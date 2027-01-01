@@ -476,3 +476,38 @@ fn full_page_refresh_timings() {
     }
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn history_poll_wakes_end_after_success_and_failure() {
+    let (dir, image) = populated_snapshot(1);
+    let mut rt = runtime(&["--snapshot", image.to_str().unwrap()]);
+    for missing in [false, true] {
+        if missing {
+            fs::remove_file(&image).unwrap();
+        }
+        rt.click("history-refresh");
+        rt.frame(0.0);
+        assert!(rt.state.history.as_ref().unwrap().pending);
+        assert!(rt.wake_deadline().is_some(), "a pending read needs a wake");
+        wait(&mut rt);
+        if missing {
+            assert!(matches!(
+                rt.state.history.as_ref().unwrap().load,
+                Load::Failed(HistoryError::SnapshotMissing)
+            ));
+        } else {
+            assert!(rt.find("event-1").is_some());
+        }
+        // Drain the last scheduled poll without issuing any input.
+        for _ in 0..4 {
+            rt.frame(REFRESH_POLL.as_secs_f64());
+        }
+        assert_eq!(
+            rt.wake_deadline(),
+            None,
+            "idle history kept scheduling polls"
+        );
+    }
+    close(&mut rt);
+    fs::remove_dir_all(dir).unwrap();
+}
