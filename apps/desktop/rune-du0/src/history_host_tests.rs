@@ -218,6 +218,29 @@ fn real_snapshot_pages_selection_recovery_and_close() {
     wait(&mut rt);
     assert!(rt.find("event-1").is_some());
     check_status(&rt, "Global events · after 0 · 1 record");
+    // A sidecar appearing between reads invalidates the displayed page.
+    // Use only the isolated VACUUM INTO copy, never the source database.
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let sidecar = dir.join(format!("image.db{suffix}"));
+        fs::write(&sidecar, b"synthetic").unwrap();
+        rt.click("history-refresh");
+        wait(&mut rt);
+        assert_eq!(
+            rt.state.history.as_ref().unwrap().load,
+            Load::Failed(HistoryError::SnapshotUnsupported)
+        );
+        check_no_rows(&rt);
+        check_status(&rt, HistoryError::SnapshotUnsupported.label());
+        rt.click("history-next");
+        assert!(!rt.state.history.as_ref().unwrap().pending);
+        assert_eq!(fs::read(&sidecar).unwrap(), b"synthetic");
+        assert_eq!(fs::read(&image).unwrap(), before);
+        fs::remove_file(sidecar).unwrap();
+        rt.click("history-refresh");
+        wait(&mut rt);
+        assert!(rt.find("event-1").is_some());
+        check_status(&rt, "Global events · after 0 · 1 record");
+    }
     rt.click("event-1");
     wait(&mut rt);
     assert!(rt.find("history-task").is_some());
