@@ -228,6 +228,12 @@ prove sustained isolation or `ResourcesReclaimed`.
 
 实施顺序：先确认 A–D 的待定决定，再分别建立有限、确定性的验证切片；每个切片验收后再进入下一项。S4-B 仍开放，不启动 S4-C。正式版本仍按 [Release 规范](RELEASE.md) 执行。
 
+### 2027-01-02 取消中断恢复前置回归
+
+复用现有 SQLite 存储与隔离合成数据。新增 [持久化回归](../crates/pap-storage/tests/durable.rs) 中的 `interrupted_cancellation_remains_unknown_after_abrupt_exit`。父测试先领取任务，独立测试进程持久化 Cancelling 后直接退出，不执行析构。重新打开数据库并执行现有恢复方法，验证进入 OutcomeUnknown；重复恢复不追加记录；拒绝旧领取凭据的迟到成功及不完整回收证据；再次打开后仍保持未知结果、未产生虚假执行结果、同 Agent 的待运行任务仍受阻。
+
+macOS ARM64 / Rust 1.101.0 本地根工作区格式、编译、严格 Clippy 和测试均通过；其中 pap-storage 持久化测试 31 项。此证据仅证明实际 SQLite 事务、跨进程持久化及状态约束。该测试进程未运行 Harness 或其他执行子进程，不能证明生产监督器、操作系统整树回收、真实副作用结果或独立观察机制。S4-B 保持开放。
+
 ### Fixed trial CI evidence
 
 The preceding fixed probe with the explicit 1 MiB stderr limit was accepted
