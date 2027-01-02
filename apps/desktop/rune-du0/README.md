@@ -39,4 +39,4 @@ DU1-B candidate: an independent owner for finite synthetic refresh threads uses 
 
 在本目录执行 `cargo test --locked --features history full_page_refresh_timings -- --ignored --nocapture`。仅创建临时合成数据库。每轮新建一个离屏运行实例，预热后连续刷新 100 次，每页 128 条，共三轮。每次须进入读取状态、显示预期条数与末行；关闭后复核线程退出和快照字节。
 
-输出单位为微秒。P50、P95、P99 分别取排序后的第 50、95、99 个样本。时间从点击开始，包含 16 毫秒轮询等待与离屏更新，不是数据库查询耗时。关闭另计。该诊断不设性能通过阈值，不能代替三平台原生窗口、内存和 GPUI 对照验收。
+输出单位为微秒。P50、P95、P99 分别取排序后的第 50、95、99 个样本。时间从点击开始，包含 16 毫秒轮询等待与离屏更新，不是数据库查询耗时。关闭另计。该诊断不设性能通过阈值，不能代替当前 macOS 原生窗口、内存和 GPUI 对照验收。Windows 和 Linux 桌面端后续单独验收。
