@@ -463,6 +463,9 @@ fn full_page_refresh_timings() {
             assert!(rt.find("event-128").is_some());
             samples.push(elapsed);
         }
+        // The burst deliberately drives frames. Once input stops, the last
+        // pending poll must drain without leaving a recurring timer.
+        assert_history_quiet(&mut rt);
         let closing = Instant::now();
         close(&mut rt);
         let close_us = closing.elapsed().as_micros();
@@ -501,16 +504,19 @@ fn history_poll_wakes_end_after_success_and_failure() {
         } else {
             assert!(rt.find("event-1").is_some());
         }
-        // Drain the last scheduled poll without issuing any input.
-        for _ in 0..4 {
-            rt.frame(REFRESH_POLL.as_secs_f64());
-        }
-        assert_eq!(
-            rt.wake_deadline(),
-            None,
-            "idle history kept scheduling polls"
-        );
+        assert_history_quiet(&mut rt);
     }
     close(&mut rt);
     fs::remove_dir_all(dir).unwrap();
+}
+
+fn assert_history_quiet(rt: &mut Runtime<State>) {
+    for _ in 0..4 {
+        rt.frame(REFRESH_POLL.as_secs_f64());
+    }
+    assert_eq!(
+        rt.wake_deadline(),
+        None,
+        "idle history kept scheduling polls"
+    );
 }
