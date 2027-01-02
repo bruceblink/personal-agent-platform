@@ -4,14 +4,11 @@
 
 ## 当前执行状态
 
-[PR #93](https://github.com/bruceblink/personal-agent-platform/pull/93) 已合并。Rune 只读历史窗口已接入来源切换和退出回收，未替换默认 GPUI 入口。[PR #95](https://github.com/bruceblink/personal-agent-platform/pull/95) 已补齐损坏、超限、重置恢复和分页无障碍状态的离屏回归。
+首版仍以服务端独立完成一次定时任务并在重启后恢复为目标。服务端与桌面并行推进，不把桌面离屏测试当作服务端或原生窗口验收。
 
-| 轨道 | 当前状态 | 下一步 |
-| --- | --- | --- |
-| 服务端 | S4-B 固定探针已有受限证据。生产监督器仍待所有者决定 | 已同意细化四项原则；核定具体身份、预算、职责及证据。冻结前仅继续获准的固定探针 |
-| 桌面 | DU1 合成和离屏范围已关闭。DU2 候选已接入历史窗口和来源切换 | 在独立测试环境验证三平台原生交互与性能 |
-
-DU2 保持开放。S4-B、完整 Runtime MVP 和完整桌面产品均未验收。D4 仍依赖 S5 对应的 Manager API 和 SSE。
+- **服务端 S4-B：等待具体设计决定。** [PR #97](https://github.com/bruceblink/personal-agent-platform/pull/97) 已细化四项原则。下一步按第 3.1 节确认安装身份、终态顺序、资源限制和回收证据；在此之前不启动生产监督器或 S4-C。
+- **桌面 DU2：只读历史已接入，原生等价待验收。** [PR #93](https://github.com/bruceblink/personal-agent-platform/pull/93) 接入可选窗口，[PR #95](https://github.com/bruceblink/personal-agent-platform/pull/95) 补齐异常恢复和分页提示。后续离屏进展见第 3.3 节。下一步在独立环境完成三平台交互与性能对照。保留默认 GPUI 入口。
+- **发布准备：** [PR #96](https://github.com/bruceblink/personal-agent-platform/pull/96) 已将独立 Rune 工作区纳入版本核查。这不代表最终提交已通过发布预检。完整 Runtime MVP 和桌面产品均未验收。
 
 ### 首次发布目标与验收顺序
 
@@ -83,6 +80,8 @@ S1–S3 和 S4-A 不重复实施。S4 完整验收后推进 S5、S6、S7。桌�
 
 所有者记录决定后，才可按批准范围实现。决定前只允许既定固定探针。固定时点检查不能证明持续网络或描述符隔离。
 
+已验证的存储行为（不代表生产进程已回收）：[PR #98](https://github.com/bruceblink/personal-agent-platform/pull/98) 验证取消中断后重启，结果保持未知，不接受旧领取凭据返回的成功。[PR #99](https://github.com/bruceblink/personal-agent-platform/pull/99) 验证 SQLite 恢复写入失败时整笔事务回滚。清除故障后可重新恢复，重复恢复不追加事件，已占用的资源额度仍保留。见[持久化测试](../crates/pap-storage/tests/durable.rs)。
+
 S4-B 退出须验证产品隔离、独占监督器和协议 driver。验证有界 stdio、单调时钟和队列，以及持续网络、FD 和进程组资源控制。正向、拒绝、故障与回收测试都须有实际证据。未通过时不进入 S4-C。
 
 Linux Option A 只用于固定本地试验。现有固定探针的启动和初始化时限为 30 秒，会话上限为 120 秒。单帧 1 MiB，stdout 8 MiB，stderr 1 MiB，等待队列最多 8 帧。
@@ -130,8 +129,17 @@ DU0–DU1 只关闭合成和离屏范围。真实窗口、读屏、输入法与�
 - [Rune 历史窗口](../apps/desktop/rune-du0/README.md) 通过独立线程管理读取。已接入刷新、翻页、任务选择、重置、来源切换和关闭处理。Rune 离屏回归覆盖损坏文件、超过 64 MiB 的文件、重置后恢复至空页，以及翻页时的无障碍状态。继续验证三平台原生交互与性能。不得自动回退为合成成功。
 - 只接受可信调用方显式提供的稳定独立 rollback-mode 快照。上限 64 MiB，每页 1–128 条。拒绝 WAL、sidecar 和 URI。--history 无路径时显示未配置，不读取文件。
 - 历史事件是全局记录，不能冒充任务专属事件。路径变更需重新启动。客户端不创建快照、不写库、不启用 Manager。
-- 用合成快照验证分页、文件与 sidecar 字节不变、损坏、超限、缺失、重复请求、迟到结果、来源切换和退出回收。
-- 最后分别验证 Linux、macOS、Windows 原生窗口、键盘、输入法、读屏和缩放。每个平台在同机同条件下与 GPUI 对照至少三轮，记录 P50/P95/P99、内存和回收。缺少平台证据时保持开放。
+
+**离屏已验证的范围**
+
+- PR #100 至 #102：合成快照出现 SQLite 附属文件或在翻页间消失时拒绝读取，恢复后可重试。首批 128 条、末批 2 条分别核对。保留对快照与附属文件字节不变、重复请求、迟到结果、来源切换和退出回收的回归检查。
+- PR #103 至 #107：[历史窗口测试](../apps/desktop/rune-du0/src/history_host_tests.rs) 隔离并发样本，核查刷新成功、失败及连续刷新后停止定时轮询。[离屏工作流](../.github/workflows/rune-du0.yml) 每个平台运行三轮，每轮刷新 100 次，每页 128 条；[核验脚本](../apps/desktop/rune-du0/scripts/verify_refresh.py) 从原始样本复算分位数。此结果不能证明原生界面延迟或整机空闲功耗。
+- [PR #107](https://github.com/bruceblink/personal-agent-platform/pull/107) 的 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/53233661259) 和 [Rune DU0](https://github.com/bruceblink/personal-agent-platform/actions/runs/53233661132) 在 Ubuntu 与 macOS 上共四项通过。此处只记录 PR 检查，不替代最终发布提交验收。
+
+**下一步：独立环境原生验收**
+
+- 不操作用户前台。以同一份合成快照在 Rune 和 GPUI 分别执行满页、末页、刷新失败后恢复、切换来源和退出，记录平台、提交、工具链、输入与实际结果。缺少独立环境时记录待测项目，不重复采样来代替原生验证。
+- 分别验证 Linux、macOS、Windows 原生窗口、键盘、输入法、读屏和缩放。每个平台在同机同条件下与 GPUI 对照至少三轮，记录 P50/P95/P99、内存和回收。缺少平台证据时保持开放。
 
 #### DU3 — 默认入口切换
 
