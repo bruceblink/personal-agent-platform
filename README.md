@@ -109,7 +109,7 @@ DU1 受测提交 `800468c` 的 [Rune CI](https://github.com/bruceblink/personal-
 
 ### 历史记录：GPUI 演示（不再开发）
 
-旧演示截图和运行记录见 [D1](docs/PHASE-1-D1-DESKTOP-ACCEPTANCE.md)、[D2](docs/PHASE-1-D2-CLIENT-ACCEPTANCE.md) 和 [D3](docs/PHASE-1-D3-READONLY-ACCEPTANCE.md)。旧工作区仍提供共享模块，不作为 Rune 的启动或验收前置。
+旧演示截图和运行记录见 [D1](docs/PHASE-1-D1-DESKTOP-ACCEPTANCE.md)、[D2](docs/PHASE-1-D2-CLIENT-ACCEPTANCE.md) 和 [D3](docs/PHASE-1-D3-READONLY-ACCEPTANCE.md)。旧窗口已删除，当前构建见[桌面运行说明](docs/DEPLOYMENT.md#5-桌面工作台)。
 
 ## 已实现功能
 
@@ -132,8 +132,8 @@ DU1 受测提交 `800468c` 的 [Rune CI](https://github.com/bruceblink/personal-
 personal-agent-platform/
 ├── apps/
 │   ├── cli/              # pap-cli 包；pap-storage 可执行文件
-│   └── desktop/          # pap-desktop，保留 GPUI 演示及独立 Workspace 与锁文件
-│       └── rune-du0/     # Rune 候选，使用独立 Workspace 与锁文件
+│   └── desktop/          # pap-desktop，共享库及合成快照生成示例
+│       └── rune-du0/     # Rune 窗口，独立 Workspace 与锁文件
 ├── crates/
 │   ├── pap-domain/
 │   ├── pap-runtime/
@@ -227,7 +227,7 @@ cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo test --workspace --locked --offline
 ```
 
-以上为根服务端 Workspace 检查。桌面端另行执行 `cargo fmt --manifest-path apps/desktop/Cargo.toml --all -- --check`、`cargo clippy --manifest-path apps/desktop/Cargo.toml --all-targets --locked --offline -- -D warnings` 和 `cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline`；原生窗口烟测使用 `bash apps/desktop/scripts/smoke.sh` 与 `bash apps/desktop/scripts/history-smoke.sh`（先构建 history_fixture 示例），需要已构建的程序和 Linux 图形依赖。首次检查前需要获取锁定依赖；获取后可执行离线检查。CI 覆盖 Linux、macOS 和 Windows。现行特权 Codex 协议作业限制为 main push/dispatch；PR 检查脚本语法，协议 skipped 不计为通过。该触发约束不证明任意不可信 PR 的隔离；当前采用获授权可信维护者流程，不以分支保护为前置条件，实际隔离与证据核验要求保留。
+以上为根服务端 Workspace 检查。桌面端另行执行 `cargo fmt --manifest-path apps/desktop/Cargo.toml --all -- --check`、`cargo clippy --manifest-path apps/desktop/Cargo.toml --all-targets --locked --offline -- -D warnings` 和 `cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline`。Rune 入口及独立验证见[桌面运行说明](docs/DEPLOYMENT.md#5-桌面工作台)。首次检查前需要获取锁定依赖；获取后可执行离线检查。CI 覆盖 Linux、macOS 和 Windows。现行特权 Codex 协议作业限制为 main push/dispatch；PR 检查脚本语法，协议 skipped 不计为通过。该触发约束不证明任意不可信 PR 的隔离；当前采用获授权可信维护者流程，不以分支保护为前置条件，实际隔离与证据核验要求保留。
 
 ## 合成恢复示例
 

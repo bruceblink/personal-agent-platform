@@ -25,11 +25,11 @@ PAP 自有代码继续 GPL-3.0-only。MIT Rune 与 GPL-3.0-or-later Rune Compone
 
 ## 3. 架构与数据所有权
 
-现有 `apps/desktop/src/lib.rs` 的六页导航和 `client.rs` 的只读 v1 视图合同、`historical.rs` 的历史只读查询、`launch.rs` 的显式启动参数是复用边界。现有 `main.rs` 绑定 GPUI view、Task、Context 与窗口。按实际复用需要提取 UI 无关模块至独立 desktop client crate，不复制状态机或为形式预建多个空 crate。
+现有 `apps/desktop/src/lib.rs` 的六页导航和 `client.rs` 的只读 v1 视图合同、`historical.rs` 的历史只读查询、`launch.rs` 的显式启动参数是复用边界。窗口由 `apps/desktop/rune-du0/src/main.rs` 持有。父工作区不再包含窗口入口和图形框架。
 
 Rune 采用单一 UI 状态所有者：typed Command -> existing ClientState/HistorySession -> immutable ViewState -> keyed Rune view。后台任务使用有界消息队列、明确 generation/ticket、任务所有权和可 join 句柄；UI 线程不执行阻塞 SQLite I/O、不等待 join。历史读取 slot 必须在实际完成或确认回收后释放。切换页/来源不隐式取消阻塞读取或释放 slot；迟到结果只能被拒绝，不能当作真实 I/O 已停止。关闭窗口、退出、重复关闭、超时与取消竞争须明确结算，未回收时呈现未知或失败，不宣称成功。保留现有 client 状态、权限、不能显示的真实操作及错误分类。
 
-Rune 使用独立工作区及 Cargo.lock。既有 Desktop CI、Rune CI、Rust 安全检查和共享代码检查仍适用。旧工作区的保留不代表继续开发旧界面。
+Rune 使用独立工作区及 Cargo.lock。既有 Desktop CI、Rune CI、Rust 安全检查和共享代码检查仍适用。父工作区仅维护共享库与合成快照示例。
 
 ## 4. Rune 行为清单
 

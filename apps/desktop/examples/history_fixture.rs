@@ -78,7 +78,7 @@ fn wal_rejection_fixtures(dir: &Path, image: &Path) -> Result<(), Box<dyn std::e
     Ok(())
 }
 
-/// DU2 compares both clients against the same immutable image, not two
+/// DU2 compares Rune builds against the same immutable image, not two
 /// independently generated databases. Verify its page boundary before use.
 fn check_pages(image: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let before = fs::read(image)?;

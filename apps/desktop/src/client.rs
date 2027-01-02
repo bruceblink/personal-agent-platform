@@ -193,7 +193,7 @@ pub const fn state_label(state: TaskState) -> &'static str {
     }
 }
 
-/// A minimal synchronous read contract. The GPUI caller owns asynchronous
+/// A minimal synchronous read contract. The UI host owns asynchronous
 /// scheduling; future I/O adapters must use a bounded blocking boundary.
 pub trait ClientBackend {
     fn load(&self) -> Result<Snapshot, ClientError>;

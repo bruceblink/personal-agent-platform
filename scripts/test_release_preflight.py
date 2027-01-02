@@ -291,7 +291,7 @@ class WorkflowRoutingTests(unittest.TestCase):
         release = read_filters("release-preflight.yml", "push", "paths")
         cases = [
             (["docs/DEVELOPMENT_PLAN.md", "README.md"], (False, False, False)),
-            (["apps/desktop/src/main.rs"], (False, True, False)),
+            (["apps/desktop/src/lib.rs"], (False, True, False)),
             (["apps/desktop/Cargo.lock"], (False, True, True)),
             (["apps/desktop/README.md"], (False, False, False)),
             ([".github/workflows/desktop-ci.yml"], (False, True, True)),
@@ -309,7 +309,7 @@ class WorkflowRoutingTests(unittest.TestCase):
             (["rust-toolchain.toml"], (True, True, False)),
             (["scripts/pinned_package_mount_probe.sh"], (True, False, False)),
             (["unknown-build-input.json"], (True, False, False)),
-            (["README.md", "apps/desktop/src/main.rs", "apps/cli/src/main.rs"], (True, True, False)),
+            (["README.md", "apps/desktop/src/lib.rs", "apps/cli/src/main.rs"], (True, True, False)),
             ([".github/workflows/ci.yml", "docs/RELEASE.md"], (True, False, True)),
         ]
         for paths, expected in cases:
