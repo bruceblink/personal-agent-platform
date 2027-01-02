@@ -135,6 +135,8 @@ jobs:
             print
           }
           END { if (round != 3) exit 1 }' "$RUNNER_TEMP/du2-refresh.log" > "$RUNNER_TEMP/du2-verified.txt"
+          python3 -B -O scripts/test_refresh.py
+          python3 -B -O scripts/verify_refresh.py "$RUNNER_TEMP/du2-refresh.log" evidence/du2-samples.txt
           mv "$RUNNER_TEMP/du2-verified.txt" evidence/du2-refresh.txt
       - name: Upload evidence
         if: always()
