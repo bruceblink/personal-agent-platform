@@ -2,6 +2,8 @@
 
 **Personal Agent Platform（PAP）— 个人智能代理平台**
 
+当前优先开发 macOS 桌面端和 Linux 服务端。Windows 与 Linux 桌面端放缓，保留后续支持计划。详见[主线开发计划](docs/DEVELOPMENT_PLAN.md)。
+
 构建一个可自托管、长期运行、能够感知个人数字环境并在授权范围内跨设备完成真实工作的 Agent 平台。SuperBot 提供运行时参考，岛仔提供个人能力参考，Computer Use 扩展受控办公自动化能力。产品不限定灵动岛或任何固定 GUI 形态。
 
 ## 当前状态
