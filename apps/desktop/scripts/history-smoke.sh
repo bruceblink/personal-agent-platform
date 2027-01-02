@@ -16,6 +16,9 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 "$generator" "$scratch/data" | tee "$evidence/fixture-preflight.log"
 grep -q '^D3_WAL_FIXTURE_PREFLIGHT=PASS header=2,2 sidecar_header=1,1 wal_bytes=[0-9][0-9]*$' "$evidence/fixture-preflight.log"
+# The generator verifies 128 + 2 event IDs through the read-only backend.
+"$generator" --full-page "$scratch/full" > "$evidence/full-preflight.log"
+mv "$scratch/full/image.sqlite3" "$scratch/data/full.sqlite3"
 # Verify the actual bytes again outside the fixture generator. WAL header and
 # rollback image with a genuine nonempty WAL sidecar exercise separate gates.
 test "$(od -An -tu1 -j18 -N2 "$scratch/data/wal-header.sqlite3" | xargs)" = "2 2"
@@ -196,6 +199,28 @@ click 104 302
 sleep .5
 capture events-return
 cmp "$evidence/events-first.rgb" "$evidence/events-return.rgb"
+
+# Same synthetic DU2 corpus as the Rune comparison. Check the GPUI window,
+# including disabled next-page behavior at the terminal cursor.
+start full --snapshot "$data/full.sqlite3" --task task-1 --limit 128
+click 104 302
+sleep .5
+capture full-idle
+click 305 185
+outcome full READY 1
+changed full-idle full-first
+click 445 185
+outcome full READY 2
+changed full-first full-last
+click 445 185
+sleep .5
+capture full-end
+cmp "$evidence/full-last.rgb" "$evidence/full-end.rgb"
+click 575 185
+outcome full READY 3
+changed full-last full-reset
+cmp "$evidence/full-first.rgb" "$evidence/full-reset.rgb"
+test "$(grep -c '^PAP_HISTORY_READ=' "$evidence/full.log")" -eq 3
 
 start missing --snapshot "$data/absent.sqlite3"
 capture missing-idle
