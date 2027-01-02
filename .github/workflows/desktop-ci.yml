@@ -76,12 +76,6 @@ jobs:
           persist-credentials: false
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.101.0 --profile minimal --component clippy --component rustfmt
-      - name: Install Linux GUI prerequisites
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends clang libclang-dev libfontconfig-dev libfreetype-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev libssl-dev libzstd-dev libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-utils imagemagick fonts-dejavu-core
       - name: Formatting
         if: runner.os == 'Linux'
         run: cargo fmt --manifest-path apps/desktop/Cargo.toml --all -- --check
@@ -91,24 +85,23 @@ jobs:
         run: cargo clippy --manifest-path apps/desktop/Cargo.toml --all-targets --locked --offline -- -D warnings
       - name: Test
         run: cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline
-      - name: Build native application
-        run: cargo build --manifest-path apps/desktop/Cargo.toml --locked --offline
-      - name: Native Linux window and navigation
-        if: runner.os == 'Linux'
-        run: bash apps/desktop/scripts/smoke.sh
-      - name: Build historical snapshot test fixture
-        if: runner.os == 'Linux'
-        run: cargo build --manifest-path apps/desktop/Cargo.toml --example history_fixture --locked --offline
-      - name: Native Linux historical snapshot interaction
-        if: runner.os == 'Linux'
-        run: bash apps/desktop/scripts/history-smoke.sh
-      - name: Upload Linux window evidence
-        if: always() && runner.os == 'Linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: pap-d1-window-evidence
-          path: |
-            apps/desktop/target/d1-evidence
-            apps/desktop/target/d3-evidence
-          if-no-files-found: warn
-          retention-days: 14
+      - name: Check the shared library boundary and synthetic snapshots
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          set -euo pipefail
+          cargo tree --locked --offline --target all -e all --prefix none > "$RUNNER_TEMP/desktop-tree.txt"
+          if grep -E '^gpui([_-][^ ]*)? v' "$RUNNER_TEMP/desktop-tree.txt"; then
+            echo "Shared desktop code must not depend on GPUI"
+            exit 1
+          fi
+          cargo metadata --locked --offline --no-deps --format-version 1 | python3 -c '
+          import json, sys
+          targets = json.load(sys.stdin)["packages"][0]["targets"]
+          if any("bin" in t["kind"] for t in targets):
+              sys.exit("Only the Rune workspace may provide a desktop executable")
+          '
+          cargo build --locked --offline --lib --example history_fixture
+          work=$(mktemp -d "$RUNNER_TEMP/pap-history.XXXXXX")
+          target/debug/examples/history_fixture "$work/small"
+          target/debug/examples/history_fixture --full-page "$work/full"

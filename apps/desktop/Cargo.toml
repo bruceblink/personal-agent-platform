@@ -7,14 +7,13 @@ license = "GPL-3.0-only"
 authors = ["bruceblink"]
 publish = false
 
-# Isolate the native GUI dependency graph and lockfile from the server workspace.
+# Shared desktop state and read-only snapshot adapter. Rune owns the window.
 [workspace]
 resolver = "3"
 
 [dependencies]
 pap-domain = { path = "../../crates/pap-domain" }
 pap-storage = { path = "../../crates/pap-storage" }
-gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
 
 [dev-dependencies]
 pap-runtime = { path = "../../crates/pap-runtime" }

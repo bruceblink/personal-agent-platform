@@ -4,9 +4,9 @@
 
 ## 1. 支持范围与前置条件
 
-根 Workspace 使用 Rust 1.101.0，包含 pap-cli、pap-domain、pap-runtime、pap-storage。SQLite 通过固定的 rusqlite bundled 构建，迁移版本为 1。GPUI Kit 0.13.0 和 Rune 各使用独立的桌面 Workspace。根、GPUI 和 Rune 各有独立的 Cargo.lock。
+根 Workspace 使用 Rust 1.101.0，包含 pap-cli、pap-domain、pap-runtime、pap-storage。SQLite 通过固定的 rusqlite bundled 构建，迁移版本为 1。桌面共享库与 Rune 各有独立工作区。根、共享库和 Rune 各有独立的 Cargo.lock。
 
-根 CI 覆盖 Linux、macOS、Windows；桌面 CI 覆盖 Linux、macOS。Linux 原生窗口与历史快照交互已有专项验收；macOS 的 CI 检查不等同于人工原生窗口验收。具体系统依赖和验收脚本以 [Rust CI](../.github/workflows/ci.yml)、[Desktop CI](../.github/workflows/desktop-ci.yml) 为准。
+根 CI 覆盖 Linux、macOS、Windows；桌面 CI 覆盖 Linux、macOS。[Rune CI](../.github/workflows/rune-du0.yml) 负责当前窗口的离屏回归；macOS 的 CI 检查不等同于人工原生窗口验收。具体系统依赖和验收脚本以 [Rust CI](../.github/workflows/ci.yml)、[Desktop CI](../.github/workflows/desktop-ci.yml) 为准。
 
 仅使用可信主机、临时目录和合成数据；不向 Harness 继承真实主机凭据。生产账户、办公数据、任意外部调用与生产网络均不属于此运行手册的授权范围。
 
@@ -62,33 +62,24 @@ cargo run -p pap-storage --example recovery --locked --offline -- "$demo_dir/pap
 
 ## 5. 桌面工作台
 
-Linux 构建依赖见 [Desktop CI](../.github/workflows/desktop-ci.yml)（clang、libclang、Fontconfig、FreeType、Wayland/X11、OpenSSL、Vulkan 及图形烟测工具等）。macOS 使用原生系统工具链；未验证的平台不作支持承诺。
+从仓库根目录执行。共享库不是可运行的桌面应用。Rust 版本以根工具链文件为准。
 
 ```sh
-cargo fetch --manifest-path apps/desktop/Cargo.toml --locked
-cargo fmt --manifest-path apps/desktop/Cargo.toml --all -- --check
-cargo clippy --manifest-path apps/desktop/Cargo.toml --all-targets --locked --offline -- -D warnings
-cargo test --manifest-path apps/desktop/Cargo.toml --locked --offline
-cargo build --manifest-path apps/desktop/Cargo.toml --locked --offline
-cargo run --manifest-path apps/desktop/Cargo.toml --locked --offline
+cargo test --manifest-path apps/desktop/Cargo.toml --locked
+cd apps/desktop/rune-du0
+cargo test --locked
+cargo test --locked --features history
 ```
 
-默认 Synthetic Demo。历史模式启动示例：
+以下命令会打开 Rune 窗口，仅在独立图形环境或经用户确认后选一条执行：
 
 ```sh
-cargo run --manifest-path apps/desktop/Cargo.toml --locked --offline -- --history
-cargo run --manifest-path apps/desktop/Cargo.toml --locked --offline -- --snapshot /path/to/stable-snapshot.sqlite3 --limit 20
+cargo run --locked
+cargo run --locked --features history -- --history
+cargo run --locked --features history -- --snapshot /path/to/synthetic.sqlite3 --limit 128
 ```
 
-使用 Read / refresh 显式查询稳定快照。不得使用权威实时 WAL 数据库或生产数据。桌面仅为合成/只读客户端，不直接执行真实任务。详见 [D3 合同及验收](PHASE-1-D3-READONLY-ACCEPTANCE.md)。
-
-Linux 图形专项烟测按 CI 先构建程序与 history_fixture，再执行对应脚本。需 Xvfb 等图形依赖及实际证据；编译成功不等于真实窗口操作成功。
-
-```sh
-bash apps/desktop/scripts/smoke.sh
-cargo build --manifest-path apps/desktop/Cargo.toml --example history_fixture --locked --offline
-bash apps/desktop/scripts/history-smoke.sh
-```
+第一条运行合成演示。第二条显示未配置历史页。第三条只指定稳定的合成快照，点击 Refresh 才读取。禁止使用活动库、私人或生产数据。详见[桌面数据流与失败处理](DESIGN.md#桌面数据流与失败处理)。
 
 ## 6. 停止、备份与恢复
 

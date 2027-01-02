@@ -19,7 +19,7 @@
 
 唯一责任主体检查 main、在途 PR、现有 Tag/Release、发布工作流及目标，确认无并行发布者或未解决的版本准备冲突。建立独立版本准备 PR：
 
-1. 确定版本和范围；同步根、旧桌面工作区（含 GPUI 历史演示） 和 Rune 三个工作区的 Cargo 清单与 Cargo.lock、README、CHANGELOG、开发计划、部署手册及必要发布说明。
+1. 确定版本和范围；同步根、桌面共享库 和 Rune 三个工作区的 Cargo 清单与 Cargo.lock、README、CHANGELOG、开发计划、部署手册及必要发布说明。
 2. 记录新增/变更/修复、安全问题、兼容性、迁移、已知限制和回滚办法。明确签名主体、预期产物、适用平台与可核查验收证据。
 3. 执行正常代码审查、差异核对、版本一致性检查、相关测试；处理实质缺陷。PR 的普通 Rust CI 和 Desktop CI 必须实际完成适用检查。
 4. 合并至唯一 main 后获取确切 release SHA。冻结候选；检查工作树干净、远端 main 身份与版本一致。特权作业仅在可信 main push/dispatch 上运行，不绕过现有触发和权限规则。
@@ -50,7 +50,7 @@ gh workflow run desktop-ci.yml --ref main
 
 [Release preflight](../.github/workflows/release-preflight.yml) 增加版本一致性与合成回归检查。该工作流不创建 Tag、Release 或镜像。普通纯文档变更不触发其 PR 检查；清单、锁文件、发布脚本/测试及三套工作流的相关变更触发 main push 与 PR 检查。独立桌面和发布工具变更按 AGENTS 中的触发规则避免启动无关根 CI；仅为常规开发优化，正式发布仍必须进行独立预检和完整验收。
 
-- 根、旧桌面工作区（含 GPUI 历史演示） 与 Rune 三个工作区的第一方包版本必须一致。Rune 是唯一桌面开发目标。核对旧工作区不表示发行旧客户端；分发 Rune 仍需独立验收与授权。已知第一方包集合变化时拒绝，须同步审查门禁。README、CHANGELOG、部署手册、Release 规范保留各自现行工程版本标记。
+- 根、桌面共享库 与 Rune 三个工作区的第一方包版本必须一致。Rune 是唯一桌面开发目标。共享库不单独分发；分发 Rune 仍需独立验收与授权。已知第一方包集合变化时拒绝，须同步审查门禁。README、CHANGELOG、部署手册、Release 规范保留各自现行工程版本标记。
 - CHANGELOG 保留唯一 `## Unreleased`，另建 `## [版本] - YYYY-MM-DD (待发布)` 候选标题（日期为版本准备日期，不是发布日）。当前工程版本标记始终保留在 Unreleased。本预检不接受 SemVer build metadata。
 - 仅在经授权、最终 main SHA 的实际 Rust CI 与 Desktop CI 完成后，使用两项确切 run ID 手动启动 Release preflight：
 
