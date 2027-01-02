@@ -534,7 +534,7 @@ fn assert_history_quiet(rt: &mut Runtime<State>) {
 }
 
 #[test]
-fn switching_during_task_lookup_discards_both_reply_and_stored_selection() {
+fn switching_during_task_lookup_requires_a_fresh_read_before_display() {
     let (dir, image) = populated_snapshot(1);
     let before = fs::read(&image).unwrap();
     let mut rt = runtime(&["--snapshot", image.to_str().unwrap(), "--limit", "1"]);
@@ -543,7 +543,7 @@ fn switching_during_task_lookup_discards_both_reply_and_stored_selection() {
     assert!(rt.find("event-1").is_some());
 
     // Switch before the host polls, regardless of when the worker completes.
-    // Hiding the reply alone would leak the reader's selection on refresh.
+    // Refresh retains the query, not the old result. Reset clears the task.
     let history = rt.state.history.as_mut().unwrap();
     history.request(Request::Task(TaskId::new("task-1").unwrap()));
     assert!(history.pending);
@@ -556,7 +556,11 @@ fn switching_during_task_lookup_discards_both_reply_and_stored_selection() {
         Load::Idle
     ));
 
-    rt.click("history-refresh");
+    // With the file absent, a refresh must not redisplay the discarded task.
+    check_missing_page_recovery(&mut rt, &image, &before, &["event-1", "history-task"]);
+    check_status(&rt, "Global events · after 0 · 1 record");
+    assert!(rt.find("history-task").is_some());
+    rt.click("history-reset");
     wait(&mut rt);
     check_status(&rt, "Global events · after 0 · 1 record");
     assert!(rt.find("event-1").is_some());
