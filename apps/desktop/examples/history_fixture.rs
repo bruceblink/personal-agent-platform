@@ -78,7 +78,30 @@ fn wal_rejection_fixtures(dir: &Path, image: &Path) -> Result<(), Box<dyn std::e
     Ok(())
 }
 
-fn build(dir: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
+/// DU2 compares both clients against the same immutable image, not two
+/// independently generated databases. Verify its page boundary before use.
+fn check_pages(image: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let before = fs::read(image)?;
+    for (cursor, ids, next) in [(0, 1..=128, Some(128)), (128, 129..=130, None)] {
+        let query =
+            HistoryQuery::new(image.to_owned(), None, cursor, 128).map_err(|e| format!("{e:?}"))?;
+        let page = HistoricalBackend::new(query)
+            .load()
+            .map_err(|e| format!("{e:?}"))?;
+        if page.cursor != cursor
+            || page.next_cursor != next
+            || !page.events.iter().map(|e| e.id).eq(ids)
+        {
+            return Err("DU2 history fixture has unexpected page boundaries".into());
+        }
+    }
+    if fs::read(image)? != before {
+        return Err("DU2 history fixture changed during readback".into());
+    }
+    Ok(())
+}
+
+fn build(dir: PathBuf, full_page: bool) -> Result<(), Box<dyn std::error::Error>> {
     fs::create_dir(&dir)?;
     let live = dir.join("live.sqlite3");
     let mut store = SqliteStore::initialize(&live, StoreLimits::default())?;
@@ -88,7 +111,8 @@ fn build(dir: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
         SecurityDomain::Sandbox,
     )?;
     store.register_agent(&owner)?;
-    for n in 1..=3 {
+    let tasks = if full_page { 65 } else { 3 };
+    for n in 1..=tasks {
         store.submit(TaskSubmission {
             agent_id: owner.id().clone(),
             session_id: SessionId::new(format!("session-{n}"))?,
@@ -107,7 +131,9 @@ fn build(dir: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
             estimated_cost_microunits: 5,
         })?;
     }
-    store.cancel(&TaskId::new("task-2")?, 2)?;
+    if !full_page {
+        store.cancel(&TaskId::new("task-2")?, 2)?;
+    }
     drop(store);
     let image = dir.join("image.sqlite3");
     let c = rusqlite::Connection::open(&live)?;
@@ -116,6 +142,9 @@ fn build(dir: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
         [image.to_str().ok_or("non-UTF8 fixture path")?],
     )?;
     drop(c);
+    if full_page {
+        check_pages(&image)?;
+    }
     wal_rejection_fixtures(&dir, &image)?;
     let empty = dir.join("empty-live.sqlite3");
     drop(SqliteStore::initialize(&empty, StoreLimits::default())?);
@@ -133,12 +162,16 @@ fn build(dir: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() -> ExitCode {
-    let mut args = env::args_os().skip(1);
-    let (Some(path), None) = (args.next(), args.next()) else {
-        eprintln!("usage: history_fixture <new-test-directory>");
-        return ExitCode::from(2);
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let (path, full_page) = match args.as_slice() {
+        [path] if path != "--full-page" => (path, false),
+        [flag, path] if flag == "--full-page" => (path, true),
+        _ => {
+            eprintln!("usage: history_fixture [--full-page] <new-test-directory>");
+            return ExitCode::from(2);
+        }
     };
-    match build(PathBuf::from(path)) {
+    match build(PathBuf::from(path), full_page) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("{err}");
