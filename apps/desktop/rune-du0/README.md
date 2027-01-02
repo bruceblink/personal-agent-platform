@@ -16,7 +16,7 @@ Frozen research candidate: Rune/Rune Kit Core `080b6271e3f0d3e15b2d7c0a718265217
 
 DU0 covers six-page navigation and the default synthetic fixture. DU1 adds shared D2 filters, agent/task details, bounded synthetic refresh ownership, error transitions and status announcements. Overview displays synthetic resource values and task names, states and agents. Selecting an overview task or event opens the matching task. A filter is cleared only when it hides that task. Details show events for the selected task. Empty resources, tasks and events have explicit messages.
 
-The task workbench follows the [workbench design](../../../docs/DESIGN.md#任务工作台). Run the candidate with `cargo run --manifest-path apps/desktop/rune-du0/Cargo.toml --locked` from the repository root. GPUI remains the default desktop entry. DU1 synthetic and headless acceptance is complete for `800468c`. Manager, native IME/accessibility acceptance and physical device performance remain outside this slice. No actual user data, credentials or files are used.
+The task workbench follows the [workbench design](../../../docs/DESIGN.md#任务工作台). Run the candidate with `cargo run --manifest-path apps/desktop/rune-du0/Cargo.toml --locked` from the repository root. Rune is the only desktop development target. DU1 synthetic and headless acceptance is complete for `800468c`. Manager, native IME/accessibility acceptance and physical device performance remain outside this slice. No actual user data, credentials or files are used.
 
 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546223078) passed on Linux and macOS with 18 + 6 Rust tests and 11 Python checks per platform. The reviewed artifacts contain 12 navigation, 9 selection and 3 cross-page captures per platform. [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546222988) passed for the existing GPUI client. Its Linux window checks do not establish Rune native window acceptance. DU2 remains pending.
 
@@ -39,4 +39,4 @@ DU1-B candidate: an independent owner for finite synthetic refresh threads uses 
 
 在本目录执行 `cargo test --locked --features history full_page_refresh_timings -- --ignored --nocapture`。仅创建临时合成数据库。每轮新建一个离屏运行实例，预热后连续刷新 100 次，每页 128 条，共三轮。每次须进入读取状态、显示预期条数与末行；关闭后复核线程退出和快照字节。
 
-输出单位为微秒。P50、P95、P99 分别取排序后的第 50、95、99 个样本。时间从点击开始，包含 16 毫秒轮询等待与离屏更新，不是数据库查询耗时。关闭另计。该诊断不设性能通过阈值，不能代替当前 macOS 原生窗口、内存和 GPUI 对照验收。Windows 和 Linux 桌面端后续单独验收。
+输出单位为微秒。P50、P95、P99 分别取排序后的第 50、95、99 个样本。时间从点击开始，包含 16 毫秒轮询等待与离屏更新，不是数据库查询耗时。关闭另计。该诊断不设性能通过阈值，不能代替当前 macOS 原生窗口、内存和线程回收验收。Windows 和 Linux 桌面端后续单独验收。

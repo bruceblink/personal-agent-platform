@@ -12,7 +12,7 @@ PAP 工程版本为 `0.1.0`，尚无正式 Tag 或 GitHub Release。开发与验
 
 服务端 S4-B 的有界探针已取得部分验收证据。生产监督器与完整进程树回收仍待完成。S5 Manager、REST 和 SSE 依赖 S4 验收。固定探针证据见 [Linux 特权验收](https://github.com/bruceblink/personal-agent-platform/actions/runs/51822207453/job/160211557791)。
 
-桌面 GPUI 仍为默认入口，Rune 的 DU1 合成与离屏范围已验收。DU2 的可选 `history` 功能已接入只读历史窗口，支持显式切换演示来源。默认关闭，原生验收未完成。见 [DU1 验收记录](docs/PHASE-1-DU1-RUNE-ACCEPTANCE.md)。
+桌面只开发 Rune。 DU1 合成与离屏范围已验收。DU2 的可选 `history` 功能已接入只读历史窗口，支持显式切换演示来源。默认关闭，原生验收未完成。见 [DU1 验收记录](docs/PHASE-1-DU1-RUNE-ACCEPTANCE.md)。
 
 历史验收、在途工作和下一切片统一见 [主线开发计划](docs/DEVELOPMENT_PLAN.md)。PAP 独立推进服务端与桌面路线。
 
@@ -36,8 +36,7 @@ PAP 独立推进 Agent Runtime、Capability Gateway、Memory、Evidence、Person
 
 ```mermaid
 flowchart TB
-    Desktop["GPUI Desktop — 默认入口"]
-    Rune["Rune 候选 — 合成工作台"]
+    Rune["Rune 桌面 — 合成工作台"]
     Fixture["合成演示数据"]
     Client["D2 客户端接口 v1"]
     Mock["Mock Backend：合成演示"]
@@ -62,9 +61,7 @@ flowchart TB
     Providers["个人能力"]
     Worker["远程 Worker"]
 
-    Desktop --> Fixture
-    Desktop --> Client
-    Desktop --> Snapshot
+    Rune -->|可选 history| Snapshot
     Rune --> Client
     Rune --> Fixture
     Client --> Mock
@@ -87,12 +84,12 @@ flowchart TB
     classDef next fill:#dbeafe,stroke:#2563eb,color:#1e3a8a,stroke-width:2px
     classDef planned fill:#f3f4f6,stroke:#6b7280,color:#374151,stroke-dasharray:5 3
     class CLI,Runtime,Domain,Storage,Gateway,SyntheticTools implemented
-    class Desktop,Rune,Fixture,Client,Mock,Snapshot implemented
+    class Rune,Fixture,Client,Mock,Snapshot implemented
     class Adapter next
     class Mobile,Web,Manager,Scheduler,Memory,Providers,Worker planned
 ```
 
-根 Cargo Workspace 包含三个共享 Rust 库和一个 CLI 应用。GPUI 与 Rune 分别使用独立的桌面 Workspace 和锁文件。GPUI 的 D3 通过 pap-storage 的 ReadOnlySqliteStore 读取显式稳定独立快照。Rune 候选通过可选的 [历史窗口](apps/desktop/rune-du0/README.md) 复用同一只读适配器。D4 依赖 S5 的 Manager 联调。真实 Provider、远程设备与办公操作仍待对应阶段。
+根 Cargo Workspace 包含三个共享 Rust 库和一个 CLI 应用。Rune 使用独立的 Workspace 和锁文件，通过可选的 [历史窗口](apps/desktop/rune-du0/README.md) 复用 pap-storage 的 ReadOnlySqliteStore，只读取显式稳定独立快照。D4 依赖 S5 的 Manager 联调。真实 Provider、远程设备与办公操作仍待对应阶段。
 
 ## 桌面工作台
 
@@ -106,37 +103,13 @@ Rune 任务工作台候选使用合成数据。总览可打开对应任务，详
 cargo run --manifest-path apps/desktop/rune-du0/Cargo.toml --locked
 ```
 
-Rune 候选尚未切换为默认入口。现行 GPUI 客户端仍为默认桌面入口。目标交互见 [任务工作台设计](docs/DESIGN.md#任务工作台)。
+以上是唯一桌面开发入口，不代表正式发行。目标交互见 [任务工作台设计](docs/DESIGN.md#任务工作台)。
 
 DU1 受测提交 `800468c` 的 [Rune CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546223078) 和 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/52546222988) 均通过。Rune 证据限于合成和离屏。Desktop 的 Linux 原生检查属于 GPUI，macOS 仅编译和测试。
 
-### GPUI 桌面工作台（D1/D2/D3 已验收）
+### 历史记录：GPUI 演示（不再开发）
 
-![PAP D1 原生桌面工作台实际运行截图](docs/screenshots/desktop-d1-overview.png)
-
-以上为 Sprite Ubuntu 26.04.1 LTS 的独立 Xvfb 会话中运行实际 GPUI 原生窗口所采集的截图（1100 × 760），不是设计图。总览、Agent、任务、系统、事件、设置六页可实际切换；页面明确标记 SYNTHETIC DEMO 和 Manager not connected。资源指标、任务与 Agent 均为固定合成数据；无真实执行、账户访问、数据库写入或在线服务。
-
-```sh
-cargo run --manifest-path apps/desktop/Cargo.toml --locked
-```
-
-Linux 原生依赖、独立构建、实际窗口烟测及平台边界见 [D1 验收记录](docs/PHASE-1-D1-DESKTOP-ACCEPTANCE.md)。macOS、Windows 原生窗口尚未验收；独立 Desktop CI 包含 Linux 窗口烟测及 macOS 构建测试候选，不以编译替代窗口验收。
-
-D2 的实际任务筛选与详情截图：
-
-![PAP D2 任务筛选与详情实际运行截图](docs/screenshots/desktop-d2-queued-selected.png)
-
-新增版本化只读客户端、任务状态筛选、Agent/Task 详情、异步刷新、加载/空态/错误恢复和刷新代次检查。D2 数据统一来自有界合成快照，不接入 Manager 或真实账户。详见 [D2 验收记录](docs/PHASE-1-D2-CLIENT-ACCEPTANCE.md)；macOS 及 Windows 原生窗口仍未实际验证。
-
-D3 只读历史快照的实际任务详情：
-
-![PAP D3 历史任务详情实际窗口](docs/screenshots/desktop-d3-task.png)
-
-```sh
-cargo run --manifest-path apps/desktop/Cargo.toml --locked -- --snapshot /path/to/stable-snapshot.sqlite3 --task task-id --limit 20
-```
-
-点击 Read / refresh 显式读取稳定独立 rollback-mode 快照，最大 64 MiB。支持历史任务详情、事件分页、Reset、错误恢复与双向来源切换；历史数据不是实时数据。路径变更需重新启动。没有自动生成快照、活动 WAL 查询、真实写入或执行。见 [D3 验收记录](docs/PHASE-1-D3-READONLY-ACCEPTANCE.md)。
+旧演示截图和运行记录见 [D1](docs/PHASE-1-D1-DESKTOP-ACCEPTANCE.md)、[D2](docs/PHASE-1-D2-CLIENT-ACCEPTANCE.md) 和 [D3](docs/PHASE-1-D3-READONLY-ACCEPTANCE.md)。旧工作区仍提供共享模块，不作为 Rune 的启动或验收前置。
 
 ## 已实现功能
 

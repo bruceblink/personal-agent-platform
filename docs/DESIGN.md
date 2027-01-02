@@ -424,7 +424,7 @@ Personal、Development、Office、Sandbox 独立约束身份、数据、文件�
 | 组件 | 候选选型 |
 | --- | --- |
 | 核心语言 | Rust |
-| 桌面 GUI | Rune（迁移方向，旧 GPUI Kit 客户端暂时保留，见 ADR 0010） |
+| 桌面 GUI | Rune（唯一桌面路线，见 ADR 0010） |
 | Manager | Axum、Tokio |
 | Worker RPC | Tonic/gRPC、rustls、mTLS |
 | 对外 API | REST、SSE，断线后快照或游标恢复 |
@@ -446,7 +446,7 @@ personal-agent-platform/
 │   ├── cli/                    # pap-cli；现有 pap-storage 可执行文件
 │   ├── manager/                # 计划：控制平面组合入口
 │   ├── worker/                 # 计划：本地与远程执行节点
-│   └── desktop/                # GPUI Kit 独立 Workspace
+│   └── desktop/                # 共享客户端模块与旧演示；Rune 位于 rune-du0/
 │       └── rune-du0/           # Rune 候选独立 Workspace
 ├── crates/
 │   ├── pap-domain/             # 已有：领域、授权与证据合同
@@ -466,7 +466,7 @@ personal-agent-platform/
 - 可执行组合入口依赖共享库；共享库不得反向依赖应用。领域层不依赖数据库、网络、GUI 或 OS API；应用层通过接口访问基础设施，组合入口注入实现。
 - 保持模块化单体。Manager 可在单一进程中组合 Runtime、Policy、Capability、Storage 和 Scheduler；目录边界不等于部署边界。独立模块达到稳定职责和接口后，才考虑 pap-api、pap-policy、pap-capability、pap-harness、pap-scheduler、pap-protocol 等 crate。
 - Adapter 按职责归属，先在相关 crate 内实现；确有独立构建或运行需求时才提升为 adapters 下的独立模块，避免与共享库重复。
-- GPUI 使用独立的 `apps/desktop` Workspace 和锁文件。D1–D3 已验收，GPUI 仍为默认桌面入口。D2 使用有界合成快照、异步刷新和只读交互。D3 通过 `ReadOnlySqliteStore` 读取显式稳定独立快照，支持任务详情和事件分页。读取上限为 64 MiB，不访问活动 WAL 或写库。见 [D2 验收记录](PHASE-1-D2-CLIENT-ACCEPTANCE.md) 与 [D3 验收记录](PHASE-1-D3-READONLY-ACCEPTANCE.md)。
+- 历史实现：`apps/desktop` 保留原工作区和锁文件。D1–D3 的结论不作为 Rune 验收证据。D2 使用有界合成快照、异步刷新和只读交互。D3 通过 `ReadOnlySqliteStore` 读取显式稳定独立快照，支持任务详情和事件分页。读取上限为 64 MiB，不访问活动 WAL 或写库。见 [D2 验收记录](PHASE-1-D2-CLIENT-ACCEPTANCE.md) 与 [D3 验收记录](PHASE-1-D3-READONLY-ACCEPTANCE.md)。
 - Rune 候选位于 `apps/desktop/rune-du0`，使用独立 Workspace 和锁文件。DU1 的合成列表、筛选、任务选择、事件关联和刷新已通过合成与离屏验收。默认关闭的 `history` 功能复用 D3 库代码。HistoryReader 在界面线程之外管理单次后台读取，回收后才允许下一次读取。窗口通过有界通道请求读取。切换至演示时立即清空历史视图，丢弃尚未显示的结果；切回后须显式刷新。关闭时断开请求通道，等后台线程回收读取任务并退出；界面只在协调线程已结束时调用 join 并消费句柄。异常终止报告失败原因，不记录历史内容，再完成关闭。Rune 原生验收尚未完成。Desktop CI 和 Rune CI 按各自范围检查共享源码和构建输入。
 - 单应用测试放在应用包的 tests 下，库的测试和示例留在其所属 crate；跨应用测试及公共 fixture 出现后再创建根 tests，并由明确的 Workspace 测试目标执行。部署设施在对应阶段增加。
 - CLI 入口移至 apps/cli，包名 pap-cli，保留 pap-storage 二进制名称和现有命令合同。原 Cargo 包级运行入口迁移，数据库 Schema、执行行为、权限、安全域与许可证不变。完整验收缺口仍按开发计划关闭。
@@ -478,7 +478,7 @@ personal-agent-platform/
 
 ## 12. 客户端与产品交付
 
-桌面工作台包含总览、Agent、任务、系统、事件和设置。GPUI 仍为默认入口。Rune 候选已通过合成与离屏范围的验收。总览和事件可打开对应任务，详情只显示关联事件。Rune 的历史窗口默认关闭。历史页面可从全局事件选择任务，任务详情不改变全局事件范围。原生验收仍待完成。两个客户端均未接入真实 Manager。见 [任务工作台设计](#任务工作台)。客户端通过共享视图和服务接口读取状态，不复制 Runtime，也不直接写存储。
+桌面工作台包含总览、Agent、任务、系统、事件和设置。Rune 工作台已通过合成与离屏范围的验收。总览和事件可打开对应任务，详情只显示关联事件。Rune 的历史窗口默认关闭。历史页面可从全局事件选择任务，任务详情不改变全局事件范围。原生验收仍待完成。Rune 尚未接入真实 Manager。见 [任务工作台设计](#任务工作台)。客户端通过共享视图和服务接口读取状态，不复制 Runtime，也不直接写存储。
 
 桌面与服务端按依赖顺序并行推进。D4 的 Manager REST/SSE 联调须等待 S5 对应服务验收。完整桌面产品仍需 Phase 6 验收。未来按需求扩展 Routine、Worker、审批、能力与授权、记忆、产物、审计及 Computer Use 观察和人工接管。Web、移动端、菜单栏与轻量悬浮窗口按需求扩展。见 [ADR 0007](adr/0007-desktop-first-dual-track.md)、[ADR 0010](adr/0010-rune-desktop-rewrite.md) 和 [开发计划](DEVELOPMENT_PLAN.md)。
 
@@ -495,7 +495,7 @@ Mac App Store 是可选分发渠道，不继承 Diskloom 的商店优先约束�
 - [Arcane e48ad82](https://github.com/getarcaneapp/arcane/commit/e48ad82dc0ff0531e909bf86006a251b4112b416)：Manager-Agent 隧道、readiness lease、重连、调度准入和持久化协调。
 - [Svix](https://github.com/svix/svix-webhooks)：事件可靠投递、幂等与重试。
 - [Unkernel](https://github.com/pithings/unkernel)：受约束执行环境研究候选，不作为 MVP 强制依赖。
-- [GPUI Kit](https://github.com/longbridge/gpui-kit)：原生客户端。
+- [GPUI Kit](https://github.com/longbridge/gpui-kit)：旧演示的历史依赖。
 - [Kortix CompanyOS a0b75dd](https://github.com/kortix-ai/CompanyOS/tree/a0b75dd4ce01835d6b4865aea078ae5e266dd6d9)：仅参考 Monorepo 的应用、共享库、测试与基础设施分区；不复用上游实现或产品部署模型。
 - [Codex App Server](https://developers.openai.com/codex/app-server/)、[MCP](https://modelcontextprotocol.io/)、[Windows Interactive Services](https://learn.microsoft.com/en-us/windows/win32/services/interactive-services)、[Apple ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit/)：实现前核对官方当前契约及授权条件。
 
@@ -503,7 +503,7 @@ SuperBot 与岛仔声明 MIT，但代码复用仍需逐文件核对许可证、v
 
 ## 14. 决策与不确定项
 
-PAP 保持独立产品、Rust、模块化单体、SQLite、Capability Gateway、MCP、事件与时间触发、远程 Worker、分层 Computer Use、单用户优先和独立安全域的设计方向。Rune 是桌面后续方向。GPUI 保留至等价验收和独立入口切换完成。许可证为 GPL-3.0-only。
+PAP 保持独立产品、Rust、模块化单体、SQLite、Capability Gateway、MCP、事件与时间触发、远程 Worker、分层 Computer Use、单用户优先和独立安全域的设计方向。Rune 是唯一桌面路线。旧演示不再参与选型、对照和回退。许可证为 GPL-3.0-only。
 
 尚需按阶段验证依赖与 Harness 兼容性、上游代码复用成本、完整进程隔离与回收、跨平台 Worker、真实 GUI 权限、原生无障碍和性能。企业授权、商店审核及市场需求仍需独立评估。本文不构成安全认证或可用性承诺。
 
@@ -557,7 +557,7 @@ PAP 保持独立产品、Rust、模块化单体、SQLite、Capability Gateway、
 | 来源 | 当前范围 | 后续前提 |
 | --- | --- | --- |
 | 合成 Mock | 固定六页数据、筛选、详情、刷新及错误演示 | 始终标为合成，不执行真实操作 |
-| 历史快照 | GPUI 与可选的 Rune 历史窗口支持只读查询 | Rune 需 DU2 等价验收，只用合成测试数据 |
+| 历史快照 | 可选的 Rune 历史窗口支持只读查询 | Rune 需 DU2 原生验收，只用合成测试数据 |
 | Manager | 尚未接入 Rune，当前显示未连接 | S5 服务与 D4 联调验收后接入 |
 
 历史快照只显示可查询的任务和事件，不能展示为实时状态。沿用只读存储入口、大小与分页限制，拒绝 WAL 和 sidecar。没有文件、读取失败或来源不受支持时显示原因，不回退到合成成功状态。读取线程结束并确认回收后才允许下一次读取。切换来源只拒绝旧结果，不释放读取名额。

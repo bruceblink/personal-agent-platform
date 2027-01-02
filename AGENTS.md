@@ -2,7 +2,7 @@
 
 ## 项目目标
 
-Personal Agent Platform 是独立的个人智能代理平台，不是通用桌面工具集合。主要语言为 Rust，桌面客户端采用 Rune 重写方向；现有 GPUI Kit 客户端在 DU0–DU3 等价验收及独立切换前保留。见 [ADR 0010](docs/adr/0010-rune-desktop-rewrite.md)。实现前阅读 [产品与系统架构设计](docs/DESIGN.md) 和 [主线开发计划](docs/DEVELOPMENT_PLAN.md)。按开发计划 v0.6 两条有序轨道实施，每轨只处理最早满足依赖且获准的切片。dot 是唯一长期功能研发责任主体；所有者明确授权的当前会话可实施指定切片，需先核查在途工作。周期核查不启动并行写入者。
+Personal Agent Platform 是独立的个人智能代理平台，不是通用桌面工具集合。主要语言为 Rust，桌面只开发 Rune，优先 macOS。旧演示仅保留历史记录与既有工程检查。见 [ADR 0010](docs/adr/0010-rune-desktop-rewrite.md)。实现前阅读 [产品与系统架构设计](docs/DESIGN.md) 和 [主线开发计划](docs/DEVELOPMENT_PLAN.md)。按开发计划 v0.6 两条有序轨道实施，每轨只处理最早满足依赖且获准的切片。dot 是唯一长期功能研发责任主体；所有者明确授权的当前会话可实施指定切片，需先核查在途工作。周期核查不启动并行写入者。
 
 ## 工程约束
 
@@ -30,7 +30,7 @@ Personal Agent Platform 是独立的个人智能代理平台，不是通用桌�
 
 ## 实施边界
 
-只从[主线开发计划](docs/DEVELOPMENT_PLAN.md)选取下一项。D1–D3 不重复实施，Rune 在等价验收和明确切换前不替代 GPUI。S4-B 固定探针不授权生产启动，不得用直接子进程回收代替完整进程树回收。固定合成执行描述符与拒绝回收仍须通过适用的 PR 和 main CI，分别核对实际标记 `PAP_NATIVE_SYNTHETIC_EXEC_FD`、`PAP_SYNTHETIC_REJECTION_REAP`。探针不得用于未授权的真实执行。
+只从[主线开发计划](docs/DEVELOPMENT_PLAN.md)选取下一项。D1–D3 不重复实施，不新增 GPUI 开发、对照或切换任务。保留共享代码检查和 Rune 自身原生验收。S4-B 固定探针不授权生产启动，不得用直接子进程回收代替完整进程树回收。固定合成执行描述符与拒绝回收仍须通过适用的 PR 和 main CI，分别核对实际标记 `PAP_NATIVE_SYNTHETIC_EXEC_FD`、`PAP_SYNTHETIC_REJECTION_REAP`。探针不得用于未授权的真实执行。
 
 Mock 的 run_scenario 使用相对逻辑时间；run 只读取启动时的取消快照。两者都不等待真实时间。Policy 仍只授权 Sandbox 的 SyntheticRead。持久路径以 SQLite 为唯一权威记录，领取意图先提交再执行，ID 不复用；当前 Policy 在每次领取和开始前重新核验。授权 Context 不序列化。纯内存 dispatch_mock 保留 Phase 0 的可信 host 串行前提。
 
