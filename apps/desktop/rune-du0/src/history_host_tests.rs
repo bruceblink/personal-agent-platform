@@ -247,6 +247,9 @@ fn full_history_page_preserves_the_boundary_event() {
     assert!(rt.find("event-128").is_none());
     assert!(rt.find("event-129").is_some());
     assert!(rt.find("event-130").is_some());
+    check_missing_page_recovery(&mut rt, &image, &before, &["event-129", "event-130"]);
+    check_status(&rt, "Global events · after 128 · 2 records");
+    assert!(rt.find("event-128").is_none());
     rt.click("history-next");
     assert!(!rt.state.history.as_ref().unwrap().pending);
     close(&mut rt);
@@ -310,7 +313,10 @@ fn real_snapshot_pages_selection_recovery_and_close() {
     check_status(&rt, "Global events · after 1 · 1 record");
     assert!(rt.find("event-1").is_none());
     assert!(rt.find("history-task").is_some());
-    check_missing_page_recovery(&mut rt, &image, &before);
+    check_missing_page_recovery(&mut rt, &image, &before, &["event-2"]);
+    check_status(&rt, "Global events · after 1 · 1 record");
+    assert!(rt.find("event-1").is_none());
+    assert!(rt.find("history-task").is_some());
     rt.click("switch-source");
     rt.click("switch-source");
     assert!(rt.find("event-2").is_none());
@@ -326,14 +332,21 @@ fn real_snapshot_pages_selection_recovery_and_close() {
     fs::remove_dir_all(dir).unwrap();
 }
 
-fn check_missing_page_recovery(rt: &mut Runtime<State>, image: &std::path::Path, before: &[u8]) {
+fn check_missing_page_recovery(
+    rt: &mut Runtime<State>,
+    image: &std::path::Path,
+    before: &[u8],
+    rows: &[&str],
+) {
     // Temporarily move the same synthetic file, not a replacement database.
     let parked = image.with_extension("parked");
     fs::rename(image, &parked).unwrap();
     rt.click("history-refresh");
     wait(rt);
     check_no_rows(rt);
-    assert!(rt.find("event-2").is_none());
+    for row in rows {
+        assert!(rt.find(row).is_none(), "stale {row}");
+    }
     check_status(rt, "The supplied snapshot does not exist.");
     rt.click("history-next");
     assert!(!rt.state.history.as_ref().unwrap().pending);
@@ -343,10 +356,9 @@ fn check_missing_page_recovery(rt: &mut Runtime<State>, image: &std::path::Path,
     fs::rename(&parked, image).unwrap();
     rt.click("history-refresh");
     wait(rt);
-    check_status(rt, "Global events · after 1 · 1 record");
-    assert!(rt.find("event-2").is_some());
-    assert!(rt.find("event-1").is_none());
-    assert!(rt.find("history-task").is_some());
+    for row in rows {
+        assert!(rt.find(row).is_some(), "missing {row}");
+    }
     assert_eq!(fs::read(image).unwrap(), before);
 }
 
