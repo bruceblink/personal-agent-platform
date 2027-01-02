@@ -468,6 +468,9 @@ fn full_page_refresh_timings() {
         let close_us = closing.elapsed().as_micros();
         assert_eq!(fs::read(&image).unwrap(), before);
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+        for (index, elapsed) in samples.iter().enumerate() {
+            println!("DU2_SAMPLE round={round} i={} us={elapsed}", index + 1);
+        }
         samples.sort_unstable();
         println!(
             "DU2_HEADLESS round={round} n=100 p50_us={} p95_us={} p99_us={} close_us={close_us}",
